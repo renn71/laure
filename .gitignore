@@ -1,0 +1,40 @@
+node_modules/
+
+# Logs
+pnpm-debug.log*
+npm-debug.*
+yarn-debug.*
+yarn-error.log*
+
+.DS_Store
+*.pem
+.env*.local
+.env*
+
+# Expo (packages/app)
+.expo/
+dist/
+web-build/
+.kotlin/
+.metro-health-check*
+
+# Native / secrets (app)
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+packages/app/ios/
+packages/app/android/
+packages/app/expo-env.d.ts
+
+# Next.js (packages/web)
+packages/web/.next/
+packages/web/out/
+
+# Builds
+*.tsbuildinfo
+coverage/
+.vercel

@@ -1,0 +1,121 @@
+import { apiFetch } from "@/lib/api";
+import type { BatchRow, BatchStatus, BatchOrigin, BatchWeightRecord, BatchActivityLog, PendingWeaning } from "../types";
+
+function url(farmId: string, path: string) {
+  return `/farms/${farmId}/batches${path}`;
+}
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    throw new Error((j as { error?: string }).error ?? `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export type ListBatchesParams = {
+  status?: BatchStatus;
+  environmentId?: string;
+  environmentType?: string;
+  penId?: string;
+  origin?: BatchOrigin;
+};
+
+export async function listPendingWeanings(farmId: string): Promise<PendingWeaning[]> {
+  return json(await apiFetch(url(farmId, "/pending-weanings")));
+}
+
+export async function listBatches(farmId: string, params?: ListBatchesParams): Promise<BatchRow[]> {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set("status", params.status);
+  if (params?.environmentId) qs.set("environmentId", params.environmentId);
+  if (params?.environmentType) qs.set("environmentType", params.environmentType);
+  if (params?.penId) qs.set("penId", params.penId);
+  if (params?.origin) qs.set("origin", params.origin);
+  const q = qs.toString();
+  return json(await apiFetch(url(farmId, q ? `?${q}` : "")));
+}
+
+export async function getBatch(farmId: string, id: string): Promise<BatchRow & { weightRecords: BatchWeightRecord[]; derivedBatches: { id: string; code: string; status: BatchStatus; environmentId: string }[] }> {
+  return json(await apiFetch(url(farmId, `/${id}`)));
+}
+
+export async function createWeaning(
+  farmId: string,
+  body: {
+    code: string;
+    environmentId: string;
+    penId?: string;
+    quantity: number;
+    avgWeightKg?: number;
+    weaningDate?: string;
+    motherAnimalId?: string;
+    notes?: string;
+  },
+): Promise<BatchRow> {
+  return json(await apiFetch(url(farmId, "/weaning"), { method: "POST", json: body }));
+}
+
+export async function createBatch(
+  farmId: string,
+  body: {
+    code: string;
+    environmentId: string;
+    penId?: string;
+    origin: BatchOrigin;
+    initialQuantity: number;
+    avgEntryWeightKg?: number;
+    entryDate?: string;
+    notes?: string;
+  },
+): Promise<BatchRow> {
+  return json(await apiFetch(url(farmId, ""), { method: "POST", json: body }));
+}
+
+export async function transferBatch(
+  farmId: string,
+  id: string,
+  body: { environmentId: string; penId?: string; newCode?: string; notes?: string },
+): Promise<BatchRow> {
+  return json(await apiFetch(url(farmId, `/${id}/transfer`), { method: "POST", json: body }));
+}
+
+export async function closeBatch(
+  farmId: string,
+  id: string,
+  body: { status: "TRANSFERRED" | "SOLD" | "CLOSED"; notes?: string },
+): Promise<BatchRow> {
+  return json(await apiFetch(url(farmId, `/${id}/close`), { method: "POST", json: body }));
+}
+
+export async function addBatchWeight(
+  farmId: string,
+  id: string,
+  body: { avgWeightKg: number; quantity: number; notes?: string; recordedAt?: string },
+): Promise<BatchWeightRecord> {
+  return json(await apiFetch(url(farmId, `/${id}/weights`), { method: "POST", json: body }));
+}
+
+export async function listBatchWeights(farmId: string, id: string): Promise<BatchWeightRecord[]> {
+  return json(await apiFetch(url(farmId, `/${id}/weights`)));
+}
+
+export async function listBatchActivity(farmId: string, batchId: string): Promise<BatchActivityLog[]> {
+  return json(await apiFetch(url(farmId, `/${batchId}/activity`)));
+}
+
+export async function splitBatch(
+  farmId: string,
+  id: string,
+  body: { quantity: number; newCode?: string; environmentId?: string; penId?: string; avgWeightKg?: number; notes?: string },
+): Promise<BatchRow> {
+  return json(await apiFetch(url(farmId, `/${id}/split`), { method: "POST", json: body }));
+}
+
+export async function deleteBatchWeight(farmId: string, batchId: string, wid: string): Promise<void> {
+  const res = await apiFetch(url(farmId, `/${batchId}/weights/${wid}`), { method: "DELETE" });
+  if (!res.ok && res.status !== 204) {
+    const j = await res.json().catch(() => ({}));
+    throw new Error((j as { error?: string }).error ?? `HTTP ${res.status}`);
+  }
+}

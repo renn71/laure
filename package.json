@@ -1,0 +1,17 @@
+{
+  "name": "greeet-monorepo",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @greeet/web dev",
+    "dev:api": "pnpm --filter @greeet/api dev",
+    "dev:app": "pnpm --filter @greeet/app start",
+    "dev:web+api": "pnpm --parallel --filter @greeet/web --filter @greeet/api dev",
+    "build": "pnpm --filter @greeet/web build && pnpm --filter @greeet/api build",
+    "lint": "pnpm --filter @greeet/web lint && pnpm --filter @greeet/app lint",
+    "docker:up": "docker compose up -d",
+    "db:migrate": "pnpm --filter @greeet/database migrate:deploy",
+    "db:migrate:dev": "pnpm --filter @greeet/database migrate:dev",
+    "db:seed": "pnpm --filter @greeet/database seed"
+  },
+  "packageManager": "pnpm@10.21.0"
+}

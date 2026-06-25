@@ -1,0 +1,1049 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FarmRole {
+  FARM_ADMIN
+  CARETAKER
+  VETERINARIAN
+  SECURITY
+  WAREHOUSE
+}
+
+enum EnvironmentType {
+  REPRODUCTION
+  QUARANTINE
+  MATERNITY
+  NURSERY
+  REARING
+  FINISHING
+  OTHER
+}
+
+enum AnimalType {
+  MOTHER
+  PIGLET
+  BOAR
+}
+
+enum AnimalStatus {
+  ALIVE
+  DEAD
+  SOLD
+  DISCARDED
+}
+
+enum ObservationType {
+  GENERAL
+  DEATH
+  DISEASE
+  BEHAVIOR
+  FEEDING
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum AlertType {
+  MORTALITY
+  DISEASE
+  STOCK_LOW
+  PARTO_INMINENTE
+  DESTETE_URGENTE
+}
+
+enum InventoryCategory {
+  MEDICINE
+  TOOL
+  FOOD
+  OTHER
+}
+
+enum MovementType {
+  ENTRY
+  EXIT
+  ANIMAL_TREATMENT
+  BATCH_TREATMENT
+  ADJUSTMENT
+  DISCARD
+}
+
+enum FoodBagStatus {
+  SEALED
+  OPEN
+  EMPTY
+}
+
+enum AnimalActivityAction {
+  REGISTERED
+  STATUS_CHANGE
+  PEN_MOVE
+  PEN_REMOVED
+  WEIGHT_RECORDED
+  WEIGHT_DELETED
+  FOOD_GIVEN
+  OBSERVATION_ADDED
+  TREATMENT_APPLIED
+  UPDATED
+}
+
+enum BatchActivityAction {
+  CREATED
+  WEIGHT_RECORDED
+  WEIGHT_DELETED
+  TRANSFERRED
+  TRANSFER_RECEIVED
+  CLOSED
+  SOLD
+  QUANTITY_UPDATED
+  PEN_ASSIGNED
+  FOOD_GIVEN
+  OBSERVATION_ADDED
+  TREATMENT_APPLIED
+  UPDATED
+}
+
+enum BatchOrigin {
+  WEANING
+  EXTERNAL
+  TRANSFER
+}
+
+enum BatchStatus {
+  ACTIVE
+  TRANSFERRED
+  SOLD
+  CLOSED
+}
+
+enum BatchWeightTier {
+  HEAVY
+  MEDIUM
+  LIGHT
+}
+
+enum CycleStatus {
+  OPEN
+  GESTATING
+  LACTATING
+  WEANED
+  FAILED
+}
+
+enum ServiceType {
+  NATURAL
+  AI
+}
+
+enum CustomerType {
+  FRIGORIFICO
+  TRADER
+  DIRECT
+  EXPORT
+  OTHER
+}
+
+enum SalesOrderStatus {
+  DRAFT
+  CONFIRMED
+  PARTIALLY_DISPATCHED
+  DISPATCHED
+  SETTLED
+  CANCELLED
+}
+
+enum SaleExecutionStatus {
+  DISPATCHED
+  SETTLED
+}
+
+enum SaleSettlementStatus {
+  PENDING
+  CONFIRMED
+}
+
+enum PaymentTrigger {
+  ON_DISPATCH
+  ON_SLAUGHTERHOUSE_WEIGHT
+  ON_DELIVERY
+  CUSTOM
+}
+
+enum PaymentStructure {
+  SINGLE
+  INSTALLMENTS
+}
+
+enum PaymentInstallmentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+enum AllocationMode {
+  AUTO_FIFO_ENV
+  MANUAL_BATCHES
+  ASSIGN_AT_EXECUTE
+}
+
+enum PricingMode {
+  LIVE_WEIGHT
+  CARCASS_WEIGHT
+  PER_HEAD
+  FIXED_TOTAL
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CHECK
+  DEPOSIT
+  OTHER
+}
+
+model Farm {
+  id        String   @id @default(cuid())
+  name      String
+  city      String   @default("")
+  country   String   @default("BO")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships           FarmMembership[]
+  usersHavingActiveFarm User[]           @relation("UserActiveFarm")
+  environments          Environment[]
+  barns                 Barn[]
+  pens                  Pen[]
+  animals               Animal[]
+  observations          Observation[]
+  alerts                Alert[]
+  weightRecords         WeightRecord[]
+  inventoryItems        InventoryItem[]
+  inventoryMovements    InventoryMovement[]
+  foodBags              FoodBag[]
+  foodConsumptions      FoodConsumption[]
+  animalActivityLogs    AnimalActivityLog[]
+  animalBatches         AnimalBatch[]
+  batchWeightRecords    BatchWeightRecord[]
+  batchActivityLogs     BatchActivityLog[]
+  reproductiveCycles    ReproductiveCycle[]
+  batchCycleLinks       BatchCycleLink[]
+  customers             Customer[]
+  salesOrders           SalesOrder[]
+  saleExecutions        SaleExecution[]
+  batchCostSnapshots    BatchCostSnapshot[]
+
+  @@map("farms")
+}
+
+model Environment {
+  id        String          @id @default(cuid())
+  farmId    String          @map("farm_id")
+  code      String
+  name      String?
+  type      EnvironmentType
+  notes     String?
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  farm         Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  barns        Barn[]
+  animalBatches AnimalBatch[]
+  salesOrders  SalesOrder[]
+
+  @@unique([farmId, code])
+  @@index([farmId])
+  @@map("environments")
+}
+
+model Barn {
+  id            String   @id @default(cuid())
+  farmId        String   @map("farm_id")
+  environmentId String   @map("environment_id")
+  code          String
+  name          String?
+  rows          Int
+  cols          Int
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  farm        Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  pens        Pen[]
+
+  @@unique([farmId, code])
+  @@index([farmId])
+  @@index([environmentId])
+  @@map("barns")
+}
+
+model Pen {
+  id        String   @id @default(cuid())
+  farmId    String   @map("farm_id")
+  barnId    String   @map("barn_id")
+  code      String   @unique
+  row       Int
+  col       Int
+  status    String   @default("empty")
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  farm             Farm                   @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  barn             Barn                   @relation(fields: [barnId], references: [id], onDelete: Cascade)
+  animals          Animal[]
+  locationHistory  AnimalLocationHistory[]
+  observations     Observation[]
+  alerts           Alert[]
+  foodConsumptions FoodConsumption[]
+  animalBatches    AnimalBatch[]
+
+  @@unique([barnId, row, col])
+  @@index([farmId])
+  @@index([barnId])
+  @@map("pens")
+}
+
+model Animal {
+  id        String       @id @default(cuid())
+  farmId    String       @map("farm_id")
+  penId     String?      @map("pen_id")
+  earTag    String       @map("ear_tag")
+  type      AnimalType
+  status    AnimalStatus @default(ALIVE)
+  breed     String?
+  birthDate DateTime?    @map("birth_date")
+  weight    Float?
+  notes     String?
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt      @map("updated_at")
+
+  farm            Farm                   @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  pen             Pen?                   @relation(fields: [penId], references: [id], onDelete: SetNull)
+  locationHistory    AnimalLocationHistory[]
+  observations       Observation[]
+  alerts             Alert[]
+  weightRecords      WeightRecord[]
+  inventoryMovements InventoryMovement[]
+  activityLogs       AnimalActivityLog[]
+  weanedBatches      AnimalBatch[]        @relation("BatchMother")
+  reproductiveCycles ReproductiveCycle[]  @relation("MotherCycles")
+  boarServices       ReproductiveCycle[]  @relation("BoarServices")
+
+  @@unique([farmId, earTag])
+  @@index([farmId])
+  @@index([penId])
+  @@index([farmId, status])
+  @@index([farmId, type])
+  @@map("animals")
+}
+
+model AnimalActivityLog {
+  id         String               @id @default(cuid())
+  farmId     String               @map("farm_id")
+  animalId   String               @map("animal_id")
+  userId     String?              @map("user_id")
+  action     AnimalActivityAction
+  details    Json?
+  notes      String?
+  recordedAt DateTime             @default(now()) @map("recorded_at")
+  createdAt  DateTime             @default(now()) @map("created_at")
+
+  farm   Farm   @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  animal Animal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([animalId])
+  @@index([farmId])
+  @@index([animalId, recordedAt])
+  @@map("animal_activity_logs")
+}
+
+model AnimalLocationHistory {
+  id        String    @id @default(cuid())
+  animalId  String    @map("animal_id")
+  penId     String    @map("pen_id")
+  enteredAt DateTime  @default(now()) @map("entered_at")
+  exitedAt  DateTime? @map("exited_at")
+  notes     String?
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  animal Animal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  pen    Pen    @relation(fields: [penId], references: [id], onDelete: Cascade)
+
+  @@index([animalId])
+  @@index([penId])
+  @@index([animalId, exitedAt])
+  @@map("animal_location_history")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String   @map("password_hash")
+  firstName       String   @map("first_name")
+  lastName        String   @map("last_name")
+  platformLevel   String?  @map("platform_level")
+  activeFarmId    String?  @map("active_farm_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  memberships        FarmMembership[]
+  activeFarm         Farm?             @relation("UserActiveFarm", fields: [activeFarmId], references: [id], onDelete: SetNull)
+  observations       Observation[]
+  weightRecords      WeightRecord[]
+  inventoryMovements InventoryMovement[]
+  foodConsumptions   FoodConsumption[]
+  animalActivityLogs AnimalActivityLog[]
+  batchWeightRecords BatchWeightRecord[]
+  batchActivityLogs  BatchActivityLog[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model Observation {
+  id         String          @id @default(cuid())
+  farmId     String          @map("farm_id")
+  penId      String?         @map("pen_id")
+  animalId   String?         @map("animal_id")
+  userId     String?         @map("user_id")
+  cycleId    String?         @map("cycle_id")
+  type       ObservationType
+  notes      String?
+  recordedAt DateTime        @default(now()) @map("recorded_at")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+
+  farm   Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  pen    Pen?               @relation(fields: [penId], references: [id], onDelete: SetNull)
+  animal Animal?            @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  user   User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  cycle  ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([animalId])
+  @@index([penId])
+  @@index([cycleId])
+  @@index([farmId, recordedAt])
+  @@map("observations")
+}
+
+model Alert {
+  id         String        @id @default(cuid())
+  farmId     String        @map("farm_id")
+  type       AlertType
+  severity   AlertSeverity
+  penId      String?       @map("pen_id")
+  animalId   String?       @map("animal_id")
+  message    String
+  isRead     Boolean       @default(false) @map("is_read")
+  resolvedAt DateTime?     @map("resolved_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  farm   Farm    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  pen    Pen?    @relation(fields: [penId], references: [id], onDelete: SetNull)
+  animal Animal? @relation(fields: [animalId], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([farmId, isRead])
+  @@map("alerts")
+}
+
+model WeightRecord {
+  id         String   @id @default(cuid())
+  farmId     String   @map("farm_id")
+  animalId   String   @map("animal_id")
+  userId     String?  @map("user_id")
+  cycleId    String?  @map("cycle_id")
+  weight     Float
+  notes      String?
+  recordedAt DateTime @default(now()) @map("recorded_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  farm   Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  animal Animal             @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  user   User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  cycle  ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+
+  @@index([animalId])
+  @@index([farmId])
+  @@index([cycleId])
+  @@index([animalId, recordedAt])
+  @@map("weight_records")
+}
+
+// ─── INVENTARIO (Medicina / Herramientas / Otros) ──────────────────────────────
+// El alimento se gestiona en el módulo Almacén (FoodBag / FoodConsumption)
+
+model InventoryItem {
+  id          String            @id @default(cuid())
+  farmId      String            @map("farm_id")
+  name        String
+  category    InventoryCategory
+  unit        String
+  stock       Float             @default(0)
+  minStock    Float?            @map("min_stock")
+  notes       String?
+  specs       Json?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  farm      Farm                @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  movements InventoryMovement[]
+  foodBags  FoodBag[]
+
+  @@index([farmId])
+  @@index([farmId, category])
+  @@map("inventory_items")
+}
+
+model InventoryMovement {
+  id          String       @id @default(cuid())
+  farmId      String       @map("farm_id")
+  itemId      String       @map("item_id")
+  animalId    String?      @map("animal_id")
+  batchId     String?      @map("batch_id")
+  userId      String?      @map("user_id")
+  cycleId     String?      @map("cycle_id")
+  type        MovementType
+  quantity    Float
+  unitCostBob Float?       @map("unit_cost_bob")
+  notes       String?
+  diagnosis   String?
+  recordedAt  DateTime     @default(now()) @map("recorded_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  farm   Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  item   InventoryItem      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  animal Animal?            @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  batch  AnimalBatch?       @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  user   User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  cycle  ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([itemId])
+  @@index([animalId])
+  @@index([batchId])
+  @@index([cycleId])
+  @@map("inventory_movements")
+}
+
+model FarmMembership {
+  id               String   @id @default(cuid())
+  userId           String   @map("user_id")
+  farmId           String   @map("farm_id")
+  role             FarmRole
+  extraPermissions Json?    @map("extra_permissions")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, farmId])
+  @@index([farmId])
+  @@index([userId])
+  @@map("farm_memberships")
+}
+
+// ─── ALMACÉN DE ALIMENTO ──────────────────────────────────────────────────────
+
+model FoodBag {
+  id        String        @id @default(cuid())
+  farmId    String        @map("farm_id")
+  itemId    String        @map("item_id")
+  bagNumber Int           @map("bag_number")
+  weightKg  Float         @map("weight_kg")
+  status    FoodBagStatus @default(SEALED)
+  openedAt  DateTime?     @map("opened_at")
+  emptyAt   DateTime?     @map("empty_at")
+  notes     String?
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt      @map("updated_at")
+
+  farm         Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  item         InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  consumptions FoodConsumption[]
+
+  @@index([farmId])
+  @@index([itemId])
+  @@map("food_bags")
+}
+
+model FoodConsumption {
+  id         String   @id @default(cuid())
+  farmId     String   @map("farm_id")
+  bagId      String   @map("bag_id")
+  penId      String?  @map("pen_id")
+  batchId    String?  @map("batch_id")
+  userId     String?  @map("user_id")
+  cycleId    String?  @map("cycle_id")
+  quantityKg Float    @map("quantity_kg")
+  notes      String?
+  recordedAt DateTime @default(now()) @map("recorded_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  farm  Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  bag   FoodBag            @relation(fields: [bagId], references: [id], onDelete: Cascade)
+  pen   Pen?               @relation(fields: [penId], references: [id], onDelete: SetNull)
+  batch AnimalBatch?       @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  user  User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  cycle ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([bagId])
+  @@index([penId])
+  @@index([batchId])
+  @@index([cycleId])
+  @@index([farmId, recordedAt])
+  @@map("food_consumptions")
+}
+
+// ─── LOTES (Batches de lechones) ──────────────────────────────────────────────
+
+model AnimalBatch {
+  id               String      @id @default(cuid())
+  farmId           String      @map("farm_id")
+  code             String
+  environmentId    String      @map("environment_id")
+  penId            String?     @map("pen_id")
+  origin           BatchOrigin
+  status           BatchStatus @default(ACTIVE)
+  initialQuantity  Int         @map("initial_quantity")
+  currentQuantity  Int         @map("current_quantity")
+  avgEntryWeightKg Float?      @map("avg_entry_weight_kg")
+  avgCurrentWeightKg Float?    @map("avg_current_weight_kg")
+  weightTier       BatchWeightTier? @map("weight_tier")
+  entryDate        DateTime    @default(now()) @map("entry_date")
+  motherAnimalId   String?     @map("mother_animal_id")
+  cycleId          String?     @map("cycle_id")
+  sourceBatchId    String?     @map("source_batch_id")
+  notes            String?
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  farm         Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  environment  Environment        @relation(fields: [environmentId], references: [id], onDelete: Restrict)
+  pen          Pen?               @relation(fields: [penId], references: [id], onDelete: SetNull)
+  motherAnimal Animal?            @relation("BatchMother", fields: [motherAnimalId], references: [id], onDelete: SetNull)
+  cycle        ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  sourceBatch  AnimalBatch?       @relation("BatchTransfer", fields: [sourceBatchId], references: [id], onDelete: SetNull)
+  derivedBatches AnimalBatch[]    @relation("BatchTransfer")
+  weightRecords       BatchWeightRecord[]
+  activityLogs        BatchActivityLog[]
+  cycleLinks          BatchCycleLink[]
+  foodConsumptions    FoodConsumption[]
+  inventoryMovements  InventoryMovement[]
+  salesOrderLines     SalesOrderLine[]
+  saleExecutionLines  SaleExecutionLine[]
+  costSnapshots       BatchCostSnapshot[]
+
+  @@unique([farmId, code])
+  @@index([farmId])
+  @@index([farmId, status])
+  @@index([environmentId])
+  @@index([penId])
+  @@index([cycleId])
+  @@map("animal_batches")
+}
+
+model BatchWeightRecord {
+  id          String   @id @default(cuid())
+  farmId      String   @map("farm_id")
+  batchId     String   @map("batch_id")
+  userId      String?  @map("user_id")
+  avgWeightKg Float    @map("avg_weight_kg")
+  quantity    Int
+  notes       String?
+  recordedAt  DateTime @default(now()) @map("recorded_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  farm  Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  batch AnimalBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  user  User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([batchId])
+  @@index([farmId])
+  @@index([batchId, recordedAt])
+  @@map("batch_weight_records")
+}
+
+model BatchActivityLog {
+  id         String              @id @default(cuid())
+  farmId     String              @map("farm_id")
+  batchId    String              @map("batch_id")
+  userId     String?             @map("user_id")
+  action     BatchActivityAction
+  details    Json?
+  notes      String?
+  recordedAt DateTime            @default(now()) @map("recorded_at")
+  createdAt  DateTime            @default(now()) @map("created_at")
+
+  farm  Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  batch AnimalBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  user  User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([batchId])
+  @@index([farmId])
+  @@index([batchId, recordedAt])
+  @@map("batch_activity_logs")
+}
+
+// ─── CICLOS REPRODUCTIVOS ─────────────────────────────────────────────────────
+
+model ReproductiveCycle {
+  id             String      @id @default(cuid())
+  farmId         String      @map("farm_id")
+  motherAnimalId String      @map("mother_animal_id")
+  cycleNumber    Int         @map("cycle_number")
+  status         CycleStatus @default(OPEN)
+
+  serviceDate        DateTime?    @map("service_date")
+  serviceType        ServiceType? @map("service_type")
+  boarAnimalId       String?      @map("boar_animal_id")
+
+  expectedFarrowDate DateTime? @map("expected_farrow_date")
+  actualFarrowDate   DateTime? @map("actual_farrow_date")
+  bornAlive          Int?      @map("born_alive")
+  bornDead           Int?      @map("born_dead")
+  avgBirthWeightKg   Float?    @map("avg_birth_weight_kg")
+
+  weaningDate        DateTime? @map("weaning_date")
+  weanedCount        Int?      @map("weaned_count")
+  avgWeaningWeightKg Float?    @map("avg_weaning_weight_kg")
+
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  farm   Farm    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  mother Animal  @relation("MotherCycles", fields: [motherAnimalId], references: [id], onDelete: Cascade)
+  boar   Animal? @relation("BoarServices", fields: [boarAnimalId], references: [id], onDelete: SetNull)
+
+  observations       Observation[]
+  weightRecords      WeightRecord[]
+  inventoryMovements InventoryMovement[]
+  foodConsumptions   FoodConsumption[]
+  animalBatches      AnimalBatch[]
+  batchCycleLinks    BatchCycleLink[]
+
+  @@unique([motherAnimalId, cycleNumber])
+  @@index([farmId])
+  @@index([motherAnimalId])
+  @@index([farmId, status])
+  @@map("reproductive_cycles")
+}
+
+// ─── TRAZABILIDAD LOTE ↔ CICLOS (many-to-many) ────────────────────────────────
+
+model BatchCycleLink {
+  id        String   @id @default(cuid())
+  farmId    String   @map("farm_id")
+  batchId   String   @map("batch_id")
+  cycleId   String   @map("cycle_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  farm  Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  batch AnimalBatch       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  cycle ReproductiveCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, cycleId])
+  @@index([farmId])
+  @@index([batchId])
+  @@index([cycleId])
+  @@map("batch_cycle_links")
+}
+
+// ─── VENTAS (Bolivia) ─────────────────────────────────────────────────────────
+
+model Customer {
+  id                String       @id @default(cuid())
+  farmId            String       @map("farm_id")
+  name              String
+  legalName         String?      @map("legal_name")
+  nit               String?
+  customerType      CustomerType @map("customer_type")
+  contactName       String?      @map("contact_name")
+  phone             String?
+  email             String?
+  address           String?
+  city              String?
+  department        String?
+  senasagCode       String?      @map("senasag_code")
+  ownerName         String?      @map("owner_name")
+  senasagRegistered Boolean      @default(false) @map("senasag_registered")
+  notes             String?
+  isActive          Boolean      @default(true) @map("is_active")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  farm                    Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  salesOrdersAsBuyer      SalesOrder[]    @relation("SalesOrderBuyer")
+  salesOrdersAsDestination SalesOrder[]   @relation("SalesOrderDestination")
+  saleExecutions          SaleExecution[]
+
+  @@index([farmId])
+  @@index([farmId, isActive])
+  @@map("customers")
+}
+
+model SalesOrder {
+  id                      String            @id @default(cuid())
+  farmId                  String            @map("farm_id")
+  customerId              String            @map("customer_id")
+  destinationCustomerId   String?           @map("destination_customer_id")
+  environmentId           String            @map("environment_id")
+  status                  SalesOrderStatus  @default(DRAFT)
+  allocationMode          AllocationMode    @default(AUTO_FIFO_ENV) @map("allocation_mode")
+  weightTier              BatchWeightTier?  @map("weight_tier")
+  minAvgWeightKg          Float?            @map("min_avg_weight_kg")
+  pricingMode             PricingMode       @default(LIVE_WEIGHT) @map("pricing_mode")
+  pricePerKgBob           Float?            @map("price_per_kg_bob")
+  pricePerHeadBob         Float?            @map("price_per_head_bob")
+  plannedTotalAmountBob   Float?            @map("planned_total_amount_bob")
+  plannedHeadCount        Int               @map("planned_head_count")
+  plannedAvgWeightKg      Float?            @map("planned_avg_weight_kg")
+  plannedDate             DateTime?         @map("planned_date")
+  paymentTrigger          PaymentTrigger    @default(ON_SLAUGHTERHOUSE_WEIGHT) @map("payment_trigger")
+  paymentStructure        PaymentStructure  @default(SINGLE) @map("payment_structure")
+  installmentCount        Int?              @map("installment_count")
+  installmentPlanNotes    String?           @map("installment_plan_notes")
+  marketReferencePriceBob Float?            @map("market_reference_price_bob")
+  negotiationNotes        String?           @map("negotiation_notes")
+  notes                   String?
+  createdAt               DateTime          @default(now()) @map("created_at")
+  updatedAt               DateTime          @updatedAt @map("updated_at")
+
+  farm                Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  customer            Customer      @relation("SalesOrderBuyer", fields: [customerId], references: [id], onDelete: Restrict)
+  destinationCustomer Customer?     @relation("SalesOrderDestination", fields: [destinationCustomerId], references: [id], onDelete: SetNull)
+  environment         Environment   @relation(fields: [environmentId], references: [id], onDelete: Restrict)
+  lines               SalesOrderLine[]
+  executions          SaleExecution[]
+
+  @@index([farmId])
+  @@index([farmId, status])
+  @@index([customerId])
+  @@map("sales_orders")
+}
+
+model SalesOrderLine {
+  id               String   @id @default(cuid())
+  salesOrderId     String   @map("sales_order_id")
+  batchId          String   @map("batch_id")
+  plannedHeadCount Int      @map("planned_head_count")
+  pricePerKgBob    Float?   @map("price_per_kg_bob")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  salesOrder SalesOrder  @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  batch      AnimalBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([salesOrderId])
+  @@index([batchId])
+  @@map("sales_order_lines")
+}
+
+model SaleExecution {
+  id                  String              @id @default(cuid())
+  farmId              String              @map("farm_id")
+  salesOrderId        String              @map("sales_order_id")
+  customerId          String              @map("customer_id")
+  status              SaleExecutionStatus @default(DISPATCHED)
+  executedAt          DateTime            @map("executed_at")
+  pricingMode         PricingMode         @map("pricing_mode")
+  pricePerKgBob       Float?              @map("price_per_kg_bob")
+  pricePerHeadBob     Float?              @map("price_per_head_bob")
+  farmHeadCount       Int                 @map("farm_head_count")
+  farmTotalWeightKg   Float               @map("farm_total_weight_kg")
+  farmAvgWeightKg     Float               @map("farm_avg_weight_kg")
+  shrinkPct           Float               @default(5) @map("shrink_pct")
+  farmNetWeightKg     Float               @map("farm_net_weight_kg")
+  estimatedAmountBob  Float               @map("estimated_amount_bob")
+  transferFormRef     String?             @map("transfer_form_ref")
+  priceAdjustmentReason String?           @map("price_adjustment_reason")
+  notes               String?
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  farm       Farm                  @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  salesOrder SalesOrder            @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  customer   Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  weighRecords     SaleWeighRecord[]
+  gmaGuide         SaleGmaGuide?
+  lines            SaleExecutionLine[]
+  settlement       SaleSettlement?
+  installments     SalePaymentInstallment[]
+  paymentRecords   SalePaymentRecord[]
+
+  @@index([farmId])
+  @@index([salesOrderId])
+  @@index([customerId])
+  @@map("sale_executions")
+}
+
+model SaleWeighRecord {
+  id              String   @id @default(cuid())
+  saleExecutionId String   @map("sale_execution_id")
+  sequenceNumber  Int      @map("sequence_number")
+  weightKg        Float    @map("weight_kg")
+  recordedAt      DateTime @default(now()) @map("recorded_at")
+
+  saleExecution SaleExecution @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
+
+  @@index([saleExecutionId])
+  @@map("sale_weigh_records")
+}
+
+model SaleGmaGuide {
+  id                   String    @id @default(cuid())
+  saleExecutionId      String    @unique @map("sale_execution_id")
+  guideNumber          String    @map("guide_number")
+  internalGuideNumber  String?   @map("internal_guide_number")
+  issuedAt             DateTime  @map("issued_at")
+  validUntilAt         DateTime  @map("valid_until_at")
+  applicantName        String    @map("applicant_name")
+  applicantCi          String    @map("applicant_ci")
+  originFarmName       String    @map("origin_farm_name")
+  originSenasagCode    String?   @map("origin_senasag_code")
+  originLocation       String?   @map("origin_location")
+  originOwnerName      String?   @map("origin_owner_name")
+  destinationName      String    @map("destination_name")
+  destinationSenasagCode String? @map("destination_senasag_code")
+  destinationLocation  String?   @map("destination_location")
+  destinationOwnerName String?   @map("destination_owner_name")
+  vehiclePlate         String    @map("vehicle_plate")
+  rtaNumber            String?   @map("rta_number")
+  driverName           String?   @map("driver_name")
+  driverCi             String?   @map("driver_ci")
+  countUnder6Male      Int       @default(0) @map("count_under_6_male")
+  countUnder6Female    Int       @default(0) @map("count_under_6_female")
+  count7to24           Int       @default(0) @map("count_7_to_24")
+  countOver24          Int       @default(0) @map("count_over_24")
+  totalSwine           Int       @map("total_swine")
+  issuedByName         String?   @map("issued_by_name")
+  localOfficeName      String?   @map("local_office_name")
+  localOfficeCode      String?   @map("local_office_code")
+  notes                String?
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  saleExecution SaleExecution @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
+
+  @@map("sale_gma_guides")
+}
+
+model SaleExecutionLine {
+  id              String  @id @default(cuid())
+  saleExecutionId String  @map("sale_execution_id")
+  batchId         String  @map("batch_id")
+  headCount       Int     @map("head_count")
+  grossWeightKg   Float?  @map("gross_weight_kg")
+  netWeightKg     Float?  @map("net_weight_kg")
+  amountBob       Float   @map("amount_bob")
+
+  saleExecution SaleExecution @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
+  batch         AnimalBatch   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  costSnapshot  BatchCostSnapshot?
+
+  @@index([saleExecutionId])
+  @@index([batchId])
+  @@map("sale_execution_lines")
+}
+
+model SaleSettlement {
+  id                        String               @id @default(cuid())
+  saleExecutionId           String               @unique @map("sale_execution_id")
+  status                    SaleSettlementStatus @default(PENDING)
+  settledAt                 DateTime             @map("settled_at")
+  slaughterhouseGrossWeightKg Float              @map("slaughterhouse_gross_weight_kg")
+  shrinkPct                 Float                @default(0) @map("shrink_pct")
+  slaughterhouseNetWeightKg Float                @map("slaughterhouse_net_weight_kg")
+  officialPricePerKgBob     Float?               @map("official_price_per_kg_bob")
+  finalAmountBob            Float                @map("final_amount_bob")
+  weightDifferenceKg        Float?               @map("weight_difference_kg")
+  settlementNotes           String?              @map("settlement_notes")
+  verifiedBy                String?              @map("verified_by")
+  createdAt                 DateTime             @default(now()) @map("created_at")
+  updatedAt                 DateTime             @updatedAt @map("updated_at")
+
+  saleExecution SaleExecution @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
+
+  @@map("sale_settlements")
+}
+
+model SalePaymentInstallment {
+  id              String                   @id @default(cuid())
+  saleExecutionId String                   @map("sale_execution_id")
+  installmentNumber Int                    @map("installment_number")
+  dueDate         DateTime                 @map("due_date")
+  amountBob       Float                    @map("amount_bob")
+  paidAmountBob   Float                    @default(0) @map("paid_amount_bob")
+  status          PaymentInstallmentStatus @default(PENDING)
+  paidAt          DateTime?                @map("paid_at")
+  paymentMethod   PaymentMethod?           @map("payment_method")
+  paymentReference String?                 @map("payment_reference")
+  notes           String?
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
+
+  saleExecution  SaleExecution       @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
+  paymentRecords SalePaymentRecord[]
+
+  @@index([saleExecutionId])
+  @@map("sale_payment_installments")
+}
+
+model SalePaymentRecord {
+  id              String        @id @default(cuid())
+  saleExecutionId String        @map("sale_execution_id")
+  installmentId   String?       @map("installment_id")
+  amountBob       Float         @map("amount_bob")
+  paymentMethod   PaymentMethod @map("payment_method")
+  paymentReference String?      @map("payment_reference")
+  paidAt          DateTime      @map("paid_at")
+  notes           String?
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  saleExecution SaleExecution           @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
+  installment   SalePaymentInstallment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+
+  @@index([saleExecutionId])
+  @@index([installmentId])
+  @@map("sale_payment_records")
+}
+
+model BatchCostSnapshot {
+  id                   String   @id @default(cuid())
+  farmId               String   @map("farm_id")
+  batchId              String   @map("batch_id")
+  saleExecutionLineId  String   @unique @map("sale_execution_line_id")
+  foodCostBob          Float    @default(0) @map("food_cost_bob")
+  medicineCostBob      Float    @default(0) @map("medicine_cost_bob")
+  foodKg               Float    @default(0) @map("food_kg")
+  medicineUnits        Float    @default(0) @map("medicine_units")
+  revenueBob           Float    @map("revenue_bob")
+  marginBob            Float    @map("margin_bob")
+  marginPerHeadBob     Float?   @map("margin_per_head_bob")
+  marginPerKgBob       Float?   @map("margin_per_kg_bob")
+  computedAt           DateTime @default(now()) @map("computed_at")
+
+  farm              Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  batch             AnimalBatch       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  saleExecutionLine SaleExecutionLine @relation(fields: [saleExecutionLineId], references: [id], onDelete: Cascade)
+
+  @@index([farmId])
+  @@index([batchId])
+  @@map("batch_cost_snapshots")
+}

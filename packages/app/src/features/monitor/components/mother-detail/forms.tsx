@@ -1,0 +1,504 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+
+import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
+import { Spacing } from '@/common/constants/theme';
+import { OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/features/observations/types';
+import { EnvBarnPenPicker } from '../env-barn-pen-picker';
+import { listBoars, listFoodBags, listMedicineInventory } from '../../lib/api';
+import type { BajaReason, BoarRow, FoodBag, MedicineItem, PenRow, ServiceType } from '../../types';
+import { BAJA_REASON_LABELS, MOTHER_SECTION_TYPES, MOTHER_SERVICE_SECTION_TYPES, SERVICE_TYPE_LABELS } from '../../types';
+import { Divider, FormActions, s, todayDisplay } from './shared';
+
+// ── Weight form ───────────────────────────────────────────────────────────────
+
+export function WeightForm({
+  submitting, onSave, onCancel,
+}: { submitting: boolean; onSave: (kg: string, notes: string) => void; onCancel: () => void }) {
+  const [kg, setKg] = useState('');
+  const [notes, setNotes] = useState('');
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar peso</Text>
+      <Text style={s.fieldLabel}>Peso (kg)</Text>
+      <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 145.5" editable={!submitting} className="font-mono" />
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <FormActions onCancel={onCancel} onSave={() => onSave(kg, notes)} submitting={submitting} disabled={!kg.trim() || isNaN(parseFloat(kg))} />
+    </View>
+  );
+}
+
+// ── Baja form ─────────────────────────────────────────────────────────────────
+
+export function BajaForm({
+  submitting, onSave, onCancel,
+}: { submitting: boolean; onSave: (reason: BajaReason, notes: string) => void; onCancel: () => void }) {
+  const [reason, setReason] = useState<BajaReason | null>(null);
+  const [notes, setNotes] = useState('');
+  const reasons: BajaReason[] = ['DEAD', 'SOLD', 'DISCARDED'];
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar baja</Text>
+      <Text style={s.fieldLabel}>Motivo</Text>
+      <View style={s.chipRow}>
+        {reasons.map((r) => (
+          <Pressable key={r} style={[s.chip, reason === r && s.chipSelected]} onPress={() => setReason(r)}>
+            <Text style={[s.chipText, reason === r && s.chipTextSelected]}>{BAJA_REASON_LABELS[r]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Causa, detalles…" editable={!submitting} className="font-mono" />
+      <FormActions onCancel={onCancel} onSave={() => reason && onSave(reason, notes)} submitting={submitting} disabled={!reason} saveLabel="Confirmar baja" />
+    </View>
+  );
+}
+
+// ── Move form ─────────────────────────────────────────────────────────────────
+
+export function MoveForm({
+  farmId, token, pen, currentBarnId, submitting, onSave, onCancel,
+}: {
+  farmId: string;
+  token: string;
+  pen?: PenRow | null;
+  currentBarnId?: string;
+  submitting: boolean;
+  onSave: (penId: string, notes: string) => void;
+  onCancel: () => void;
+}) {
+  const [selectedPenId, setSelectedPenId] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Cambiar de jaula</Text>
+      <EnvBarnPenPicker
+        farmId={farmId}
+        token={token}
+        sectionTypes={MOTHER_SECTION_TYPES}
+        selectedPenId={selectedPenId}
+        onSelectPen={setSelectedPenId}
+        currentPenId={pen?.id}
+        currentPenCode={pen?.code}
+        currentPenRow={pen?.row}
+        currentPenCol={pen?.col}
+        currentBarnId={currentBarnId}
+      />
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Motivo del traslado…" editable={!submitting} className="font-mono" />
+      <FormActions onCancel={onCancel} onSave={() => selectedPenId && onSave(selectedPenId, notes)} submitting={submitting} disabled={!selectedPenId} />
+    </View>
+  );
+}
+
+// ── Treatment form ────────────────────────────────────────────────────────────
+
+export function TreatmentForm({
+  farmId, token, animalId, submitting, onSave, onCancel,
+}: {
+  farmId: string;
+  token: string;
+  animalId: string;
+  submitting: boolean;
+  onSave: (itemId: string, qty: string, diagnosis: string, notes: string) => void;
+  onCancel: () => void;
+}) {
+  const [medicines, setMedicines] = useState<MedicineItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [qty, setQty] = useState('1');
+  const [diagnosis, setDiagnosis] = useState('');
+  const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    void listMedicineInventory(token, farmId).then(setMedicines).catch(() => {}).finally(() => setLoading(false));
+  }, [token, farmId]);
+
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Vacuna / Tratamiento</Text>
+      {loading ? (
+        <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+      ) : medicines.length === 0 ? (
+        <Text style={s.emptyText}>Sin medicamentos en inventario. Ingresá uno desde la consola web.</Text>
+      ) : (
+        <>
+          <Text style={s.fieldLabel}>Medicamento</Text>
+          <ScrollView style={s.penList} showsVerticalScrollIndicator={false}>
+            {medicines.map((m) => (
+              <Pressable key={m.id} style={[s.penItem, selectedId === m.id && s.penItemSelected]} onPress={() => setSelectedId(m.id)}>
+                <Text style={[s.penCode, selectedId === m.id && s.penCodeSelected]}>{m.name}</Text>
+                <Text style={[s.penPos, selectedId === m.id && s.penPosSelected]}>Stock: {m.currentStock} {m.unit}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Text style={s.fieldLabel}>Cantidad ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
+          <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} className="font-mono" />
+          <Text style={s.fieldLabel}>Diagnóstico (opcional)</Text>
+          <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Parvovirus, vitaminas…" editable={!submitting} className="font-mono" />
+          <Text style={s.fieldLabel}>Notas (opcional)</Text>
+          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+          <FormActions onCancel={onCancel} onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes)} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))} />
+        </>
+      )}
+      {medicines.length === 0 && !loading && (
+        <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
+          <Text style={s.cancelBtnText}>Volver</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+// ── Observation form ──────────────────────────────────────────────────────────
+
+export function ObservationForm({
+  submitting, onSave, onCancel,
+}: { submitting: boolean; onSave: (type: string, notes: string) => void; onCancel: () => void }) {
+  const [type, setType] = useState<string>('GENERAL');
+  const [notes, setNotes] = useState('');
+  const types = OBSERVATION_TYPES.filter((t) => t !== 'DEATH');
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar observación</Text>
+      <Text style={s.fieldLabel}>Tipo</Text>
+      <View style={s.chipRow}>
+        {types.map((t) => (
+          <Pressable key={t} style={[s.chip, type === t && s.chipSelected]} onPress={() => setType(t)}>
+            <Text style={[s.chipText, type === t && s.chipTextSelected]}>{OBSERVATION_TYPE_LABELS[t]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.fieldLabel}>Notas</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Describe lo observado…" editable={!submitting} multiline numberOfLines={3} className="font-mono" style={{ minHeight: 72, textAlignVertical: 'top' }} />
+      <FormActions onCancel={onCancel} onSave={() => onSave(type, notes)} submitting={submitting} disabled={!notes.trim()} />
+    </View>
+  );
+}
+
+// ── Food form ─────────────────────────────────────────────────────────────────
+
+export function FoodForm({
+  farmId, token, penId, submitting, onSave, onCancel,
+}: {
+  farmId: string;
+  token: string;
+  penId: string;
+  submitting: boolean;
+  onSave: (bagId: string, kg: string, notes: string) => void;
+  onCancel: () => void;
+}) {
+  const [bags, setBags] = useState<FoodBag[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [kg, setKg] = useState('');
+  const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    void listFoodBags(token, farmId)
+      .then((all) => setBags(all.filter((b) => b.status !== 'EMPTY')))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [token, farmId]);
+
+  const foodTypes = bags.reduce<{ itemId: string; name: string; unit: string; bag: FoodBag }[]>((acc, b) => {
+    const existing = acc.find((e) => e.itemId === b.item.id);
+    if (!existing) {
+      acc.push({ itemId: b.item.id, name: b.item.name, unit: b.item.unit, bag: b });
+    } else if (b.status === 'OPEN' && existing.bag.status !== 'OPEN') {
+      existing.bag = b;
+    }
+    return acc;
+  }, []);
+
+  const selectedType = foodTypes.find((t) => t.itemId === selectedItemId);
+
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar alimento</Text>
+      {loading ? (
+        <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+      ) : foodTypes.length === 0 ? (
+        <>
+          <Text style={s.emptyText}>Sin alimento disponible. Ingresá stock desde la consola web.</Text>
+          <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
+            <Text style={s.cancelBtnText}>Volver</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <Text style={s.fieldLabel}>Tipo de alimento</Text>
+          <ScrollView style={s.penList} showsVerticalScrollIndicator={false}>
+            {foodTypes.map((t) => (
+              <Pressable key={t.itemId} style={[s.penItem, selectedItemId === t.itemId && s.penItemSelected]} onPress={() => setSelectedItemId(t.itemId)}>
+                <Text style={[s.penCode, selectedItemId === t.itemId && s.penCodeSelected]}>{t.name}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Text style={s.fieldLabel}>Cantidad (kg){selectedType ? ` — ${selectedType.unit}` : ''}</Text>
+          <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 2.5" editable={!submitting} className="font-mono" />
+          <Text style={s.fieldLabel}>Notas (opcional)</Text>
+          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+          <FormActions onCancel={onCancel} onSave={() => selectedType && onSave(selectedType.bag.id, kg, notes)} submitting={submitting} disabled={!selectedItemId || !kg.trim() || isNaN(parseFloat(kg))} saveLabel="Registrar" />
+        </>
+      )}
+    </View>
+  );
+}
+
+// ── New cycle form ────────────────────────────────────────────────────────────
+
+export function NewCycleForm({
+  submitting, onSave, onCancel,
+}: { submitting: boolean; onSave: (notes: string) => void; onCancel: () => void }) {
+  const [notes, setNotes] = useState('');
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Iniciar ciclo reproductivo</Text>
+      <Text style={s.fieldHint}>
+        Se abrirá un nuevo ciclo para esta cerda. El ciclo comienza en estado "Abierto" hasta que se registre un servicio.
+      </Text>
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones iniciales…" editable={!submitting} className="font-mono" />
+      <FormActions onCancel={onCancel} onSave={() => onSave(notes)} submitting={submitting} saveLabel="Iniciar ciclo" />
+    </View>
+  );
+}
+
+// ── Service form ──────────────────────────────────────────────────────────────
+
+export function ServiceForm({
+  farmId, token, submitting, onSave, onCancel,
+}: {
+  farmId: string;
+  token: string;
+  submitting: boolean;
+  onSave: (type: ServiceType, date: string, boarId: string | undefined, notes: string, penId: string | undefined) => void;
+  onCancel: () => void;
+}) {
+  const [step, setStep] = useState<'details' | 'pen'>('details');
+  const [serviceType, setServiceType] = useState<ServiceType>('NATURAL');
+  const [date, setDate] = useState(todayDisplay());
+  const [notes, setNotes] = useState('');
+  const [boars, setBoars] = useState<BoarRow[]>([]);
+  const [boarsLoading, setBoarsLoading] = useState(false);
+  const [selectedBoarId, setSelectedBoarId] = useState<string | null>(null);
+  const [selectedPenId, setSelectedPenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (serviceType !== 'NATURAL') return;
+    setBoarsLoading(true);
+    void listBoars(token, farmId)
+      .then(setBoars)
+      .catch(() => {})
+      .finally(() => setBoarsLoading(false));
+  }, [serviceType, token, farmId]);
+
+  const types: ServiceType[] = ['NATURAL', 'AI'];
+
+  if (step === 'pen') {
+    return (
+      <View style={s.formSection}>
+        <Text style={s.formTitle}>Registrar servicio</Text>
+        <Pressable onPress={() => setStep('details')}>
+          <Text style={s.fieldHint}>‹ Volver a datos del servicio</Text>
+        </Pressable>
+        <Text style={s.fieldLabel}>Jaula de reproducción destino</Text>
+        <EnvBarnPenPicker
+          farmId={farmId}
+          token={token}
+          sectionTypes={MOTHER_SERVICE_SECTION_TYPES}
+          selectedPenId={selectedPenId}
+          onSelectPen={setSelectedPenId}
+          emptyEnvText="Sin ambientes de reproducción configurados. La cerda permanece en su jaula actual."
+        />
+        <Text style={s.fieldHint}>
+          Si no seleccionás jaula, la cerda permanece en su jaula actual.
+        </Text>
+        <FormActions
+          onCancel={onCancel}
+          onSave={() => onSave(serviceType, date, selectedBoarId ?? undefined, notes, selectedPenId ?? undefined)}
+          submitting={submitting}
+          saveLabel="Registrar servicio"
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar servicio</Text>
+      <Text style={s.fieldLabel}>Tipo de servicio</Text>
+      <View style={s.chipRow}>
+        {types.map((t) => (
+          <Pressable key={t} style={[s.chip, serviceType === t && s.chipSelected]} onPress={() => { setServiceType(t); setSelectedBoarId(null); }}>
+            <Text style={[s.chipText, serviceType === t && s.chipTextSelected]}>{SERVICE_TYPE_LABELS[t]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {serviceType === 'NATURAL' && (
+        <>
+          <Text style={s.fieldLabel}>Verraco (opcional)</Text>
+          {boarsLoading ? (
+            <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+          ) : boars.length === 0 ? (
+            <Text style={s.fieldHint}>Sin verracos registrados.</Text>
+          ) : (
+            <ScrollView style={s.penList} showsVerticalScrollIndicator={false}>
+              {boars.map((b) => (
+                <Pressable key={b.id} style={[s.penItem, selectedBoarId === b.id && s.penItemSelected]} onPress={() => setSelectedBoarId(selectedBoarId === b.id ? null : b.id)}>
+                  <Text style={[s.penCode, selectedBoarId === b.id && s.penCodeSelected]}>{b.earTag}</Text>
+                  {b.breed && <Text style={[s.penPos, selectedBoarId === b.id && s.penPosSelected]}>{b.breed}</Text>}
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </>
+      )}
+      <Text style={s.fieldLabel}>Fecha de servicio (DD/MM/AAAA)</Text>
+      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <FormActions onCancel={onCancel} onSave={() => setStep('pen')} submitting={submitting} saveLabel="Siguiente" />
+    </View>
+  );
+}
+
+// ── Parto form ────────────────────────────────────────────────────────────────
+
+export function PartoForm({
+  submitting, onSave, onCancel,
+}: {
+  submitting: boolean;
+  onSave: (params: { date: string; time: string; alive: string; dead: string; avgWeightKg: string; notes: string }) => void;
+  onCancel: () => void;
+}) {
+  const [date, setDate] = useState(todayDisplay());
+  const now = new Date();
+  const [time, setTime] = useState(
+    `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  );
+  const [alive, setAlive] = useState('');
+  const [dead, setDead] = useState('');
+  const [avgWeightKg, setAvgWeightKg] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const canSave = alive.trim() && !isNaN(parseInt(alive)) && parseInt(alive) >= 0;
+
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar nacimiento</Text>
+
+      <Divider title="FECHA Y HORA" />
+      <View style={s.partoRow}>
+        <View style={{ flex: 2 }}>
+          <Text style={s.fieldLabel}>Fecha (DD/MM/AAAA)</Text>
+          <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.fieldLabel}>Hora (HH:MM)</Text>
+          <Input value={time} onChangeText={setTime} placeholder="06:30" keyboardType="numeric" editable={!submitting} className="font-mono" />
+        </View>
+      </View>
+
+      <Divider title="LECHONES" />
+      <View style={s.partoRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.fieldLabel}>Nacidos vivos *</Text>
+          <Input keyboardType="number-pad" value={alive} onChangeText={setAlive} placeholder="0" editable={!submitting} className="font-mono" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.fieldLabel}>Nacidos muertos</Text>
+          <Input keyboardType="number-pad" value={dead} onChangeText={setDead} placeholder="0" editable={!submitting} className="font-mono" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.fieldLabel}>Peso prom. (kg)</Text>
+          <Input keyboardType="decimal-pad" value={avgWeightKg} onChangeText={setAvgWeightKg} placeholder="1.3" editable={!submitting} className="font-mono" />
+        </View>
+      </View>
+
+      {(alive || dead) ? (
+        <View style={s.partoSummaryBox}>
+          <Text style={s.partoSummaryText}>
+            Total: {(parseInt(alive) || 0) + (parseInt(dead) || 0)} ·{' '}
+            Vivos: {parseInt(alive) || 0} ·{' '}
+            Muertos: {parseInt(dead) || 0}
+          </Text>
+        </View>
+      ) : null}
+
+      <Divider title="OBSERVACIONES" />
+      <Input
+        value={notes}
+        onChangeText={setNotes}
+        placeholder="Condición de la madre, complicaciones, observaciones del parto…"
+        editable={!submitting}
+        multiline
+        numberOfLines={3}
+        className="font-mono"
+        style={{ minHeight: 72, textAlignVertical: 'top' }}
+      />
+
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => onSave({ date, time, alive, dead, avgWeightKg, notes })}
+        submitting={submitting}
+        disabled={!canSave}
+        saveLabel="Registrar nacimiento"
+      />
+    </View>
+  );
+}
+
+// ── Destete form ──────────────────────────────────────────────────────────────
+
+export function DesteteForm({
+  bornAlive, avgBirthWeightKg, submitting, onSave, onCancel,
+}: {
+  bornAlive: number | null;
+  avgBirthWeightKg: number | null;
+  submitting: boolean;
+  onSave: (params: { date: string; qty: string; avgWeightKg: string; notes: string }) => void;
+  onCancel: () => void;
+}) {
+  const [date, setDate] = useState(todayDisplay());
+  const [qty, setQty] = useState(bornAlive != null ? String(bornAlive) : '');
+  const [avgWeightKg, setAvgWeightKg] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const canSave = qty.trim() && !isNaN(parseInt(qty)) && parseInt(qty) > 0;
+
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar destete</Text>
+      <Text style={s.fieldHint}>
+        Pesá una muestra de lechones y registrá el promedio: orienta la clasificación en lotes de destete.
+        {avgBirthWeightKg != null ? ` Peso al nacer: ${avgBirthWeightKg.toFixed(2)} kg.` : ''}
+      </Text>
+      <Text style={s.fieldLabel}>Fecha de destete (DD/MM/AAAA)</Text>
+      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+      <Text style={s.fieldLabel}>Cantidad destetada *</Text>
+      <Input keyboardType="number-pad" value={qty} onChangeText={setQty} placeholder="Ej: 10" editable={!submitting} className="font-mono" />
+      <Text style={s.fieldLabel}>Peso promedio al destete (kg)</Text>
+      <Input
+        keyboardType="decimal-pad"
+        value={avgWeightKg}
+        onChangeText={setAvgWeightKg}
+        placeholder="Ej: 7.2"
+        editable={!submitting}
+        className="font-mono"
+      />
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones del destete…" editable={!submitting} className="font-mono" />
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => onSave({ date, qty, avgWeightKg, notes })}
+        submitting={submitting}
+        disabled={!canSave}
+        saveLabel="Registrar destete"
+      />
+    </View>
+  );
+}

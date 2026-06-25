@@ -1,0 +1,27 @@
+{
+  "name": "@greeet/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "lint": "echo \"sin lint configurado\""
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.2.0",
+    "@greeet/database": "workspace:*",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.5.0",
+    "fastify": "^5.8.5",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.24.5"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/node": "^22.15.32",
+    "tsx": "^4.20.1",
+    "typescript": "~5.8.3"
+  }
+}
