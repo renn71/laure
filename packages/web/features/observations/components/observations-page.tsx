@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import {
@@ -6,7 +6,7 @@ import {
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, ClipboardList, Loader2, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ClipboardList, Loader2, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -21,9 +21,9 @@ import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
 
 import { fetchMe } from "@/features/auth/lib/fetch-me";
-import { ALERT_SEVERITY_STYLES, ALERT_TYPE_LABELS, OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from "../types";
+import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from "../types";
 import type { ObservationRow, ObservationType } from "../types";
-import { deleteObservation, listAlerts, listObservations, markAlertRead } from "../lib/api";
+import { deleteObservation, listObservations } from "../lib/api";
 import { CreateObservationDialog } from "./create-observation-dialog";
 
 const TYPE_VARIANT: Record<ObservationType, "default" | "secondary" | "destructive" | "outline" | "success"> = {
@@ -53,21 +53,10 @@ export function ObservationsPage() {
     queryFn: () => listObservations(farmId!),
   });
 
-  const { data: alerts = [] } = useQuery({
-    enabled: !!farmId,
-    queryKey: ["alerts", farmId],
-    queryFn: () => listAlerts(farmId!, false),
-  });
-
   const delObs = useMutation({
     mutationFn: (id: string) => deleteObservation(farmId!, id),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["observations", farmId] }); toast.success("Observación eliminada"); },
     onError: (e: Error) => toast.error(e.message),
-  });
-
-  const readAlert = useMutation({
-    mutationFn: (id: string) => markAlertRead(farmId!, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts", farmId] }),
   });
 
   const filtered = useMemo(() => {
@@ -143,29 +132,11 @@ export function ObservationsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Observaciones</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Observaciones</h1>
           <p className="text-sm text-muted-foreground">{observations.length} registros</p>
         </div>
         {isAdmin && <CreateObservationDialog farmId={farmId} />}
       </div>
-
-      {alerts.length > 0 && (
-        <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-sm font-medium text-amber-700"><Bell className="size-4" /> {alerts.length} alerta{alerts.length > 1 ? "s" : ""} sin resolver</p>
-          <div className="space-y-1">
-            {alerts.map((a) => (
-              <div key={a.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${ALERT_SEVERITY_STYLES[a.severity]}`}>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{ALERT_TYPE_LABELS[a.type]}</span>
-                  <span>— {a.message}</span>
-                  {a.animal && <span className="font-mono text-xs">({a.animal.earTag})</span>}
-                </div>
-                <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => readAlert.mutate(a.id)}>Marcar leída</Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className="flex items-center gap-2">
         <div className="relative flex-1 max-w-sm">

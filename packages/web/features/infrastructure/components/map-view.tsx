@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState, useEffect } from "react";
 import {
@@ -146,7 +146,7 @@ export function MapView() {
     <div className="flex flex-col gap-6">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-semibold">Mapa de jaulas</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Jaulas</h1>
         <p className="text-muted-foreground text-sm">Visualiza y edita el estado de cada jaula.</p>
       </div>
 

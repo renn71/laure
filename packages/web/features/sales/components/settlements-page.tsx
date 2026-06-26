@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +36,7 @@ export function SettlementsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Liquidación matadero</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Liquidación matadero</h1>
         <p className="text-sm text-muted-foreground">Peso oficial y monto final de cobro</p>
       </div>
 

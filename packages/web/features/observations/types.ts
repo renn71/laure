@@ -1,6 +1,6 @@
 export type ObservationType = "GENERAL" | "DEATH" | "DISEASE" | "BEHAVIOR" | "FEEDING";
 export type AlertSeverity = "LOW" | "MEDIUM" | "HIGH";
-export type AlertType = "MORTALITY" | "DISEASE";
+export type AlertType = "PARTO_INMINENTE" | "DESTETE_URGENTE" | "STOCK_LOW" | "MORTALITY" | "DISEASE";
 
 export type ObservationRow = {
   id: string;
@@ -56,6 +56,9 @@ export const ALERT_SEVERITY_STYLES: Record<AlertSeverity, string> = {
 };
 
 export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
-  MORTALITY: "Mortalidad",
-  DISEASE:   "Enfermedad",
+  PARTO_INMINENTE: "Parto inminente",
+  DESTETE_URGENTE: "Destete urgente",
+  STOCK_LOW:       "Stock bajo",
+  MORTALITY:       "Mortalidad",
+  DISEASE:         "Enfermedad",
 };

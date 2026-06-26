@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -622,11 +622,11 @@ export function BatchesPage() {
   const pageCount = Math.ceil(batches.length / pageSize);
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Lotes</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Lotes</h1>
           <p className="text-muted-foreground text-sm">Grupos de lechones por sección</p>
         </div>
         <Button onClick={() => setDialog({ type: "create" })}>

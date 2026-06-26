@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import {
@@ -137,7 +137,7 @@ export function ReceivablesPage() {
     <div className="flex flex-col gap-4">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-semibold">Cobros</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Cobros</h1>
         <p className="text-sm text-muted-foreground">Cuotas pendientes y registro de pagos</p>
       </div>
 

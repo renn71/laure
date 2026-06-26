@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
@@ -248,7 +248,7 @@ export function UsersPage() {
     <div className="mx-auto flex max-w-[1100px] flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-48">
-          <h1 className="font-semibold text-2xl tracking-tight">Usuarios de granja</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Usuarios</h1>
           <p className="text-muted-foreground text-sm">Alta de usuarios, rol y alta/baja sólo admins.</p>
         </div>
 

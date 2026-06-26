@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Fragment, useMemo, useState } from "react";
 import {
@@ -302,7 +302,7 @@ export function InventoryPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Inventario</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Inventario</h1>
           <p className="text-sm text-muted-foreground">{items.length} ítems en inventario</p>
         </div>
         {isAdmin && <CreateItemDialog farmId={farmId} />}

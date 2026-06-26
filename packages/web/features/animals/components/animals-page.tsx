@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Fragment, useMemo, useState } from "react";
 import {
@@ -378,7 +378,7 @@ export function AnimalsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Animales</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Animales</h1>
           <p className="text-sm text-muted-foreground">{animals.length} registros totales</p>
         </div>
         {isAdmin && <CreateAnimalDialog farmId={farmId} onCreated={() => {}} />}

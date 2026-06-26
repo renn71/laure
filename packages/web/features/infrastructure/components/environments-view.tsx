@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useMemo } from "react";
 import {
@@ -328,7 +328,7 @@ export function EnvironmentsView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Ambientes</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Ambientes</h1>
           <p className="text-muted-foreground text-sm">
             {environments.length} ambiente{environments.length !== 1 ? "s" : ""}
           </p>

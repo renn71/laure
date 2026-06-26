@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -83,7 +83,7 @@ export default function DashboardHomePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground text-sm">
           Hola, {data.firstName} · {data.activeFarm ? data.activeFarm.name : "sin granja activa"}
         </p>

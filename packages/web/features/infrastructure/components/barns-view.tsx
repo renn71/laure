@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Fragment, useMemo, useState } from "react";
 import {
@@ -186,7 +186,7 @@ export function BarnsView() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Galpones</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Galpones</h1>
           <p className="text-muted-foreground text-sm">{barns.length} galpón{barns.length !== 1 ? "es" : ""}</p>
         </div>
         {isAdmin && environments.length > 0 && (

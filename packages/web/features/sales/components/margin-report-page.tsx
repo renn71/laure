@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import {
@@ -112,7 +112,7 @@ export function MarginReportPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Margen por lote</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Margen por lote</h1>
           <p className="text-sm text-muted-foreground">Costos vs ingreso real post-liquidación</p>
         </div>
         {!isLoading && filtered.length > 0 && (

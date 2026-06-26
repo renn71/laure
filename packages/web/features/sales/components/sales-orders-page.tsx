@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import {
@@ -203,7 +203,7 @@ export function SalesOrdersPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Pedidos de venta</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Pedidos de venta</h1>
           <p className="text-sm text-muted-foreground">Negociación comercial antes del despacho</p>
         </div>
         <Button onClick={() => setWizardOpen(true)}>

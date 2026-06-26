@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -525,11 +525,8 @@ export function MonitorPage() {
   const showBatchData = isBatchSection;
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div className="flex items-center gap-3">
-        <MonitorIcon className="size-5 text-muted-foreground" />
-        <h1 className="text-xl font-semibold">Monitor</h1>
-      </div>
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-bold tracking-tight">Monitor</h1>
 
       <Tabs value={selectedType} onValueChange={(v) => handleTypeChange(v as EnvironmentType)}>
         <TabsList className="flex-wrap h-auto gap-1">

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -249,7 +249,7 @@ export function CustomersPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Clientes</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Clientes</h1>
           <p className="text-sm text-muted-foreground">{customers.length} compradores y mataderos registrados</p>
         </div>
         <Button onClick={() => { setEdit(null); setOpen(true); }}>

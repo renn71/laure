@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -138,7 +138,7 @@ export function DispatchPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Despachos</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Despachos</h1>
         <p className="text-sm text-muted-foreground">Peso promedio del grupo, GMA y salida de camión</p>
       </div>
 
