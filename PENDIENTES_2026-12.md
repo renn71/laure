@@ -1,11 +1,28 @@
 # Laurë (Greeet): pendientes, norma y referencias (2026-12-08)
 
-Base revisada: `D:\greeet` (la más avanzada). Revisión por lectura de código y documentos; no se compiló ni probó nada.
+Rama de trabajo: `laure` (parte de la foto de `D:\greeet` al 2026-11-06). Commits locales, sin `push`. Las secciones 1 a 3 describen lo que se encontró al revisar; el estado actual es este.
 
-## 0. Antes de implementar
+## Estado al 2026-12-08
 
-- [ ] **Guardar el trabajo en git.** El repositorio tiene 2 commits. Hay 369 archivos sin commit en `D:\greeet` y 132 en el worktree `greet`.
-- [ ] **Elegir una sola línea.** Propuesta: `D:\greeet` como base y traer del worktree `greet` solo bioseguridad (`VisitorLog`, `SanitationLog`, `EnvironmentReading`), vencimiento de lotes de insumo (`ItemLot`) y curvas de alimentación (`FeedingCurve`), reescritos sobre el esquema actual.
+**Hecho**
+- N1 ficha de la granja (código SENASAG, NIT, titular, ubicación, veterinario, categoría) y precarga en la GMA.
+- N2, N7, N8 bioseguridad: visitas y vehículos (web y app), limpieza, plagas, mortalidad, sospecha de enfermedad con aviso.
+- N3 procedencia y guía de ingreso en compras, con aviso al traer cerdos de otro departamento a Santa Cruz.
+- N4, N5, N6 altas y bajas mensuales, libro sanitario y registro de servicios en CSV; retiro también en reproductores.
+- Parámetros y metas por granja, fase de crecimiento, vencimientos de insumos.
+- P1 Dockerfile, compose de producción, CI, `eas.json` (ver `DEPLOY.md`). P2 migraciones desde cero. P4 recuperar contraseña. P7 límites del plan. P11 importar reproductores desde CSV.
+
+**Sin probar**
+- La imagen de Docker no se construyó (Docker estaba apagado), el CI no corrió (no hay `push`) y no se hizo ninguna compilación EAS.
+- El correo de recuperación no se probó contra un servidor SMTP real.
+- La pantalla de visitas de la app solo se verificó por tipos; falta probarla en un teléfono.
+
+**Falta**
+- Necesita decisión o cuenta externa: pasarela de cobro (P8), almacenamiento de fotos (P9), monitoreo de errores (P3), términos y privacidad (P12), dominio y servidor.
+- Desarrollo: curvas de alimentación, cerda primeriza, eventos de lechones en maternidad (hierro, castración), cuarentena de lotes comprados, elegir qué fases usa cada granja, aviso en protocolos con vacuna de peste porcina clásica en Santa Cruz, token web fuera de `localStorage` y limitador compartido (P10), más pruebas de dinero y permisos (P5), pasar `middleware.ts` a `proxy.ts`.
+- Corregir las cifras de `FLUJO_ESTANDAR_BOLIVIA_COMPLETO.md`.
+
+**Para una base que ya existe**: respaldo, y seguir `DEPLOY.md` (marcar la línea base y `migrate deploy`).
 
 ## 1. Cumplimiento SENASAG (REGENSA, producción porcina)
 
@@ -74,16 +91,7 @@ Son granjas que usan Agriness (tecnificadas); una granja pequeña puede estar po
 | P11 | Importar datos desde Excel al dar de alta una granja |
 | P12 | Términos de uso y política de privacidad |
 
-## 4. Orden propuesto
-
-1. Git y unificación (0).
-2. Datos de granja y SENASAG (N1, N3, N4, N5).
-3. Bioseguridad (N2, N7, N8).
-4. Parámetros y metas por granja (sección 2).
-5. Salida a producción (P1–P6).
-6. Resto.
-
-## 5. Preguntas para el dueño o el veterinario
+## 4. Preguntas para el dueño o el veterinario
 
 1. ¿Departamento y número de madres de las primeras granjas cliente?
 2. ¿Fases y pesos reales que usan?
