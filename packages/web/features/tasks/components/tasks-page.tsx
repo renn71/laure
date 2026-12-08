@@ -130,7 +130,11 @@ export function TasksPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const onCompleteTask = (t: Task) => (taskNeedsTreatment(t) ? setTreatTask(t) : completeMutation.mutate({ id: t.id }));
+  const onCompleteTask = (t: Task) => {
+    if (!taskNeedsTreatment(t)) return completeMutation.mutate({ id: t.id });
+    setTreatQty(t.dose ? String(t.dose) : "");
+    setTreatTask(t);
+  };
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteTask(farmId, id),
@@ -264,7 +268,7 @@ export function TasksPage() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Nueva tarea</DialogTitle>
             <DialogDescription>

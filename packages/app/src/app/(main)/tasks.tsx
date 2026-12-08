@@ -77,7 +77,7 @@ export default function TasksScreen() {
 
   async function onComplete(t: FarmTask, quantity?: number) {
     if (quantity == null && taskNeedsTreatment(t) && treatTask?.id !== t.id) {
-      setTreatQty('');
+      setTreatQty(t.dose ? String(t.dose) : '');
       setTreatTask(t);
       return;
     }

@@ -61,6 +61,10 @@ export async function cancelPurchase(farmId: string, id: string): Promise<Purcha
   return json(await apiFetch(url(farmId, `/purchases/${id}/cancel`), { method: "POST" }));
 }
 
+export async function receivePurchase(farmId: string, id: string, body: Record<string, unknown>): Promise<Purchase> {
+  return json(await apiFetch(url(farmId, `/purchases/${id}/receive`), { method: "POST", json: body }));
+}
+
 export async function payPurchase(farmId: string, id: string, body: Record<string, unknown>): Promise<Purchase> {
   return json(await apiFetch(url(farmId, `/purchases/${id}/payments`), { method: "POST", json: body }));
 }

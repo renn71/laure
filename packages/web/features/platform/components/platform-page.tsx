@@ -379,7 +379,7 @@ export function PlatformPage() {
       </Tabs>
 
       <Dialog open={planOpen} onOpenChange={setPlanOpen}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Nuevo plan</DialogTitle>
             <DialogDescription>Los límites vacíos equivalen a uso ilimitado.</DialogDescription>

@@ -23,6 +23,7 @@ import { SimpleEmpty, LoadingTable } from "@/components/ui/panel-states";
 
 import { useAuth } from "@/hooks/use-auth";
 import { listInventory } from "@/features/inventory/lib/api";
+import { ReceiveOrderDialog } from "./receive-order-dialog";
 import {
   cancelPurchase, createPurchase, downloadCsv, listCashAccounts, listPurchases, listSuppliers, payPurchase,
 } from "../lib/api";
@@ -56,6 +57,8 @@ export function PurchasesPage() {
   const [from, setFrom] = useState(monthStartInput());
   const [to, setTo] = useState(todayInput());
   const [open, setOpen] = useState(false);
+  const [isOrder, setIsOrder] = useState(false);
+  const [receiveTarget, setReceiveTarget] = useState<Purchase | null>(null);
   const [payTarget, setPayTarget] = useState<Purchase | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState<PaymentMethod>("TRANSFER");
@@ -113,6 +116,7 @@ export function PurchasesPage() {
   const total = subtotal - (Number(discountBob) || 0) + (Number(taxBob) || 0);
 
   function resetForm() {
+    setIsOrder(false);
     setSupplierId("");
     setCategory("FEED");
     setPurchasedAt(todayInput());
@@ -139,6 +143,7 @@ export function PurchasesPage() {
       createPurchase(farmId, {
         supplierId,
         category,
+        isOrder,
         purchasedAt: dateInputToIso(purchasedAt),
         invoiceNumber: invoiceNumber.trim() || undefined,
         invoiceAuthCode: invoiceNumber.trim() ? invoiceAuthCode.trim() || undefined : undefined,
@@ -163,7 +168,7 @@ export function PurchasesPage() {
         })),
       }),
     onSuccess: () => {
-      toast.success("Compra registrada");
+      toast.success(isOrder ? "Pedido guardado. Recíbelo cuando llegue." : "Compra registrada");
       setOpen(false);
       resetForm();
       invalidate();
@@ -255,16 +260,21 @@ export function PurchasesPage() {
                   <TableCell>{shortDate(p.purchasedAt)}</TableCell>
                   <TableCell className="font-medium">{p.supplier.name}</TableCell>
                   <TableCell>{PURCHASE_CATEGORY_LABELS[p.category]}</TableCell>
-                  <TableCell>{p.invoiceNumber ?? p.documentNumber ?? "—"}</TableCell>
+                  <TableCell>{p.status === "DRAFT" ? <Badge variant="secondary">Pedido</Badge> : (p.invoiceNumber ?? p.documentNumber ?? "—")}</TableCell>
                   <TableCell>
                     <Badge variant={p.terms === "CREDIT" ? "secondary" : "outline"}>{TERMS_LABELS[p.terms]}</Badge>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{bob(p.totalBob)}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {saldo > 0.01 ? <span className="text-destructive">{bob(saldo)}</span> : <Badge variant="success">Pagada</Badge>}
+                    {p.status === "DRAFT" ? "—" : saldo > 0.01 ? <span className="text-destructive">{bob(saldo)}</span> : <Badge variant="success">Pagada</Badge>}
                   </TableCell>
-                  <TableCell className="text-right">
-                    {p.status !== "CANCELLED" && saldo > 0.01 && (
+                  <TableCell className="whitespace-nowrap text-right">
+                    {p.status === "DRAFT" && (
+                      <Can permission={"finance.manage"}>
+                        <Button size="sm" variant="outline" onClick={() => setReceiveTarget(p)}>Recibir</Button>
+                      </Can>
+                    )}
+                    {p.status === "RECEIVED" && saldo > 0.01 && (
                       <Button variant="ghost" size="icon" onClick={() => { setPayTarget(p); setPayAmount(String(saldo.toFixed(2))); }} aria-label="Pagar">
                         <Wallet className="h-4 w-4" />
                       </Button>
@@ -282,15 +292,31 @@ export function PurchasesPage() {
         </Table>
       )}
 
+      {receiveTarget && (
+        <ReceiveOrderDialog
+          farmId={farmId}
+          order={receiveTarget}
+          accounts={accounts}
+          medicineIds={new Set(items.filter((i) => i.category === "MEDICINE").map((i) => i.id))}
+          onClose={() => setReceiveTarget(null)}
+          onReceived={invalidate}
+        />
+      )}
+
       {/* Alta de compra */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Nueva compra</DialogTitle>
             <DialogDescription>
               Las líneas ligadas a un insumo suman stock. Indique kg por bolsa para generar bolsas de alimento.
             </DialogDescription>
           </DialogHeader>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4" checked={isOrder} onChange={(e) => setIsOrder(e.target.checked)} />
+            Es un pedido: todavía no llega (no mueve stock ni caja hasta recibirlo)
+          </label>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5 sm:col-span-2">
@@ -549,7 +575,7 @@ export function PurchasesPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button onClick={() => createMutation.mutate()} disabled={!canSave || createMutation.isPending}>
-              Registrar compra
+              {isOrder ? "Guardar pedido" : "Registrar compra"}
             </Button>
           </DialogFooter>
         </DialogContent>

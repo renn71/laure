@@ -30,6 +30,7 @@ export type FarmTask = {
   animal: { id: string; earTag: string } | null;
   /** Producto del protocolo sanitario (vacuna/medicamento) a aplicar. */
   inventoryItem?: { id: string; name: string; unit: string } | null;
+  dose?: number | null;
 };
 
 export type TaskTreatment = { itemId?: string; quantity: number };

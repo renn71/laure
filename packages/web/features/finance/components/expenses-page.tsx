@@ -237,7 +237,7 @@ export function ExpensesPage() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Nuevo gasto</DialogTitle>
             <DialogDescription>Al contado sale de caja al instante; a crédito queda por pagar.</DialogDescription>

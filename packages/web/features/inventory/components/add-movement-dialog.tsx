@@ -83,7 +83,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
     queryKey: ["inventory-lots", farmId],
     queryFn: () => listLots(farmId),
   });
-  const lots = allLots.filter((l) => l.itemId === item.id && l.quantity > 0);
+  const lots = allLots.filter((l) => l.itemId === item.id && l.quantity > 0 && (!l.warehouse || l.warehouse.id === warehouseId));
 
   const aliveAnimals = animals.filter((a) => a.status === "ALIVE");
 
@@ -143,7 +143,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
           {warehouses.length > 1 && (
             <div className="space-y-1.5">
               <Label>Almacén</Label>
-              <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setPickedWarehouse} />
+              <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={(v) => { setPickedWarehouse(v); setLotId(""); }} />
             </div>
           )}
           <div className="space-y-1.5">

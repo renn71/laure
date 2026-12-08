@@ -12,11 +12,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAccess } from "@/features/access/hooks/use-access";
 import { AddMovementDialog } from "@/features/inventory/components/add-movement-dialog";
 import { listInventory } from "@/features/inventory/lib/api";
+import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
+import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
 import type { InventoryCategory } from "@/features/inventory/types";
 import { useAuth } from "@/hooks/use-auth";
 import { createLot, listLots, type InventoryLot } from "../lib/api";
 
-const EMPTY = { itemId: "", lotNumber: "", expiresAt: "", quantity: "" };
+const EMPTY = { itemId: "", lotNumber: "", expiresAt: "", quantity: "", warehouseId: "" };
 
 export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
   const { user } = useAuth();
@@ -26,6 +28,9 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(EMPTY);
   const [discard, setDiscard] = useState<InventoryLot | null>(null);
+  const { active: warehouses, defaultWarehouse } = useWarehouses(farmId);
+  const severalWarehouses = warehouses.length > 1;
+  const formWarehouseId = form.warehouseId || defaultWarehouse?.id || "";
 
   const { data: allLots = [] } = useQuery({ queryKey: ["inventory-lots", farmId], queryFn: () => listLots(farmId), enabled: !!farmId });
   const { data: items = [] } = useQuery({
@@ -39,7 +44,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ["inventory-lots", farmId] });
   const onError = (e: Error) => toast.error(e.message);
   const add = useMutation({
-    mutationFn: () => createLot(farmId, { ...form, quantity: Number(form.quantity), expiresAt: `${form.expiresAt}T12:00:00Z` }),
+    mutationFn: () => createLot(farmId, { ...form, warehouseId: formWarehouseId || undefined, quantity: Number(form.quantity), expiresAt: `${form.expiresAt}T12:00:00Z` }),
     onSuccess: () => {
       setForm(EMPTY);
       refresh();
@@ -58,7 +63,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {canManage && (
-          <div className="grid items-end gap-3 sm:grid-cols-5">
+          <div className={`grid items-end gap-3 ${severalWarehouses ? "sm:grid-cols-6" : "sm:grid-cols-5"}`}>
             <div className="space-y-1.5">
               <Label>Producto</Label>
               <Select value={form.itemId} onValueChange={(itemId) => setForm({ ...form, itemId })}>
@@ -70,6 +75,12 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
                 </SelectContent>
               </Select>
             </div>
+            {severalWarehouses && (
+              <div className="space-y-1.5">
+                <Label>Almacén</Label>
+                <WarehouseSelect warehouses={warehouses} value={formWarehouseId} onChange={(warehouseId) => setForm({ ...form, warehouseId })} />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label>Nº de lote</Label>
               <Input value={form.lotNumber} onChange={(e) => setForm({ ...form, lotNumber: e.target.value })} />
@@ -97,6 +108,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
                 <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                   <span>
                     {l.item.name} · lote {l.lotNumber} · {l.quantity} {l.item.unit}
+                    {severalWarehouses && l.warehouse ? ` · ${l.warehouse.name}` : ""}
                   </span>
                   <span className="flex items-center gap-3">
                     <span className={days < 0 ? "text-destructive" : days <= 30 ? "text-amber-600" : "text-muted-foreground"}>
@@ -118,6 +130,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
           key={discard.id}
           farmId={farmId}
           item={discardItem}
+          warehouseId={discard.warehouse?.id}
           isAdmin={canManage}
           open
           onOpenChange={(v) => {

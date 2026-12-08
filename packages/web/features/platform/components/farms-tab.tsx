@@ -87,7 +87,7 @@ function CreateFarmDialog({ open, onClose }: { open: boolean; onClose: () => voi
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Nueva empresa</DialogTitle>
           <DialogDescription>
@@ -213,7 +213,7 @@ function ManageFarmDialog({ farm, onClose }: { farm: PlatformFarm; onClose: () =
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] sm:max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{farm.name}</DialogTitle>
           <DialogDescription>Módulos que usa esta empresa, los roles de su personal y su configuración de inventario.</DialogDescription>

@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api";
+import { TreatmentPlansCard } from "@/features/medicine/components/treatment-plans-card";
 import type { MeResponse } from "@/features/auth/types";
 import { ANIMAL_TYPE_LABELS } from "@/features/animals/types";
 
@@ -114,6 +115,8 @@ export default function TreatmentHistoryPage() {
         title="Historial de tratamientos"
         description="Medicamentos aplicados a animales y lotes, con envase usado, diagnóstico y responsable"
       />
+
+      <TreatmentPlansCard />
 
       <Toolbar className="flex-wrap">
         <div className="flex items-center gap-2">

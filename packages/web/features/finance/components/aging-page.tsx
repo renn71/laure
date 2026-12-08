@@ -206,7 +206,7 @@ export function ReceivablesAgingPage() {
       )}
 
       <Dialog open={Boolean(statementFor)} onOpenChange={(v) => !v && setStatementFor(null)}>
-        <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[85vh] sm:max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Estado de cuenta — {statementFor?.name}</DialogTitle>
             <DialogDescription>

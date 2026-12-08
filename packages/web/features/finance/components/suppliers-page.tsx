@@ -203,7 +203,7 @@ export function SuppliersPage() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? "Editar proveedor" : "Nuevo proveedor"}</DialogTitle>
             <DialogDescription>Los datos fiscales se usan en las compras y reportes.</DialogDescription>
