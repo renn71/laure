@@ -5,29 +5,29 @@ Rama de trabajo: `laure` (parte de la foto de `D:\greeet` al 2026-11-06). Commit
 ## Estado al 2026-12-08
 
 **Hecho**
-- N1 ficha de la granja (código SENASAG, NIT, titular, ubicación, veterinario, categoría) y precarga en la GMA.
-- N2, N7, N8 bioseguridad: visitas y vehículos (web y app), limpieza, plagas, mortalidad, sospecha de enfermedad con aviso.
-- N3 procedencia y guía de ingreso en compras, con aviso al traer cerdos de otro departamento a Santa Cruz.
-- N4, N5, N6 altas y bajas mensuales, libro sanitario y registro de servicios en CSV; retiro también en reproductores.
-- Parámetros y metas por granja, fase de crecimiento, vencimientos de insumos.
-- P1 Dockerfile, compose de producción, CI, `eas.json` (ver `DEPLOY.md`). P2 migraciones desde cero. P4 recuperar contraseña. P7 límites del plan. P11 importar reproductores desde CSV.
+- Norma: ficha de la granja y precarga en la GMA (N1); visitas, vehículos, limpieza, plagas, mortalidad y sospecha de enfermedad (N2, N7, N8); procedencia y guía de ingreso en compras (N3); altas y bajas mensuales, libro sanitario y registro de servicios en CSV, y retiro también en reproductores (N4, N5, N6); aviso de vacuna de peste porcina clásica en Santa Cruz.
+- Almacén y medicina: varios almacenes, kardex, transferencias, conteos, mínimos, valorización; lotes con vencimiento por almacén (se descuenta el que vence primero, vencidos bloqueados); pedido de compra y recepción; sugerencia de reposición; tratamientos de varias dosis con receta imprimible; entradas, salidas, bajas, conteos y recepción de transferencias desde la app.
+- Producción: parámetros y metas por granja, fases activas, fase de crecimiento, ración de referencia contra consumo real, cerda primeriza, tareas de hierro y castración, cuarentena de animales y lotes comprados (bloquea la venta).
+- Fotos en observaciones y tratamientos (web; en la app, en observaciones).
+- Operación: Dockerfile, compose de producción, CI, `eas.json` y respaldos de base y fotos (ver `DEPLOY.md`); migraciones desde cero; recuperar contraseña; límites del plan; importar reproductores desde CSV; sesión web en cookie `HttpOnly`; `proxy.ts`; pruebas de permisos; registro de errores con aviso opcional (`ERROR_WEBHOOK_URL`).
+- Cifras de `FLUJO_ESTANDAR_BOLIVIA_COMPLETO.md` corregidas (son valores de referencia).
 
-**Almacén y medicina**
-- Completo: varios almacenes, kardex, transferencias, conteos, mínimos, valorización, compras al stock; ficha y edición de medicamentos; lotes con cantidad y vencimiento (compra, entrada, descuento del que vence primero, bloqueo de vencidos, baja); tratamiento de animal y de lote; historial y libro sanitario con el envase usado.
-- Limitación: los lotes se llevan por granja, no por almacén.
-- Falta: registrar entradas, salidas y conteos desde la app (hoy el almacén del teléfono es de consulta), orden de compra antes de recibir, receta del veterinario y tratamientos de varias dosis programadas, sugerencia de reposición.
+**Falta, y depende de alguien de fuera**
+- Pasarela de cobro (P8): hace falta una cuenta a nombre del dueño. Hoy el cobro es manual.
+- Dominio y servidor.
+- Revisión legal de `LEGAL_BORRADOR.md` (P12); no está publicado ni enlazado.
+- Datos reales de la granja para ajustar raciones, pesos y plazos (sección 4).
 
 **Sin probar**
-- La imagen de Docker no se construyó (Docker estaba apagado), el CI no corrió (no hay `push`) y no se hizo ninguna compilación EAS.
-- El correo de recuperación no se probó contra un servidor SMTP real.
-- La pantalla de visitas de la app solo se verificó por tipos; falta probarla en un teléfono.
+- La imagen de Docker no se construyó, el CI no corrió (no hay `push`) y no hay ninguna compilación EAS.
+- El correo de recuperación y el aviso de errores no se probaron contra servicios reales.
+- Las pantallas nuevas de la app solo se verificaron por tipos: visitas, movimientos de almacén, foto con la cámara, dosis precargada y foto en la cola sin conexión. Falta un teléfono (P6).
+- La receta imprimible no se abrió en el navegador.
 
-**Falta**
-- Necesita decisión o cuenta externa: pasarela de cobro (P8), almacenamiento de fotos (P9), monitoreo de errores (P3), términos y privacidad (P12), dominio y servidor.
-- Desarrollo: curvas de alimentación, cerda primeriza, eventos de lechones en maternidad (hierro, castración), cuarentena de lotes comprados, elegir qué fases usa cada granja, aviso en protocolos con vacuna de peste porcina clásica en Santa Cruz, token web fuera de `localStorage` y limitador compartido (P10), más pruebas de dinero y permisos (P5), pasar `middleware.ts` a `proxy.ts`.
-- Corregir las cifras de `FLUJO_ESTANDAR_BOLIVIA_COMPLETO.md`.
+**Límites conocidos**
+- El limitador de peticiones vive en memoria: sirve para una sola instancia.
 
-**Para una base que ya existe**: respaldo, y seguir `DEPLOY.md` (marcar la línea base y `migrate deploy`).
+**Al desplegar**: los usuarios de la web tienen que iniciar sesión otra vez. Una base que ya existe necesita respaldo y seguir `DEPLOY.md` (marcar la línea base y `migrate deploy`).
 
 ## 1. Cumplimiento SENASAG (REGENSA, producción porcina)
 
@@ -53,14 +53,14 @@ La GMA dura 7 días: el sistema ya lo cumple.
 
 ## 2. Flujo productivo
 
-El flujo madre → parto → destete → lote → venta es correcto y está completo. Los problemas están en los parámetros.
+El flujo madre → parto → destete → lote → venta es correcto y está completo. Los problemas estaban en los parámetros (resueltos; ver el estado).
 
-- [ ] `FLUJO_ESTANDAR_BOLIVIA_COMPLETO.md` no cuadra: engorde de 35–45 a 110–130 kg en 40 días exige 1,6 a 2,4 kg/día; y de 1,5 a 120 kg en 160 días son unos 740 g/día, no 400.
-- [ ] Rangos orientativos del sector (conocimiento general, a validar con datos de la granja): precebo 21–70 días (6 a 25–30 kg), crecimiento 70–115 (a 55–60 kg), engorde 115–170 (a 100–120 kg).
-- [ ] Parámetros fijos en código (destete 28 d, estancia 35/60/90 d, venta 100 kg, gestación 114 d): hacerlos configurables por granja, con las fases que usa cada una (incluida `GROWING`).
-- [ ] Metas por indicador con semáforo (tabla de abajo).
-- [ ] Reemplazo: no hay categoría de cerda primeriza (edad al primer servicio, adaptación).
-- [ ] Manejo de lechones en maternidad (hierro, castración) como eventos.
+- [x] `FLUJO_ESTANDAR_BOLIVIA_COMPLETO.md` no cuadra: engorde de 35–45 a 110–130 kg en 40 días exige 1,6 a 2,4 kg/día; y de 1,5 a 120 kg en 160 días son unos 740 g/día, no 400.
+- [x] Rangos orientativos del sector (conocimiento general, a validar con datos de la granja): precebo 21–70 días (6 a 25–30 kg), crecimiento 70–115 (a 55–60 kg), engorde 115–170 (a 100–120 kg).
+- [x] Parámetros fijos en código (destete 28 d, estancia 35/60/90 d, venta 100 kg, gestación 114 d): hacerlos configurables por granja, con las fases que usa cada una (incluida `GROWING`).
+- [x] Metas por indicador con semáforo (tabla de abajo).
+- [x] Reemplazo: no hay categoría de cerda primeriza (edad al primer servicio, adaptación).
+- [x] Manejo de lechones en maternidad (hierro, castración) como eventos.
 
 ### Referencia Agriness 2025 (18ª edición)
 
