@@ -21,6 +21,11 @@ export const createAnimalSchema = z.object({
   entryGmaNumber:  z.string().trim().max(60).optional(),
 });
 
+export const importAnimalsSchema = z.object({
+  csv: z.string().min(1).max(500_000),
+  dryRun: z.boolean().default(true),
+});
+
 export const patchAnimalSchema = z.object({
   breed:     z.string().max(100).optional().nullable(),
   birthDate: z.string().datetime({ offset: true }).optional().nullable(),

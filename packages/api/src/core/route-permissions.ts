@@ -46,7 +46,7 @@ const RULES: Rule[] = [
   rule(GET, /^animals\/[^/]+\/treatments$/, ["animals.view", "medicine.view"]),
   rule(GET, /^animals\/culls$/, ["sales.view", "finance.view"]),
   rule(GET, /^(animals|service-groups)(\/|$)/, ["animals.view"]),
-  rule(["POST"], /^animals$/, ["animals.create"]),
+  rule(["POST"], /^animals(\/import)?$/, ["animals.create"]),
   rule(["PATCH"], /^animals\/[^/]+$/, ["animals.edit"]),
   rule(["DELETE"], /^animals\/[^/]+$/, ["animals.delete"]),
   rule(["POST"], /^animals\/[^/]+\/status$/, ["animals.discard"]),

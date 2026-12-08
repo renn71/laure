@@ -23,6 +23,12 @@ export async function listAnimals(farmId: string, params?: ListAnimalsParams): P
   return json(await apiFetch(animals(farmId, q ? `?${q}` : "")));
 }
 
+export type ImportResult = { dryRun: boolean; ok: number; errors: { line: number; earTag: string; error: string }[] };
+
+export async function importAnimals(farmId: string, csv: string, dryRun: boolean): Promise<ImportResult> {
+  return json<ImportResult>(await apiFetch(animals(farmId, "/import"), { method: "POST", json: { csv, dryRun } }));
+}
+
 export async function createAnimal(
   farmId: string,
   body: {

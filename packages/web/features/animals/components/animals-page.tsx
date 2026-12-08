@@ -36,6 +36,7 @@ import { AnimalLocationHistory } from "./animal-location-history";
 import { AnimalQrDialog } from "./animal-qr-dialog";
 import { AnimalWeightHistory } from "./animal-weight-history";
 import { CreateAnimalDialog } from "./create-animal-dialog";
+import { ImportAnimalsDialog } from "./import-animals-dialog";
 import { EditAnimalDialog } from "./edit-animal-dialog";
 import { MotherDetailDialog } from "./mother-detail-dialog";
 import { MoveToPenDialog } from "./move-to-pen-dialog";
@@ -405,7 +406,14 @@ export function AnimalsPage() {
       <PageHeader
         title="Animales"
         description="Registro y seguimiento del plantel de la granja"
-        actions={canCreate && <CreateAnimalDialog farmId={farmId} onCreated={() => {}} />}
+        actions={
+          canCreate && (
+            <div className="flex gap-2">
+              <ImportAnimalsDialog farmId={farmId} />
+              <CreateAnimalDialog farmId={farmId} onCreated={() => {}} />
+            </div>
+          )
+        }
       />
 
       <Toolbar>

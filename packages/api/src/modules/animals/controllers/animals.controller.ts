@@ -1,7 +1,8 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { assertTenant, assertAdmin } from "../../../core/route-authz.js";
-import { createAnimalSchema, patchAnimalSchema, statusTransitionSchema, moveAnimalSchema, sellAnimalSchema } from "../schemas/animals.schema.js";
+import { createAnimalSchema, patchAnimalSchema, statusTransitionSchema, moveAnimalSchema, sellAnimalSchema, importAnimalsSchema } from "../schemas/animals.schema.js";
 import * as animalsService from "../services/animals.service.js";
+import { importAnimals } from "../services/import.service.js";
 
 export async function listAnimalsHandler(request: FastifyRequest, reply: FastifyReply) {
   const { farmId } = request.params as { farmId: string };
@@ -17,6 +18,14 @@ export async function createAnimalHandler(request: FastifyRequest, reply: Fastif
   if (!parsed.success) return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
   const animal = await animalsService.createAnimal(farmId, parsed.data, request.claims!.sub);
   return reply.code(201).send(animal);
+}
+
+export async function importAnimalsHandler(request: FastifyRequest, reply: FastifyReply) {
+  const { farmId } = request.params as { farmId: string };
+  if (!(await assertTenant(reply, request.claims!, farmId))) return;
+  const parsed = importAnimalsSchema.safeParse(request.body);
+  if (!parsed.success) return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
+  return importAnimals(farmId, parsed.data.csv, parsed.data.dryRun, request.claims!.sub);
 }
 
 export async function getAnimalHandler(request: FastifyRequest, reply: FastifyReply) {

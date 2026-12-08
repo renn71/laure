@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   listAnimalsHandler,
   createAnimalHandler,
+  importAnimalsHandler,
   getAnimalHandler,
   patchAnimalHandler,
   deleteAnimalHandler,
@@ -18,6 +19,7 @@ export const animalsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", listAnimalsHandler);
   fastify.get("/culls", listAnimalSalesHandler);
   fastify.post("/", createAnimalHandler);
+  fastify.post("/import", importAnimalsHandler);
   fastify.get("/:id", getAnimalHandler);
   fastify.patch("/:id", patchAnimalHandler);
   fastify.delete("/:id", deleteAnimalHandler);
