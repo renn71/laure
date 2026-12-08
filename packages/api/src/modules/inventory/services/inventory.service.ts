@@ -130,6 +130,7 @@ export async function listFarmTreatments(
       batch: { select: { id: true, code: true } },
       user: { select: { id: true, firstName: true, lastName: true } },
       warehouse: { select: { id: true, name: true } },
+      photos: { select: { id: true } },
     },
     orderBy: { recordedAt: "desc" },
     take: query.limit ?? 200,

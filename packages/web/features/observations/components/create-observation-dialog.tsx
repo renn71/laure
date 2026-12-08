@@ -11,6 +11,8 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { fileToPhoto } from "@/lib/photo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listAnimals, listPens } from "@/features/animals/lib/api";
 import { OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from "../types";
@@ -27,6 +29,7 @@ export function CreateObservationDialog({ farmId }: Props) {
   const [animalId, setAnimalId] = useState("");
   const [penId, setPenId] = useState("");
   const [notes, setNotes] = useState("");
+  const [file, setFile] = useState<File | null>(null);
 
   const { data: animals = [] } = useQuery({
     enabled: open,
@@ -41,9 +44,10 @@ export function CreateObservationDialog({ farmId }: Props) {
   });
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: async () =>
       createObservation(farmId, {
         type,
+        ...(file ? { photo: await fileToPhoto(file) } : {}),
         ...(animalId ? { animalId } : {}),
         ...(penId ? { penId } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -59,7 +63,7 @@ export function CreateObservationDialog({ farmId }: Props) {
   });
 
   function reset() {
-    setType("GENERAL"); setAnimalId(""); setPenId(""); setNotes("");
+    setType("GENERAL"); setAnimalId(""); setPenId(""); setNotes(""); setFile(null);
   }
 
   const aliveAnimals = animals.filter((a) => a.status === "ALIVE");
@@ -118,6 +122,10 @@ export function CreateObservationDialog({ farmId }: Props) {
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Describe lo observado⬦"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Foto (opcional)</Label>
+            <Input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </div>
         </div>
         <DialogFooter>

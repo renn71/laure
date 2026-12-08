@@ -65,7 +65,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Laurë usa la cámara para escanear los códigos QR de jaulas y animales."
+          "cameraPermission": "Laurë usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
         }
       ]
     ],

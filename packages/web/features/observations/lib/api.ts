@@ -24,7 +24,7 @@ export async function listObservations(farmId: string, params?: ListObservations
 
 export async function createObservation(
   farmId: string,
-  body: { penId?: string; animalId?: string; type: ObservationType; notes?: string; recordedAt?: string },
+  body: { penId?: string; animalId?: string; type: ObservationType; notes?: string; recordedAt?: string; photo?: { data: string } },
 ): Promise<ObservationRow> {
   return json(await apiFetch(obs(farmId), { method: "POST", json: body }));
 }

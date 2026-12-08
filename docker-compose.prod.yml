@@ -36,6 +36,9 @@ services:
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-Laurë <no-responder@laure.local>}
       TRUST_PROXY: "true"
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
     ports:
       - "127.0.0.1:3020:3020"
     depends_on:
@@ -55,4 +58,5 @@ services:
       - api
 
 volumes:
+  uploads:
   postgres_data:

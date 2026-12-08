@@ -11,6 +11,7 @@ import { inventoryModule } from "./modules/inventory/index.js";
 import { foodModule } from "./modules/food/index.js";
 import { warehousesModule, warehousesAdminModule } from "./modules/warehouses/index.js";
 import { observationsModule } from "./modules/observations/index.js";
+import { photosModule } from "./modules/photos/index.js";
 import { weightsModule } from "./modules/weights/index.js";
 import { reproductiveCyclesModule } from "./modules/reproductive-cycles/index.js";
 import { statsModule } from "./modules/stats/index.js";
@@ -88,6 +89,7 @@ export async function buildApp() {
   await fastify.register(animalsModule, { prefix: "/farms" });
   await fastify.register(batchesModule, { prefix: "/farms" });
   await fastify.register(observationsModule, { prefix: "/farms" });
+  await fastify.register(photosModule, { prefix: "/farms" });
   await fastify.register(alertsModule, { prefix: "/farms" });
   await fastify.register(weightsModule, { prefix: "/farms" });
   await fastify.register(inventoryModule, { prefix: "/farms" });

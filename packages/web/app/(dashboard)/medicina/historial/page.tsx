@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api";
+import { AttachPhotoButton } from "@/components/attach-photo-button";
+import { PhotoThumbs } from "@/components/photo-thumbs";
 import { TreatmentPlansCard } from "@/features/medicine/components/treatment-plans-card";
 import type { MeResponse } from "@/features/auth/types";
 import { ANIMAL_TYPE_LABELS } from "@/features/animals/types";
@@ -31,6 +33,7 @@ type TreatmentRow = {
   lotNumber: string | null;
   animal: { id: string; earTag: string; type: string } | null;
   user: { id: string; firstName: string; lastName: string } | null;
+  photos?: { id: string }[];
 };
 
 // ── API helpers ───────────────────────────────────────────────────────────────
@@ -85,7 +88,7 @@ export default function TreatmentHistoryPage() {
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? "";
 
-  const { data, isLoading, error } = useQuery<TreatmentRow[], Error>({
+  const { data, isLoading, error, refetch } = useQuery<TreatmentRow[], Error>({
     queryKey: ["farm-treatments", farmId, applied.dateFrom, applied.dateTo],
     queryFn: () => fetchTreatments(farmId, applied),
     enabled: !!farmId,
@@ -177,6 +180,7 @@ export default function TreatmentHistoryPage() {
                   <TableHead>Cantidad</TableHead>
                   <TableHead>Diagnóstico</TableHead>
                   <TableHead>Registrado por</TableHead>
+                  <TableHead>Fotos</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -194,6 +198,12 @@ export default function TreatmentHistoryPage() {
                     <TableCell className="tabular-nums">{t.quantity} {t.item.unit}</TableCell>
                     <TableCell className="max-w-64 truncate text-muted-foreground" title={t.notes ?? undefined}>{t.diagnosis ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">{userLabel(t)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <PhotoThumbs farmId={farmId} photos={t.photos} />
+                        <AttachPhotoButton farmId={farmId} movementId={t.id} onUploaded={() => void refetch()} />
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

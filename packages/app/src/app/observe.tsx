@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { Spacing } from '@/common/constants/theme';
 import { useAuth } from '@/features/auth';
 import { postObservation } from '@/features/observations/lib/api';
+import { PhotoCapture } from '@/features/observations/components/photo-capture';
 import { QueuedOfflineError } from '@/common/lib/api-client';
 import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from '@/features/observations/types';
 import type { ObservationType } from '@/features/observations/types';
@@ -28,6 +29,7 @@ export default function ObserveScreen() {
 
   const [type, setType] = useState<ObservationType>('GENERAL');
   const [notes, setNotes] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const contextLabel = params.earTag
@@ -48,6 +50,7 @@ export default function ObserveScreen() {
       ...(params.animalId ? { animalId: params.animalId } : {}),
       ...(params.penId ? { penId: params.penId } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
+      ...(photo ? { photo: { data: photo } } : {}),
       recordedAt: new Date().toISOString(),
     };
     try {
@@ -114,6 +117,8 @@ export default function ObserveScreen() {
           className="min-h-[100px] py-3 font-mono"
           style={{ textAlignVertical: 'top' }}
         />
+
+        <PhotoCapture value={photo} onChange={setPhoto} />
 
         <View style={styles.actions}>
           <Button

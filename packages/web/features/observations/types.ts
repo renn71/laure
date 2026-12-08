@@ -14,6 +14,7 @@ export type ObservationRow = {
   createdAt: string;
   pen: { id: string; code: string } | null;
   animal: { id: string; earTag: string } | null;
+  photos?: { id: string }[];
 };
 
 export type AlertRow = {

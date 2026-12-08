@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { PhotoThumbs } from "@/components/photo-thumbs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
@@ -89,7 +90,12 @@ export function ObservationsPage() {
       },
       {
         accessorKey: "notes", header: "Notas", enableSorting: false,
-        cell: ({ row }) => <span className="max-w-[220px] truncate text-muted-foreground text-sm block">{row.original.notes ?? "—"}</span>,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <span className="max-w-[220px] truncate text-muted-foreground text-sm block">{row.original.notes ?? "—"}</span>
+            <PhotoThumbs farmId={farmId ?? ""} photos={row.original.photos} />
+          </div>
+        ),
       },
       {
         accessorKey: "recordedAt",
@@ -110,7 +116,7 @@ export function ObservationsPage() {
       });
     }
     return base;
-  }, [isAdmin, delObs]);
+  }, [isAdmin, delObs, farmId]);
 
   const table = useReactTable({
     data: filtered, columns,

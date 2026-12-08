@@ -42,3 +42,6 @@ coverage/
 
 # respaldos locales de base de datos
 backups/
+
+# Fotos subidas en desarrollo
+uploads/

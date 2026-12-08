@@ -2,6 +2,8 @@ import type { FastifyRequest, FastifyReply } from "fastify";
 import { assertTenant, assertAdmin } from "../../../core/route-authz.js";
 import { createObservationSchema } from "../schemas/observations.schema.js";
 import * as observationsService from "../services/observations.service.js";
+import { decodePhoto } from "../../../lib/photos.js";
+import { attachPhoto } from "../../photos/index.js";
 
 export async function listObservationsHandler(request: FastifyRequest, reply: FastifyReply) {
   const { farmId } = request.params as { farmId: string };
@@ -15,7 +17,11 @@ export async function createObservationHandler(request: FastifyRequest, reply: F
   if (!(await assertTenant(reply, request.claims!, farmId))) return;
   const parsed = createObservationSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  const obs = await observationsService.createObservation(farmId, request.claims!.sub, parsed.data);
+  const { photo, ...data } = parsed.data;
+  // Una foto inválida se rechaza antes de crear nada.
+  if (photo) decodePhoto(photo.data);
+  const obs = await observationsService.createObservation(farmId, request.claims!.sub, data);
+  if (photo) await attachPhoto(farmId, request.claims!.sub, { observationId: obs.id }, photo.data);
   return reply.code(201).send(obs);
 }
 

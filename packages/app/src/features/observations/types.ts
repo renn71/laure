@@ -17,6 +17,7 @@ export type ObservationPayload = {
   type: ObservationType;
   notes?: string;
   recordedAt: string;
+  photo?: { data: string };
 };
 
 

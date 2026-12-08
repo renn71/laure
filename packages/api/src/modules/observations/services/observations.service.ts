@@ -55,7 +55,7 @@ export async function listObservations(
 
   return prisma.observation.findMany({
     where,
-    include: { pen: penSel, animal: animSel },
+    include: { pen: penSel, animal: animSel, photos: { select: { id: true } } },
     orderBy: { recordedAt: "desc" },
     take: 200,
   });

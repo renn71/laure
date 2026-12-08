@@ -69,6 +69,10 @@ const RULES: Rule[] = [
   rule(["POST"], /^observations$/, ["observations.create"]),
   rule(["DELETE"], /^observations\/[^/]+$/, ["observations.delete"]),
 
+  rule(GET, /^photos\/[^/]+$/, ["observations.view", "medicine.view"]),
+  rule(["POST"], /^photos$/, ["observations.create", "medicine.treat"]),
+  rule(["DELETE"], /^photos\/[^/]+$/, ["observations.delete"]),
+
   // ── Tareas ─────────────────────────────────────────────────────────────────
   rule(GET, /^tasks(\/|$)/, ["tasks.view"]),
   rule(["POST"], /^tasks\/[^/]+\/complete$/, ["tasks.complete", "tasks.manage"]),
