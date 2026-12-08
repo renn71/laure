@@ -23,9 +23,6 @@ EXPOSE 3020
 CMD ["pnpm", "--filter", "@greeet/api", "start:prod"]
 
 FROM source AS web
-# La URL de la API queda fijada al compilar.
-ARG NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN pnpm --filter @greeet/web build
 ENV NODE_ENV=production
 EXPOSE 3021

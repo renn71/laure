@@ -45,9 +45,10 @@ services:
     build:
       context: .
       target: web
-      args:
-        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?define PUBLIC_API_URL}
     restart: unless-stopped
+    environment:
+      # La web reenvía a la API por la red interna; el navegador solo habla con la web.
+      API_INTERNAL_URL: http://api:3020
     ports:
       - "127.0.0.1:3021:3021"
     depends_on:

@@ -36,7 +36,7 @@ import {
   type UsersCrudScope,
 } from "@/features/users/lib/paths";
 import { apiFetch } from "@/lib/api";
-import { persistAccessToken } from "@/lib/auth-storage";
+import { markSignedIn } from "@/lib/auth-storage";
 
 type FarmSummary = { id: string; name: string; city: string; country: string; createdAt: string };
 
@@ -106,10 +106,10 @@ export function UsersPage() {
         const j = await res.json().catch(() => ({}));
         throw new Error(j.error ?? "Could not switch active farm");
       }
-      return res.json() as Promise<{ accessToken: string }>;
+      return res.json();
     },
-    onSuccess: async (payload) => {
-      persistAccessToken(payload.accessToken);
+    onSuccess: async () => {
+      markSignedIn();
       await qc.invalidateQueries({ queryKey: ["me"] });
       toast.success("Granja activa actualizada");
     },

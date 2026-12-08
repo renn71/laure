@@ -4,7 +4,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-qu
 import { type PropsWithChildren, useState } from "react";
 import { Toaster } from "sonner";
 import { UnauthorizedError } from "@/lib/api";
-import { clearAccessToken } from "@/lib/auth-storage";
+import { clearSession } from "@/lib/auth-storage";
 
 export function QueryProvider({ children }: PropsWithChildren) {
   const [qc] = useState(
@@ -13,8 +13,9 @@ export function QueryProvider({ children }: PropsWithChildren) {
         queryCache: new QueryCache({
           onError(error) {
             if (error instanceof UnauthorizedError) {
-              clearAccessToken();
-              window.location.href = "/login";
+              void clearSession().then(() => {
+                window.location.href = "/login";
+              });
             }
           },
         }),

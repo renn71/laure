@@ -1,16 +1,16 @@
 import { safeRedirect } from "@/lib/safe-redirect";
+import { SESSION_COOKIE } from "@/lib/session-cookie";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-const COOKIE_NAME = "greeet_access_token";
 
 function tokenPresent(request: NextRequest): boolean {
-  const raw = request.cookies.get(COOKIE_NAME)?.value;
+  const raw = request.cookies.get(SESSION_COOKIE)?.value;
   return Boolean(raw?.trim());
 }
 
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasAuth = tokenPresent(request);
 

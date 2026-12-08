@@ -1,25 +1,31 @@
 /**
- * JWT accesible al middleware mediante cookie duplicado (SameSite=Lax, no HttpOnly).
- * Mitigar XSS antes de producción (HttpOnly vía proxy BFF recomendado).
+ * El token vive en una cookie HttpOnly que JavaScript no puede leer (ver `app/backend`).
+ * Aquí solo se anota que hay una sesión abierta y cuándo se renovó por última vez.
  */
-export const ACCESS_TOKEN_LS = "greeet_access_token";
-export const ACCESS_TOKEN_COOKIE = "greeet_access_token";
+const SESSION_FLAG = "greeet_session_since";
+/** Clave de versiones anteriores, que guardaban el token legible: se borra al pasar por aquí. */
+const LEGACY_KEY = "greeet_access_token";
 
-export function persistAccessToken(token: string): void {
+export function markSignedIn(): void {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(ACCESS_TOKEN_LS, token);
-  const age = 60 * 60 * 24 * 7;
-  const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${ACCESS_TOKEN_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${age}; SameSite=Lax${secure}`;
+  window.localStorage.setItem(SESSION_FLAG, String(Date.now()));
+  forgetLegacyToken();
 }
 
-export function clearAccessToken(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(ACCESS_TOKEN_LS);
-  document.cookie = `${ACCESS_TOKEN_COOKIE}=; Path=/; Max-Age=0`;
-}
-
-export function getAccessTokenFromStorage(): string | null {
+export function sessionSince(): number | null {
   if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(ACCESS_TOKEN_LS);
+  return Number(window.localStorage.getItem(SESSION_FLAG)) || null;
+}
+
+function forgetLegacyToken(): void {
+  window.localStorage.removeItem(LEGACY_KEY);
+  document.cookie = `${LEGACY_KEY}=; Path=/; Max-Age=0`;
+}
+
+/** Cierra la sesión del navegador. Hay que esperarla antes de navegar: con la cookie puesta, "/" redirige al panel. */
+export async function clearSession(): Promise<void> {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(SESSION_FLAG);
+  forgetLegacyToken();
+  await fetch("/backend/session", { method: "DELETE", keepalive: true }).catch(() => undefined);
 }

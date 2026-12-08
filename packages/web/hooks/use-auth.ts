@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
-import { clearAccessToken } from "@/lib/auth-storage";
+import { clearSession } from "@/lib/auth-storage";
 
 export function useAuth() {
   const { data: user } = useQuery({
@@ -14,8 +14,9 @@ export function useAuth() {
   });
 
   function logout() {
-    clearAccessToken();
-    window.location.href = "/login";
+    void clearSession().then(() => {
+      window.location.href = "/login";
+    });
   }
 
   return { user: user ?? null, logout };

@@ -8,7 +8,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck, Smartphone, 
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Logo, LogoMark } from "@/components/brand/logo";
-import { persistAccessToken } from "@/lib/auth-storage";
+import { markSignedIn } from "@/lib/auth-storage";
 import { apiFetch } from "@/lib/api";
 
 import { Field } from "./field";
@@ -38,10 +38,10 @@ export function LoginDialog({
         const j = await res.json().catch(() => ({}));
         throw new Error((j as { error?: string }).error ?? "Error al iniciar sesión");
       }
-      return res.json() as Promise<{ accessToken: string }>;
+      return res.json();
     },
-    onSuccess: (data) => {
-      persistAccessToken(data.accessToken);
+    onSuccess: () => {
+      markSignedIn();
       toast.success("Sesión iniciada");
       onOpenChange(false);
       router.push(redirectTo || "/dashboard");

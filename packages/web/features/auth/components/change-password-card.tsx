@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch, readJson } from "@/lib/api";
-import { clearAccessToken, persistAccessToken } from "@/lib/auth-storage";
+import { clearSession, markSignedIn } from "@/lib/auth-storage";
 
 export function ChangePasswordCard() {
   const [current, setCurrent] = useState("");
@@ -20,9 +20,9 @@ export function ChangePasswordCard() {
   const change = useMutation({
     mutationFn: async () => {
       const res = await apiFetch("/auth/me/password", { method: "POST", json: { currentPassword: current, newPassword: next } });
-      const session = await readJson<{ accessToken: string }>(res);
+      await readJson(res);
       // Las demás sesiones quedan cerradas; esta sigue con el token nuevo.
-      persistAccessToken(session.accessToken);
+      markSignedIn();
     },
     onSuccess: () => {
       toast.success("Contraseña actualizada. Se cerraron las sesiones en otros dispositivos.");
@@ -36,8 +36,9 @@ export function ChangePasswordCard() {
   const logoutAll = useMutation({
     mutationFn: async () => readJson<void>(await apiFetch("/auth/logout-all", { method: "POST" })),
     onSuccess: () => {
-      clearAccessToken();
-      window.location.href = "/?open=login";
+      void clearSession().then(() => {
+        window.location.href = "/?open=login";
+      });
     },
     onError: (e: Error) => toast.error(e.message),
   });

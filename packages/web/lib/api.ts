@@ -1,4 +1,4 @@
-import { clearAccessToken, getAccessTokenFromStorage } from "@/lib/auth-storage";
+import { clearSession, sessionSince } from "@/lib/auth-storage";
 
 export class UnauthorizedError extends Error {
   constructor() {
@@ -19,20 +19,20 @@ export class ApiError extends Error {
   }
 }
 
-/** Base URL sin barra final. */
+/** El navegador habla solo con la web; `app/backend` reenvía a la API con la sesión. */
 export function getApiBase(): string {
-  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
-  return base.replace(/\/+$/, "");
+  return "/backend";
 }
 
-/** Sesión vencida o revocada: limpia el token y vuelve al inicio de sesión (una sola vez aunque fallen varias peticiones). */
+/** Sesión vencida o revocada: cierra la sesión y vuelve al inicio de sesión (una sola vez aunque fallen varias peticiones). */
 let redirecting = false;
 function handleSessionLost() {
   if (typeof window === "undefined" || redirecting) return;
   redirecting = true;
-  clearAccessToken();
   const here = window.location.pathname + window.location.search;
-  window.location.href = `/?open=login&redirect=${encodeURIComponent(here)}&expired=1`;
+  void clearSession().then(() => {
+    window.location.href = `/?open=login&redirect=${encodeURIComponent(here)}&expired=1`;
+  });
 }
 
 export async function apiFetch(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
@@ -42,15 +42,14 @@ export async function apiFetch(path: string, init: RequestInit & { json?: unknow
   if (json !== undefined) {
     headers.set("Content-Type", "application/json");
   }
-  const token = getAccessTokenFromStorage();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const signedIn = sessionSince() !== null;
   const res = await fetch(`${getApiBase()}${path.startsWith("/") ? path : `/${path}`}`, {
     ...rest,
-    credentials: "omit",
+    credentials: "same-origin",
     headers,
     ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
   });
-  if (res.status === 401 && token && !path.startsWith("/auth/login")) handleSessionLost();
+  if (res.status === 401 && signedIn && !path.startsWith("/auth/login")) handleSessionLost();
   return res;
 }
 
