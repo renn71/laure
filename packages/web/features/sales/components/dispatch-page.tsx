@@ -22,6 +22,8 @@ import { dispatchOrder, getGmaPrefill, getSalesOrder, listSalesOrders } from "..
 type GmaPrefill = {
   originFarmName?: string;
   originLocation?: string | null;
+  originSenasagCode?: string | null;
+  originOwnerName?: string | null;
   destinationName?: string;
   destinationSenasagCode?: string | null;
   destinationLocation?: string | null;
@@ -318,6 +320,8 @@ function DispatchWizard({
           applicantCi: applicantCi.trim(),
           originFarmName,
           ...(originLocation ? { originLocation } : {}),
+          ...(gmaPrefill.originSenasagCode ? { originSenasagCode: gmaPrefill.originSenasagCode } : {}),
+          ...(gmaPrefill.originOwnerName ? { originOwnerName: gmaPrefill.originOwnerName } : {}),
           destinationName,
           ...(gmaPrefill.destinationSenasagCode ? { destinationSenasagCode: gmaPrefill.destinationSenasagCode } : {}),
           ...(gmaPrefill.destinationLocation ? { destinationLocation: gmaPrefill.destinationLocation } : {}),

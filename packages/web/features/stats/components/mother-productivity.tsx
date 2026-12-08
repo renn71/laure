@@ -20,11 +20,18 @@ function n(v: number | null, suffix = "") {
   return v == null ? "—" : `${v}${suffix}`;
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+/** `goal`: meta de la granja; `lowerIsBetter` cuando el indicador debe quedar por debajo. */
+function Kpi({ label, value, current, goal, lowerIsBetter }: { label: string; value: string; current?: number | null; goal?: number; lowerIsBetter?: boolean }) {
+  const met = current != null && goal != null ? (lowerIsBetter ? current <= goal : current >= goal) : null;
   return (
     <div className="rounded-lg border p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-xl font-semibold tabular-nums">{value}</p>
+      {goal != null && (
+        <p className={met == null ? "text-xs text-muted-foreground" : met ? "text-xs text-emerald-600" : "text-xs text-amber-600"}>
+          {met == null ? "" : met ? "✓ " : "✗ "}Meta {lowerIsBetter ? "≤" : "≥"} {goal}
+        </p>
+      )}
     </div>
   );
 }
@@ -52,18 +59,18 @@ export function MotherProductivity() {
               <Kpi label="Partos registrados" value={String(data.farm.farrowings)} />
               <Kpi label="Nacidos vivos / parto" value={n(data.farm.avgBornAlive)} />
               <Kpi label="Destetados / parto" value={n(data.farm.avgWeaned)} />
-              <Kpi label="Mortalidad pre-destete" value={n(data.farm.preWeaningMortalityPct, "%")} />
-              <Kpi label="Destetados / madre / año" value={n(data.farm.weanedPerMotherPerYear)} />
+              <Kpi label="Mortalidad pre-destete" value={n(data.farm.preWeaningMortalityPct, "%")} current={data.farm.preWeaningMortalityPct} goal={data.targets.preWeaningMortalityPct} lowerIsBetter />
+              <Kpi label="Destetados / madre / año" value={n(data.farm.weanedPerMotherPerYear)} current={data.farm.weanedPerMotherPerYear} goal={data.targets.weanedPerMotherPerYear} />
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <Kpi label="% de parición" value={n(data.farm.farrowingRatePct, "%")} />
+              <Kpi label="% de parición" value={n(data.farm.farrowingRatePct, "%")} current={data.farm.farrowingRatePct} goal={data.targets.farrowingRatePct} />
               <Kpi label="Costo por lechón destetado" value={n(data.farm.costPerWeanedBob, " Bs")} />
               <Kpi label="Costo por kg destetado" value={n(data.farm.costPerKgWeanedBob, " Bs")} />
-              <Kpi label="Días vacía (promedio)" value={n(data.farm.avgNonProductiveDays, " d")} />
+              <Kpi label="Días vacía (promedio)" value={n(data.farm.avgNonProductiveDays, " d")} current={data.farm.avgNonProductiveDays} goal={data.targets.nonProductiveDays} lowerIsBetter />
               <Kpi label="Destetes tempranos (<21 d)" value={String(data.farm.earlyWeanings)} />
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <Kpi label="Intervalo entre partos" value={n(data.farm.farrowingIntervalDays, " d")} />
+              <Kpi label="Intervalo entre partos" value={n(data.farm.farrowingIntervalDays, " d")} current={data.farm.farrowingIntervalDays} goal={data.targets.farrowingIntervalDays} lowerIsBetter />
               <Kpi label="Tasa de reemplazo (12 meses)" value={n(data.farm.replacementRatePct, "%")} />
               <Kpi label="Salidas de madres (12 meses)" value={String(data.farm.exitsLast12m)} />
               <Kpi label="Ingresos de madres (12 meses)" value={String(data.farm.entriesLast12m)} />

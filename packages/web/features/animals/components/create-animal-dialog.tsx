@@ -37,6 +37,8 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
   const [notes, setNotes] = useState("");
   const [purchased, setPurchased] = useState(false);
   const [purchaseCost, setPurchaseCost] = useState("");
+  const [originFarmName, setOriginFarmName] = useState("");
+  const [entryGmaNumber, setEntryGmaNumber] = useState("");
 
   const { data: pens = [] } = useQuery({
     enabled: open,
@@ -55,7 +57,12 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
         ...(weight ? { weight: parseFloat(weight) } : {}),
         ...(notes ? { notes } : {}),
         ...(purchased
-          ? { origin: "PURCHASED" as const, ...(Number(purchaseCost) > 0 ? { purchaseCostBob: Number(purchaseCost) } : {}) }
+          ? {
+              origin: "PURCHASED" as const,
+              ...(Number(purchaseCost) > 0 ? { purchaseCostBob: Number(purchaseCost) } : {}),
+              ...(originFarmName.trim() ? { originFarmName } : {}),
+              ...(entryGmaNumber.trim() ? { entryGmaNumber } : {}),
+            }
           : {}),
       }),
     onSuccess: async () => {
@@ -72,6 +79,7 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
   function reset() {
     setEarTag(""); setType("PIGLET"); setPenId(""); setBreed("");
     setBirthDate(""); setWeight(""); setNotes("");
+    setPurchased(false); setPurchaseCost(""); setOriginFarmName(""); setEntryGmaNumber("");
   }
 
   const availablePens = pens.filter((p) => p.status !== "maintenance");
@@ -158,6 +166,18 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
               <div className="space-y-1.5">
                 <Label>Costo de compra (Bs)</Label>
                 <Input type="number" min="0" step="0.01" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" />
+              </div>
+            )}
+            {purchased && (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label>Granja de origen</Label>
+                  <Input value={originFarmName} onChange={(e) => setOriginFarmName(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Nº de guía (GMA)</Label>
+                  <Input value={entryGmaNumber} onChange={(e) => setEntryGmaNumber(e.target.value)} />
+                </div>
               </div>
             )}
           </div>

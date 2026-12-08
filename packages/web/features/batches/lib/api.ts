@@ -60,6 +60,10 @@ export async function createBatch(
     avgEntryWeightKg?: number;
     entryDate?: string;
     purchaseCostBob?: number;
+    originFarmName?: string;
+    originSenasagCode?: string;
+    originDepartment?: string;
+    entryGmaNumber?: string;
     notes?: string;
   },
 ): Promise<BatchRow> {

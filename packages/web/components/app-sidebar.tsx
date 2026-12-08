@@ -93,6 +93,7 @@ const allNav: NavItem[] = [
   { title: "Monitor", url: "/monitor", icon: Monitor, key: "monitor", group: "general" },
   { title: "Tareas", url: "/tareas", icon: ListTodo, key: "tasks", group: "general" },
   { title: "Reportes", url: "/reportes", icon: BarChart3, key: "reports", group: "general" },
+  { title: "SENASAG", url: "/reportes/senasag", icon: FileSpreadsheet, key: "senasag", group: "general" },
 
   // ── Producción: animales y lotes ───────────────────────────────────────────
   {
@@ -115,6 +116,8 @@ const allNav: NavItem[] = [
   { title: "Tratamientos", url: "/medicina/historial", icon: History, key: "treatment-history", group: "sanidad" },
   { title: "Calendario sanitario", url: "/medicina/calendario", icon: CalendarClock, key: "health-calendar", group: "sanidad" },
   { title: "Guía de diagnóstico", url: "/medicina/diagnostico", icon: Stethoscope, key: "diagnostic-guide", group: "sanidad" },
+
+  { title: "Bioseguridad", url: "/bioseguridad", icon: ShieldCheck, key: "biosecurity", group: "sanidad" },
 
   // ── Almacén: insumos ────────────────────────────────────────────────────────
   { title: "Existencias", url: "/almacen/existencias", icon: Boxes, key: "warehouse-stock", group: "almacen" },
@@ -286,7 +289,8 @@ export function AppSidebar() {
 
     const isActive = item.key === "configuracion"
       ? pathname.startsWith("/configuracion")
-      : pathname === item.url || pathname.startsWith(item.url + "/");
+      : pathname === item.url ||
+        (pathname.startsWith(item.url + "/") && !allNav.some((n) => n.url !== item.url && n.url.startsWith(item.url + "/") && pathname.startsWith(n.url)));
 
     return (
       <SidebarMenuItem key={item.key}>

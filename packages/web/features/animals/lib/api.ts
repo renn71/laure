@@ -36,6 +36,8 @@ export async function createAnimal(
     origin?: "BORN" | "PURCHASED";
     entryDate?: string;
     purchaseCostBob?: number;
+    originFarmName?: string;
+    entryGmaNumber?: string;
   },
 ): Promise<AnimalRow> {
   return json(await apiFetch(animals(farmId, ""), { method: "POST", json: body }));

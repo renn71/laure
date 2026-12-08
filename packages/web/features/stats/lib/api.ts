@@ -39,6 +39,7 @@ export type MotherProductivityRow = {
 };
 
 export type MotherProductivityReport = {
+  targets: Record<"weanedPerMotherPerYear" | "farrowingRatePct" | "preWeaningMortalityPct" | "nonProductiveDays" | "farrowingIntervalDays", number>;
   farm: {
     mothers: number;
     farrowings: number;

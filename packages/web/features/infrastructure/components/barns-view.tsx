@@ -28,7 +28,7 @@ import { useInfraData } from "@/features/infrastructure/hooks/use-infra-data";
 import { BarnDialog, ConfirmDelete } from "@/features/infrastructure/components/shared";
 
 const TYPE_VARIANT: Record<EnvironmentType, "default" | "secondary" | "destructive" | "outline" | "success"> = {
-  MATERNITY: "success", NURSERY: "default", REARING: "secondary",
+  MATERNITY: "success", NURSERY: "default", REARING: "secondary", GROWING: "secondary",
   FINISHING: "secondary", REPRODUCTION: "default", QUARANTINE: "destructive", OTHER: "outline",
 };
 

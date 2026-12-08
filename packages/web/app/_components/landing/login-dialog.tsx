@@ -155,6 +155,10 @@ export function LoginDialog({
             <p className="overflow-hidden text-[13px] text-[#c2513b]" role="alert">{error}</p>
           </div>
 
+          <a href="/recuperar" className="mt-3 self-end text-xs font-medium text-[#138a4f] hover:underline">
+            ¿Olvidaste tu contraseña?
+          </a>
+
           <button
             type="submit"
             disabled={login.isPending}

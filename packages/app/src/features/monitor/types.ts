@@ -4,6 +4,7 @@ export type EnvironmentType =
   | 'MATERNITY'
   | 'NURSERY'
   | 'REARING'
+  | 'GROWING'
   | 'FINISHING'
   | 'OTHER';
 
@@ -74,6 +75,7 @@ export const ENV_TYPE_LABELS: Record<EnvironmentType, string> = {
   MATERNITY: 'Maternidad',
   NURSERY: 'Destete',
   REARING: 'Recría',
+  GROWING: 'Crecimiento',
   FINISHING: 'Engorde',
   OTHER: 'Otro',
 };
@@ -84,6 +86,7 @@ export const ENV_TYPES: EnvironmentType[] = [
   'MATERNITY',
   'NURSERY',
   'REARING',
+  'GROWING',
   'FINISHING',
   'OTHER',
 ];
@@ -94,7 +97,7 @@ export const PEN_STATUS_LABELS: Record<PenStatus, string> = {
   maintenance: 'Mant.',
 };
 
-export const BATCH_SECTION_TYPES: EnvironmentType[] = ['NURSERY', 'REARING', 'FINISHING'];
+export const BATCH_SECTION_TYPES: EnvironmentType[] = ['NURSERY', 'REARING', 'GROWING', 'FINISHING'];
 export const MOTHER_SERVICE_SECTION_TYPES: EnvironmentType[] = ['REPRODUCTION'];
 export const MOTHER_SECTION_TYPES: EnvironmentType[] = ['REPRODUCTION', 'MATERNITY', 'QUARANTINE', 'OTHER'];
 

@@ -60,6 +60,7 @@ const TYPE_VARIANT: Record<EnvironmentType, "default" | "secondary" | "destructi
   MATERNITY: "success",
   NURSERY: "default",
   REARING: "secondary",
+  GROWING: "secondary",
   FINISHING: "secondary",
   REPRODUCTION: "default",
   QUARANTINE: "destructive",

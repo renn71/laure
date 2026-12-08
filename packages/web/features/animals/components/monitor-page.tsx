@@ -36,7 +36,7 @@ import { MonitorNewBatchDialog } from "./monitor-new-batch-dialog";
 import { Barn3D } from "./barn-3d";
 import type { IsoKind, IsoPenInput } from "../lib/iso";
 
-const BATCH_SECTION_TYPES: EnvironmentType[] = ["NURSERY", "REARING", "FINISHING"];
+const BATCH_SECTION_TYPES: EnvironmentType[] = ["NURSERY", "REARING", "GROWING", "FINISHING"];
 
 // ── Mother cycle styling ──────────────────────────────────────────────────────
 

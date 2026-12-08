@@ -50,6 +50,8 @@ import {
 } from "../types";
 import type { BatchRow, BatchStatus } from "../types";
 
+const DEPARTMENTS = ["Beni", "Chuquisaca", "Cochabamba", "La Paz", "Oruro", "Pando", "Potosí", "Santa Cruz", "Tarija"];
+
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 const STATUS_VARIANT: Record<BatchStatus, "success" | "default" | "secondary" | "outline"> = {
@@ -78,6 +80,7 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
   const [quantity, setQuantity] = useState("");
   const [avgWeight, setAvgWeight] = useState("");
   const [purchaseCost, setPurchaseCost] = useState("");
+  const [origin, setOrigin] = useState({ originFarmName: "", originSenasagCode: "", originDepartment: "", entryGmaNumber: "" });
   const [notes, setNotes] = useState("");
 
   const { data: envs = [] } = useQuery({
@@ -112,12 +115,15 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
         initialQuantity: qty,
         avgEntryWeightKg: wt,
         ...(Number(purchaseCost) > 0 ? { purchaseCostBob: Number(purchaseCost) } : {}),
+        ...Object.fromEntries(Object.entries(origin).filter(([, v]) => v.trim() !== "")),
         notes: notes || undefined,
       });
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["batches", farmId] });
-      toast.success("Lote creado");
+      const warning = (r as { warning?: string | null }).warning;
+      if (warning) toast.warning(warning, { duration: 12000 });
+      else toast.success("Lote creado");
       onClose();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -192,6 +198,31 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
               <Label>Costo de compra total (Bs)</Label>
               <Input type="number" step="0.01" min={0} placeholder="Lo pagado por los animales" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} />
               <p className="text-[11px] text-muted-foreground">Entra al costo del lote y se reparte por cabeza al vender.</p>
+            </div>
+          )}
+          {mode === "external" && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Granja de origen</Label>
+                <Input value={origin.originFarmName} onChange={(e) => setOrigin({ ...origin, originFarmName: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Departamento de origen</Label>
+                <Select value={origin.originDepartment} onValueChange={(v) => setOrigin({ ...origin, originDepartment: v })}>
+                  <SelectTrigger><SelectValue placeholder="Seleccionar…" /></SelectTrigger>
+                  <SelectContent>
+                    {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Código SENASAG de origen</Label>
+                <Input value={origin.originSenasagCode} onChange={(e) => setOrigin({ ...origin, originSenasagCode: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Nº de guía (GMA) de ingreso</Label>
+                <Input value={origin.entryGmaNumber} onChange={(e) => setOrigin({ ...origin, entryGmaNumber: e.target.value })} />
+              </div>
             </div>
           )}
           <div className="space-y-1.5">

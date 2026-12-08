@@ -64,6 +64,7 @@ export function middleware(request: NextRequest) {
     pathname === "/reportes"  || pathname.startsWith("/reportes/")  ||
     pathname === "/finanzas"  || pathname.startsWith("/finanzas/")  ||
     pathname === "/tareas"    || pathname.startsWith("/tareas/")    ||
+    pathname === "/bioseguridad" || pathname.startsWith("/bioseguridad/") ||
     pathname === "/lotes"     || pathname.startsWith("/lotes/")     ||
     pathname === "/monitor"   || pathname.startsWith("/monitor/")   ||
     pathname === "/configuracion" || pathname.startsWith("/configuracion/") ||
@@ -108,6 +109,8 @@ export const config = {
     "/finanzas/:path*",
     "/tareas",
     "/tareas/:path*",
+    "/bioseguridad",
+    "/bioseguridad/:path*",
     "/lotes",
     "/lotes/:path*",
     "/monitor",

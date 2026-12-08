@@ -4,6 +4,7 @@ export type EnvironmentType =
   | "MATERNITY"
   | "NURSERY"
   | "REARING"
+  | "GROWING"
   | "FINISHING"
   | "OTHER";
 
@@ -61,6 +62,7 @@ export const ENV_TYPE_LABELS: Record<EnvironmentType, string> = {
   MATERNITY: "Maternidad",
   NURSERY: "Destete",
   REARING: "Recría",
+  GROWING: "Crecimiento",
   FINISHING: "Engorde",
   OTHER: "Otro",
 };
@@ -77,6 +79,7 @@ export const ENV_TYPES: EnvironmentType[] = [
   "MATERNITY",
   "NURSERY",
   "REARING",
+  "GROWING",
   "FINISHING",
   "OTHER",
 ];
