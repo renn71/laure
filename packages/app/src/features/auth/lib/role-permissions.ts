@@ -10,6 +10,7 @@ export type ActionKey =
   | 'discard_animal'
   | 'view_finances'
   | 'view_sales'
+  | 'create_sale'
   | 'view_tasks'
   | 'view_monitor'
   | 'manage_medicine_stock'
@@ -32,6 +33,7 @@ const ACTION_PERMISSIONS: Record<ActionKey, string[]> = {
   discard_animal: ['animals.discard'],
   view_finances: ['finance.view'],
   view_sales: ['sales.view'],
+  create_sale: ['sales.create'],
   view_tasks: ['tasks.view'],
   view_monitor: ['infrastructure.view'],
   manage_medicine_stock: ['warehouse.manage'],

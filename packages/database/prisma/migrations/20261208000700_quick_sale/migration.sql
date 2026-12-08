@@ -1,0 +1,1 @@
+ALTER TABLE "sales_orders" ADD COLUMN IF NOT EXISTS "is_quick" BOOLEAN NOT NULL DEFAULT false;

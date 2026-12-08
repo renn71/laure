@@ -210,6 +210,6 @@ export type SaleGmaGuide = {
 
 export type SaleExecutionDetail = SaleExecution & {
   gmaGuide: SaleGmaGuide | null;
-  lines: Array<{ id: string; headCount: number; netWeightKg: number; amountBob: number; batch: { id: string; code: string } }>;
+  lines: Array<{ id: string; headCount: number; netWeightKg: number; amountBob: number; batch: { id: string; code: string }; costSnapshot?: { marginBob: number } | null }>;
   paymentRecords: Array<{ id: string; amountBob: number; paymentMethod: PaymentMethod; paymentReference: string | null; paidAt: string }>;
 };

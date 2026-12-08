@@ -53,6 +53,7 @@ export async function getFeaturePanel(farmId: string) {
       label: f.label,
       description: f.description,
       requires: f.requires ?? null,
+      basic: !!f.basic,
       on: !settings.off.includes(f.key),
     })),
   };

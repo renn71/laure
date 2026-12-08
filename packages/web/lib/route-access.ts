@@ -44,6 +44,10 @@ const ROUTE_FEATURES: { path: string; feature: string; exact?: boolean }[] = [
   { path: "/finanzas/por-pagar", feature: "debts" },
   { path: "/finanzas/cobranzas", feature: "debts" },
   { path: "/reportes/senasag", feature: "senasag" },
+  { path: "/ventas/simple", feature: "quickSale" },
+  { path: "/ventas/pedidos", feature: "fullSales" },
+  { path: "/ventas/despachos", feature: "fullSales" },
+  { path: "/ventas/liquidaciones", feature: "fullSales" },
 ];
 
 export function featureForPath(pathname: string): string | null {

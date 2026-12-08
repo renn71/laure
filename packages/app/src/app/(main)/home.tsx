@@ -130,6 +130,15 @@ export default function HomeScreen() {
       show: canPerform(role, 'view_tasks'),
     },
     {
+      key: 'sales',
+      label: 'Ventas',
+      hint: isFeatureOn('quickSale') && canPerform(role, 'create_sale') ? 'Vender y ver cobros' : 'Pedidos y cobros',
+      icon: 'shopping-cart',
+      tone: 'success',
+      onPress: () => router.push('/ventas' as Href),
+      show: canPerform(role, 'view_sales') && hasModule('sales'),
+    },
+    {
       key: 'store',
       label: 'Almacén',
       hint: isFeatureOn('feedBags') ? 'Existencias y bolsas de alimento' : 'Existencias',

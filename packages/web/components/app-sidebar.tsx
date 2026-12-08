@@ -144,6 +144,7 @@ const allNav: NavItem[] = [
     key: "sales",
     group: "comercial",
     children: [
+      { title: "Venta simple", url: "/ventas/simple", icon: Banknote, key: "quick-sale" },
       { title: "Pedidos", url: "/ventas/pedidos", icon: ShoppingCart, key: "sales-orders" },
       { title: "Despachos", url: "/ventas/despachos", icon: Truck, key: "dispatch" },
       { title: "Liquidaciones", url: "/ventas/liquidaciones", icon: Scale, key: "settlements" },

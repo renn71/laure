@@ -73,13 +73,13 @@ function Editor({ farmId, scope, panel }: { farmId: string; scope: AccessScope; 
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setOff(new Set(panel.features.filter((f) => f.key !== "withdrawal" || off.has(f.key)).map((f) => f.key)))}>
+          <Button variant="outline" size="sm" onClick={() => setOff(new Set(panel.features.filter((f) => !f.basic).map((f) => f.key)))}>
             Solo lo básico
           </Button>
           <Button variant="outline" size="sm" onClick={() => { setOff(new Set()); setOffModules(new Set()); }}>
             Encender todo
           </Button>
-          <span className="self-center text-xs text-muted-foreground">&quot;Solo lo básico&quot; apaga los detalles y deja los módulos. El tiempo de retiro no lo toca: evita vender carne con medicamento.</span>
+          <span className="self-center text-xs text-muted-foreground">&quot;Solo lo básico&quot; apaga los detalles y deja los módulos. Deja la venta simple y el tiempo de retiro (evita vender carne con medicamento).</span>
         </CardContent>
       </Card>
 

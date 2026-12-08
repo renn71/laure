@@ -29,7 +29,7 @@ export const setFarmModules = async (farmId: string, modules: string[]): Promise
 
 export type FeaturePanel = {
   modules: { key: string; label: string; description: string; core: boolean; dependsOn: string[]; on: boolean }[];
-  features: { key: string; module: string; label: string; description: string; requires: string | null; on: boolean }[];
+  features: { key: string; module: string; label: string; description: string; requires: string | null; basic: boolean; on: boolean }[];
 };
 
 const featuresPath = (scope: AccessScope, farmId: string) =>

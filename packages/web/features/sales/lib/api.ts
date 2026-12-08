@@ -1,5 +1,5 @@
 import { apiFetch, readJson as json } from "@/lib/api";
-import type { BatchMarginRow, CostReference, Customer, CustomerType, PaymentMethod, ReceivableRow, SaleExecution, SalesOrder } from "../types";
+import type { BatchMarginRow, CostReference, Customer, CustomerType, PaymentMethod, ReceivableRow, SaleExecution, SaleExecutionDetail, SalesOrder } from "../types";
 
 function url(farmId: string, path: string) {
   return `/farms/${farmId}${path}`;
@@ -100,4 +100,32 @@ export async function getBatchMarginReport(farmId: string, from?: string, to?: s
 
 export async function voidExecution(farmId: string, executionId: string, reason: string) {
   return json(await apiFetch(url(farmId, `/sale-executions/${executionId}/void`), { method: "POST", json: { reason } }));
+}
+
+export type QuickSaleInput = {
+  batchId: string;
+  headCount: number;
+  avgWeightKg?: number;
+  pricingMode: "LIVE_WEIGHT" | "PER_HEAD" | "FIXED_TOTAL";
+  price: number;
+  customerId?: string;
+  customerName?: string;
+  soldAt?: string;
+  paid: boolean;
+  paymentMethod?: PaymentMethod;
+  cashAccountId?: string;
+  dueDate?: string;
+  notes?: string;
+};
+
+export async function listQuickSales(farmId: string): Promise<SaleExecutionDetail[]> {
+  return json(await apiFetch(url(farmId, "/sales/quick")));
+}
+
+export async function createQuickSale(farmId: string, body: QuickSaleInput): Promise<SaleExecution> {
+  return json(await apiFetch(url(farmId, "/sales/quick"), { method: "POST", json: body }));
+}
+
+export async function voidQuickSale(farmId: string, executionId: string, reason: string) {
+  return json(await apiFetch(url(farmId, `/sales/quick/${executionId}/void`), { method: "POST", json: { reason } }));
 }

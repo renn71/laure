@@ -18,6 +18,8 @@ export type FeatureDef = {
   label: string;
   /** Qué hace, escrito para quien decide si la usa. */
   description: string;
+  /** Sigue encendida con "Solo lo básico" (protege algo importante o es la forma simple de hacerlo). */
+  basic?: boolean;
   /** Otra función que debe estar encendida. */
   requires?: string;
   /** Rutas de escritura (tras `/farms/:farmId/`) que la API rechaza cuando está apagada. */
@@ -32,7 +34,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "feedBags", module: "warehouse", label: "Alimento por bolsas", description: "Bolsas abiertas y consumo diario por corral o lote. Apagado: el alimento es un insumo más.", blocks: [/^food(\/|$)/] },
   { key: "ration", module: "warehouse", label: "Ración esperada y real", description: "Compara lo que comió cada lote con la ración de referencia.", requires: "feedBags" },
 
-  { key: "withdrawal", module: "medicine", label: "Tiempo de retiro", description: "Impide vender animales con retiro pendiente después de un tratamiento. SENASAG exige controlarlo: apágalo solo si lo llevan por otro lado." },
+  { key: "withdrawal", module: "medicine", basic: true, label: "Tiempo de retiro", description: "Impide vender animales con retiro pendiente después de un tratamiento. SENASAG exige controlarlo: apágalo solo si lo llevan por otro lado." },
   { key: "treatmentPlans", module: "medicine", label: "Tratamientos programados y receta", description: "Varias dosis con recordatorio y receta imprimible.", blocks: [/^treatment-plans$/] },
   { key: "healthCalendar", module: "medicine", label: "Calendario sanitario", description: "Vacunas y desparasitaciones que generan tareas solas.", blocks: [/^health-protocols/] },
   { key: "diagnosis", module: "medicine", label: "Guía de diagnóstico", description: "Consulta de síntomas y enfermedades." },
@@ -41,6 +43,9 @@ export const FEATURES: FeatureDef[] = [
   { key: "litterTasks", module: "animals", label: "Avisos de hierro y castración", description: "Crea la tarea de cada camada en su día." },
   { key: "quarantine", module: "animals", label: "Cuarentena de lo comprado", description: "Lo comprado fuera no se puede vender durante la cuarentena." },
   { key: "weighing", module: "batches", label: "Recordatorios de pesaje", description: "Avisa cuando un lote lleva tiempo sin pesarse." },
+
+  { key: "quickSale", module: "sales", basic: true, label: "Venta simple", description: "Vender en un paso: cuántos, de qué lote, precio y si ya se cobró.", blocks: [/^sales\/quick$/] },
+  { key: "fullSales", module: "sales", label: "Pedidos, despachos y liquidaciones", description: "Flujo completo con pedido, guía GMA y liquidación del matadero. Apagado: no se crean pedidos nuevos (los que están en curso se pueden terminar).", blocks: [/^sales-orders$/] },
 
   { key: "purchaseOrders", module: "finance", label: "Pedidos de compra", description: "Registrar lo pedido y recibirlo después. Apagado: la compra entra directo." },
   { key: "cash", module: "finance", label: "Caja y bancos", description: "Saldos de cajas y cuentas, y traspasos." },

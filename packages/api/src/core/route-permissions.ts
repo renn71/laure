@@ -99,6 +99,8 @@ const RULES: Rule[] = [
   rule(GET, /^finance\/customers\/[^/]+\/(statement|credit)$/, ["finance.view", "sales.view"]),
   rule(GET, /^(customers|sales-orders|sale-executions|sales)(\/|$)/, ["sales.view"]),
   rule(["POST"], /^sale-executions\/[^/]+\/(settlement|payments|void)(\/|$)/, ["sales.settle"]),
+  rule(["POST"], /^sales\/quick$/, ["sales.create"]),
+  rule(["POST"], /^sales\/quick\/[^/]+\/void$/, ["sales.settle"]),
   rule(["POST"], /^sales-orders\/[^/]+\/(confirm|cancel|dispatch)$/, ["sales.edit"]),
   rule(["POST"], /^(customers|sales-orders|sale-executions)$/, ["sales.create"]),
   rule(["POST"], /^sale-executions\/[^/]+$/, ["sales.create"]),

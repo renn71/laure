@@ -1251,6 +1251,8 @@ model SalesOrder {
   paymentStructure        PaymentStructure @default(SINGLE) @map("payment_structure")
   installmentCount        Int?             @map("installment_count")
   installmentPlanNotes    String?          @map("installment_plan_notes")
+  /// Creado por la venta simple (un paso): pedido, despacho, liquidación y cobro juntos.
+  isQuick                 Boolean          @default(false) @map("is_quick")
   marketReferencePriceBob Decimal?         @map("market_reference_price_bob") @db.Decimal(14, 4)
   negotiationNotes        String?          @map("negotiation_notes")
   notes                   String?

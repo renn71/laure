@@ -25,6 +25,7 @@ import {
   batchEconomicsHandler,
   batchMarginReportHandler,
 } from "../controllers/sales.controller.js";
+import { createQuickSale, listQuickSales, quickSaleSchema, voidQuickSale, voidQuickSaleSchema } from "../services/quick-sale.service.js";
 
 export const salesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/customers", listCustomersHandler);
@@ -50,6 +51,18 @@ export const salesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/sale-executions/:executionId/settlement/confirm", confirmSettlementHandler);
   fastify.post("/sale-executions/:executionId/payments", recordPaymentHandler);
   fastify.post("/sale-executions/:executionId/void", voidExecutionHandler);
+
+  // Venta simple (permisos y su interruptor los aplica el hook global).
+  fastify.get("/sales/quick", async (req) => listQuickSales((req.params as { farmId: string }).farmId));
+  fastify.post("/sales/quick", async (req, reply) => {
+    const { farmId } = req.params as { farmId: string };
+    return reply.code(201).send(await createQuickSale(farmId, quickSaleSchema.parse(req.body), req.claims?.sub));
+  });
+  fastify.post("/sales/quick/:executionId/void", async (req, reply) => {
+    const { farmId, executionId } = req.params as { farmId: string; executionId: string };
+    const row = await voidQuickSale(farmId, executionId, voidQuickSaleSchema.parse(req.body).reason, req.claims?.sub);
+    return row ?? reply.code(404).send({ error: "Venta no encontrada" });
+  });
 
   fastify.get("/sales/receivables", listReceivablesHandler);
   fastify.get("/batches/:batchId/economics", batchEconomicsHandler);

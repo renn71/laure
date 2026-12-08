@@ -46,7 +46,7 @@ const orderInclude = {
   executions: { select: { id: true, status: true, executedAt: true, farmHeadCount: true } },
 } as const;
 
-const executionInclude = {
+export const executionInclude = {
   salesOrder: { select: { id: true, plannedHeadCount: true, paymentTrigger: true, paymentStructure: true, installmentCount: true } },
   customer: { select: { id: true, name: true } },
   weighRecords: { orderBy: { sequenceNumber: "asc" as const } },
@@ -64,7 +64,7 @@ async function releasePenIfNoActiveBatch(tx: DbTx, penId: string) {
   }
 }
 
-async function sellBatchHeads(
+export async function sellBatchHeads(
   tx: DbTx,
   farmId: string,
   batchId: string,
@@ -1076,26 +1076,7 @@ export async function voidExecution(farmId: string, executionId: string, reason:
   await assertPeriodOpen(prisma, farmId, execution.executedAt);
 
   return prisma.$transaction(async (tx) => {
-    for (const line of execution.lines) {
-      const batch = await tx.animalBatch.findUniqueOrThrow({ where: { id: line.batchId } });
-      await tx.animalBatch.update({
-        where: { id: line.batchId },
-        data: {
-          currentQuantity: { increment: line.headCount },
-          allocatedCostBob: { decrement: line.costSnapshot?.totalCostBob ?? 0 },
-          // Un lote que quedó en 0 por esta venta vuelve a estar activo (sin corral: hay que reubicarlo).
-          ...(batch.status === BatchStatus.SOLD ? { status: BatchStatus.ACTIVE, closedAt: null } : {}),
-        },
-      });
-      await logBatchActivity(tx, {
-        farmId,
-        batchId: line.batchId,
-        action: "QUANTITY_UPDATED",
-        userId,
-        notes: `Despacho anulado: ${reason}`,
-        details: { voidedExecutionId: executionId, headCount: line.headCount },
-      });
-    }
+    await returnHeadsToBatches(tx, farmId, execution.lines, `Despacho anulado: ${reason}`, executionId, userId);
     await tx.saleExecution.delete({ where: { id: executionId } });
 
     const order = await tx.salesOrder.findUniqueOrThrow({ where: { id: execution.salesOrderId } });
@@ -1113,4 +1094,35 @@ export async function voidExecution(farmId: string, executionId: string, reason:
     await tx.salesOrder.update({ where: { id: order.id }, data: { status } });
     return { voided: true, salesOrderId: order.id, orderStatus: status };
   });
+}
+
+/** Devuelve a sus lotes las cabezas de un despacho y revierte el costo que se les asignó. */
+export async function returnHeadsToBatches(
+  tx: DbTx,
+  farmId: string,
+  lines: { batchId: string; headCount: number; costSnapshot: { totalCostBob: Num } | null }[],
+  note: string,
+  executionId: string,
+  userId?: string,
+) {
+  for (const line of lines) {
+    const batch = await tx.animalBatch.findUniqueOrThrow({ where: { id: line.batchId } });
+    await tx.animalBatch.update({
+      where: { id: line.batchId },
+      data: {
+        currentQuantity: { increment: line.headCount },
+        allocatedCostBob: { decrement: line.costSnapshot?.totalCostBob ?? 0 },
+        // Un lote que quedó en 0 por esta venta vuelve a estar activo (sin corral: hay que reubicarlo).
+        ...(batch.status === BatchStatus.SOLD ? { status: BatchStatus.ACTIVE, closedAt: null } : {}),
+      },
+    });
+    await logBatchActivity(tx, {
+      farmId,
+      batchId: line.batchId,
+      action: "QUANTITY_UPDATED",
+      userId,
+      notes: note,
+      details: { voidedExecutionId: executionId, headCount: line.headCount },
+    });
+  }
 }

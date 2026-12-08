@@ -5,7 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { ErrorBanner } from '@/common/components/error-banner';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/common/constants/theme';
-import { useAuth } from '@/features/auth';
+import { canPerform, isFeatureOn, useActiveRole, useAuth } from '@/features/auth';
+import { Button } from '@/components/ui/button';
+import { QuickSaleSheet } from '@/features/sales/components/quick-sale-sheet';
 import {
   listReceivables,
   listSalesOrders,
@@ -30,6 +32,8 @@ export default function SalesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selling, setSelling] = useState(false);
+  const canSell = canPerform(useActiveRole(), 'create_sale') && isFeatureOn('quickSale');
 
   const load = useCallback(async () => {
     if (!token || !farmId) return;
@@ -61,8 +65,12 @@ export default function SalesScreen() {
     <View style={[styles.safe, { paddingTop: Spacing.three }]}>
       <View style={[styles.inner, { paddingBottom: insets.bottom }]}>
         <Text variant="muted">
-          Estado de pedidos y cobros. Los despachos con guía GMA, la liquidación y el registro de cobros se hacen desde la web.
+          {canSell
+            ? 'Registra una venta en un paso o revisa pedidos y cobros. Los despachos con guía GMA y la liquidación se hacen desde la web.'
+            : 'Estado de pedidos y cobros. Los despachos con guía GMA, la liquidación y el registro de cobros se hacen desde la web.'}
         </Text>
+        {canSell ? <Button label="Nueva venta" onPress={() => setSelling(true)} style={{ marginTop: Spacing.three }} /> : null}
+        {selling && token ? <QuickSaleSheet token={token} farmId={farmId} onClose={() => setSelling(false)} onSaved={() => void load()} /> : null}
 
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
