@@ -1,4 +1,5 @@
 import { prisma, BatchOrigin, BatchStatus, CycleStatus, Prisma } from "@greeet/database";
+import { movementWarning } from "../../../lib/senasag.js";
 import { AppError } from "../../../core/errors.js";
 import { transferBatchCost } from "../../sales/services/sales-cost.service.js";
 import { logBatchActivity } from "../../../lib/batch-activity-logger.js";
@@ -117,6 +118,9 @@ export async function createBatch(
   if (data.motherAnimalId) await assertAnimalBelongsToFarm(farmId, data.motherAnimalId);
   if (data.sourceBatchId) await assertBatchBelongsToFarm(farmId, data.sourceBatchId);
 
+  // El aviso de zona libre no bloquea (la autorización la da SENASAG), pero queda en las notas del lote.
+  const farm = await prisma.farm.findUnique({ where: { id: farmId }, select: { department: true } });
+  const warning = data.origin === BatchOrigin.EXTERNAL ? movementWarning(farm?.department, data.originDepartment) : null;
   const { entryDate, purchaseCostBob, ...rest } = data;
   if (purchaseCostBob != null && data.origin !== BatchOrigin.EXTERNAL) {
     throw new AppError(400, "El costo de compra solo aplica a lotes comprados (origen externo)", "INVALID_ORIGIN");
@@ -129,6 +133,7 @@ export async function createBatch(
           currentQuantity: data.initialQuantity,
           entryDate: entryDate ? new Date(entryDate) : new Date(),
           ...rest,
+          notes: [rest.notes, warning].filter(Boolean).join(" — ") || null,
           // El precio de compra es el costo de origen del lote (se reparte por cabeza al vender).
           ...(purchaseCostBob
             ? { inheritedCost: { foodKg: 0, foodCostBob: 0, medicineUnits: 0, medicineCostBob: 0, expenseCostBob: 0, originCostBob: purchaseCostBob } }
@@ -144,7 +149,7 @@ export async function createBatch(
         details: { origin: batch.origin, quantity: batch.initialQuantity, penCode: batch.pen?.code, purchaseCostBob: purchaseCostBob ?? null },
       });
       if (data.penId) await occupyPen(tx, data.penId);
-      return batch;
+      return { ...batch, warning };
     });
   } catch (e) {
     rethrowBatchCreateError(e);
@@ -723,7 +728,7 @@ export async function listPendingWeanings(farmId: string) {
  * Lechones de cada camada que ya entraron a un lote de destete, sin importar si ese lote
  * se vendió, transfirió o cerró después (así no se puede destetar dos veces la misma camada).
  */
-async function assignedPigletsByCycle(db: DbTx | typeof prisma, cycleIds: string[]): Promise<Map<string, number>> {
+export async function assignedPigletsByCycle(db: DbTx | typeof prisma, cycleIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (!cycleIds.length) return out;
   const batches = await db.animalBatch.findMany({

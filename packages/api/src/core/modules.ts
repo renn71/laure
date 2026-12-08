@@ -112,6 +112,18 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    key: "biosecurity",
+    label: "Bioseguridad",
+    description: "Visitas y vehículos, limpieza, plagas, mortalidad y sospechas de enfermedad.",
+    group: "salud",
+    defaultEnabled: true,
+    permissions: [
+      p("biosecurity", "view", "Ver registros de bioseguridad"),
+      p("biosecurity", "record", "Registrar visitas y actividades"),
+      p("biosecurity", "manage", "Eliminar registros"),
+    ],
+  },
+  {
     key: "medicine",
     label: "Medicina y sanidad",
     description: "Tratamientos, historial y calendario sanitario.",

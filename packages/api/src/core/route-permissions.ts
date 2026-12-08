@@ -17,13 +17,23 @@ const rule = (methods: string[], path: RegExp, need: RouteNeed): Rule => ({ meth
 
 const RULES: Rule[] = [
   // ── Abiertas a cualquier miembro ───────────────────────────────────────────
-  rule(GET, /^(alerts|notifications|subscription|settings)(\/|$)/, "open"),
+  rule(GET, /^(alerts|notifications|subscription|settings|profile|production-settings)(\/|$)/, "open"),
   rule(["PATCH"], /^alerts\/[^/]+\/read$/, "open"),
   rule(["POST", "DELETE"], /^devices(\/|$)/, "open"),
   rule(GET, /^(environments|barns|pens|site-plan)(\/|$)/, "open"),
 
   // ── Configuración ──────────────────────────────────────────────────────────
-  rule(["PATCH"], /^settings$/, ["settings.farm"]),
+  rule(["PATCH"], /^(settings|profile|production-settings)$/, ["settings.farm"]),
+
+  // ── SENASAG y bioseguridad ─────────────────────────────────────────────────
+  rule(GET, /^senasag\/sanitary-book(\.csv)?$/, ["medicine.view", "reports.view"]),
+  rule(GET, /^senasag\/service-register(\.csv)?$/, ["animals.view", "reports.view"]),
+  rule(GET, /^senasag\/herd-report(\.csv)?$/, ["reports.view"]),
+  rule(GET, /^biosecurity(\/|$)/, ["biosecurity.view", "biosecurity.record"]),
+  rule(["POST"], /^biosecurity\/(visitors|logs)(\/|$)/, ["biosecurity.record"]),
+  rule(["DELETE"], /^biosecurity(\/|$)/, ["biosecurity.manage"]),
+  rule(GET, /^inventory-lots$/, ["warehouse.view", "medicine.view"]),
+  rule(["POST"], /^inventory-lots(\/|$)/, ["warehouse.manage"]),
   rule(GET, /^inventory-settings$/, "open"),
   rule(["PATCH"], /^inventory-settings$/, ["settings.farm"]),
   rule(GET, /^users$/, ["settings.users", "tasks.manage"]),

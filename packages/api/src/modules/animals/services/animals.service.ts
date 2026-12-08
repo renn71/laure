@@ -1,4 +1,5 @@
 import { assertPeriodOpen } from "../../finance/services/accounting.service.js";
+import { assertPlanLimit } from "../../../lib/plan-limits.js";
 import { prisma, AnimalType, AnimalStatus, CycleStatus, ReproLossType, CashDirection, CashSource, type Prisma } from "@greeet/database";
 import { postCashMovement, resolveCashAccountId } from "../../finance/services/cash.service.js";
 import { AppError } from "../../../core/errors.js";
@@ -79,6 +80,7 @@ export async function createAnimal(farmId: string, data: z.infer<typeof createAn
     throw new AppError(400, "El costo de compra solo aplica a animales comprados", "INVALID_ORIGIN");
   }
   await assertParents(farmId, rest.sireId, rest.damId);
+  await assertPlanLimit(farmId, "animals");
 
   if (penId) {
     const pen = await prisma.pen.findFirst({ where: { id: penId, farmId } });
@@ -371,6 +373,9 @@ export async function sellAnimal(farmId: string, id: string, data: z.infer<typeo
   }
   await assertRetroactiveAllowed(farmId, data.soldAt, userId);
   const soldAt = new Date(data.soldAt);
+  if (animal.withdrawalUntil && animal.withdrawalUntil > soldAt) {
+    throw new AppError(409, `El animal está en período de retiro hasta el ${animal.withdrawalUntil.toISOString().slice(0, 10)}`, "WITHDRAWAL_ACTIVE");
+  }
   await assertPeriodOpen(prisma, farmId, soldAt);
 
   return transitionStatus(farmId, id, { status: "SOLD", notes: data.notes, exitDate: data.soldAt }, userId, async (tx) => {

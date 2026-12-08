@@ -1,4 +1,5 @@
 import { Prisma, prisma } from "@greeet/database";
+import { assertPlanLimit } from "../../../../lib/plan-limits.js";
 import { AppError } from "../../../../core/errors.js";
 import { penCode } from "../utils/barns.utils.js";
 import type { z } from "zod";
@@ -18,6 +19,7 @@ export async function listBarns(farmId: string, environmentId?: string) {
 export async function createBarn(farmId: string, data: z.infer<typeof barnSchema>) {
   const env = await prisma.environment.findFirst({ where: { id: data.environmentId, farmId } });
   if (!env) throw new AppError(400, "Environment not found in this farm");
+  await assertPlanLimit(farmId, "barns");
 
   const barn = await prisma.$transaction(async (tx) => {
     const b = await tx.barn.create({ data: { farmId, ...data } });

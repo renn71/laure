@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { assertPlanLimit } from "../../../lib/plan-limits.js";
 import { prisma } from "@greeet/database";
 import type { FarmRole } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
@@ -228,6 +229,7 @@ export async function createMember(
   const mail = data.email.toLowerCase().trim();
   const existing = await prisma.user.findUnique({ where: { email: mail }, include: { memberships: { where: { farmId } } } });
   if (existing?.memberships.length) throw new AppError(409, "Already a member of this farm", "ALREADY_MEMBER");
+  await assertPlanLimit(farmId, "users");
 
   const passwordHash = await bcrypt.hash(data.password, 10);
   const membership = await prisma.$transaction(async (tx) => {

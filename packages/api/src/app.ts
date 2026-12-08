@@ -28,6 +28,8 @@ import { env } from "./config/env.js";
 import { farmAccessModule, adminAccessModule } from "./modules/access/index.js";
 import { publicDemoRequestsModule, adminDemoRequestsModule } from "./modules/demo-requests/index.js";
 import { ZodError } from "zod";
+import { senasagModule } from "./modules/senasag/index.js";
+import { biosecurityModule } from "./modules/biosecurity/index.js";
 import { registerIdempotency } from "./plugins/idempotency.js";
 import { AppError } from "./core/errors.js";
 
@@ -98,6 +100,8 @@ export async function buildApp() {
   await fastify.register(healthProtocolsModule, { prefix: "/farms" });
   await fastify.register(serviceGroupsModule, { prefix: "/farms" });
   await fastify.register(farmSubscriptionModule, { prefix: "/farms" });
+  await fastify.register(senasagModule, { prefix: "/farms" });
+  await fastify.register(biosecurityModule, { prefix: "/farms" });
   await fastify.register(billingModule, { prefix: "/admin" });
   await fastify.register(farmAccessModule, { prefix: "/farms" });
   await fastify.register(adminAccessModule, { prefix: "/admin" });

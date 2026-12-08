@@ -24,6 +24,9 @@ const envSchema = z.object({
     .optional()
     .transform((s) => (s ? s.split(",").map((x) => x.trim()).filter(Boolean) : [])),
   PORT: z.coerce.number().default(3020),
+  /** Servidor de correo, p. ej. smtps://usuario:clave@smtp.proveedor.com:465. Sin él no se envían correos. */
+  SMTP_URL: z.string().optional(),
+  MAIL_FROM: z.string().default("Laurë <no-responder@laure.local>"),
   /** true si la API corre detrás de un proxy de confianza (nginx, balanceador). */
   TRUST_PROXY: z
     .string()
@@ -41,6 +44,8 @@ const parsed = envSchema.parse({
   WEB_ORIGIN: process.env.WEB_ORIGIN,
   CORS_EXTRA_ORIGINS: process.env.CORS_EXTRA_ORIGINS,
   PORT: process.env.PORT,
+  SMTP_URL: process.env.SMTP_URL,
+  MAIL_FROM: process.env.MAIL_FROM,
   TRUST_PROXY: process.env.TRUST_PROXY,
   RATE_LIMIT_PER_MINUTE: process.env.RATE_LIMIT_PER_MINUTE,
 });

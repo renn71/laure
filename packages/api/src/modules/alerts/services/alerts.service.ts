@@ -1,4 +1,5 @@
 import { prisma, AlertType, AlertSeverity, AnimalType, BatchStatus, CycleStatus, EnvironmentType } from "@greeet/database";
+import { getProductionSettings } from "../../../lib/production-settings.js";
 
 const penLocationSel = {
   id: true,
@@ -12,18 +13,8 @@ const animSel = {
   select: { id: true, earTag: true, penId: true, pen: { select: penLocationSel } },
 } as const;
 
-/** Peso promedio (kg) desde el cual un lote de engorde se avisa como listo para vender (flujo estándar: 110-130 kg). */
-const READY_FOR_SALE_WEIGHT_KG = 100;
-
-/** Días sin servicio (tras destete/fallo/alta) antes de avisar que la madre está vacía. */
-const IDLE_MOTHER_DAYS = 7;
-
-/** Estancia máxima estándar por sección (flujo estándar Bolivia + margen), en días. */
-const MAX_STAY_DAYS: Partial<Record<EnvironmentType, number>> = {
-  NURSERY: 35,
-  REARING: 60,
-  FINISHING: 90,
-};
+/** Días antes del vencimiento en que se avisa de un lote de insumo. */
+const LOT_EXPIRY_LEAD_DAYS = 30;
 
 export type NewAlert = { id: string; type: AlertType; severity: AlertSeverity; message: string };
 
@@ -31,6 +22,8 @@ export type NewAlert = { id: string; type: AlertType; severity: AlertSeverity; m
 
 export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   const now = new Date();
+  const settings = await getProductionSettings(farmId);
+  const maxStayDays: Partial<Record<EnvironmentType, number>> = settings.maxStayDays;
   const created: NewAlert[] = [];
   const createAlert = async (args: Parameters<typeof prisma.alert.create>[0]) => {
     const a = await prisma.alert.create(args);
@@ -73,9 +66,9 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
     }
   }
 
-  // 2. DESTETE_URGENTE: lactating cycles where actualFarrowDate < today-28d
+  // 2. DESTETE_URGENTE: lactancias que superaron el límite de la granja
   const cutoff = new Date(now);
-  cutoff.setDate(cutoff.getDate() - 28);
+  cutoff.setDate(cutoff.getDate() - settings.weaningUrgentDays);
 
   const overdue = await prisma.reproductiveCycle.findMany({
     where: {
@@ -88,7 +81,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
 
   for (const c of overdue) {
     const daysOver = c.actualFarrowDate
-      ? Math.floor((now.getTime() - c.actualFarrowDate.getTime()) / 86400000) - 28
+      ? Math.floor((now.getTime() - c.actualFarrowDate.getTime()) / 86400000) - settings.weaningUrgentDays
       : 0;
     const existing = await prisma.alert.findFirst({
       where: { farmId, type: AlertType.DESTETE_URGENTE, animalId: c.motherAnimalId, isRead: false },
@@ -100,7 +93,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
           type: AlertType.DESTETE_URGENTE,
           severity: daysOver >= 7 ? AlertSeverity.HIGH : AlertSeverity.MEDIUM,
           animalId: c.motherAnimalId,
-          message: `Lactancia con ${28 + daysOver} días — destete urgente`,
+          message: `Lactancia con ${settings.weaningUrgentDays + daysOver} días — destete urgente`,
         },
       });
     }
@@ -113,7 +106,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
       status: BatchStatus.ACTIVE,
       currentQuantity: { gt: 0 },
       penId: { not: null },
-      avgCurrentWeightKg: { gte: READY_FOR_SALE_WEIGHT_KG },
+      avgCurrentWeightKg: { gte: settings.saleWeightKg },
       environment: { type: EnvironmentType.FINISHING },
     },
     select: { code: true, penId: true, currentQuantity: true, avgCurrentWeightKg: true },
@@ -228,7 +221,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
     else if (last.status === CycleStatus.OPEN && !last.serviceDate) idleSince = last.createdAt;
     if (!idleSince) continue;
     const idleDays = Math.floor((now.getTime() - idleSince.getTime()) / dayMs);
-    if (idleDays < IDLE_MOTHER_DAYS) continue;
+    if (idleDays < settings.idleMotherDays) continue;
 
     idleMotherIds.push(m.id);
     const existing = await prisma.alert.findFirst({
@@ -264,7 +257,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   });
   const overstayCodes: string[] = [];
   for (const b of activeBatches) {
-    const limit = MAX_STAY_DAYS[b.environment.type];
+    const limit = maxStayDays[b.environment.type];
     if (!limit) continue;
     const days = Math.floor((now.getTime() - b.entryDate.getTime()) / dayMs);
     if (days <= limit) continue;
@@ -293,6 +286,33 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
     .map((a) => a.id);
   if (staleIds.length > 0) {
     await prisma.alert.updateMany({ where: { id: { in: staleIds } }, data: { isRead: true, resolvedAt: now } });
+  }
+
+  // 7. LOT_EXPIRING: lotes de medicamento o insumo vencidos o por vencer
+  const lots = await prisma.inventoryLot.findMany({
+    where: { farmId, closedAt: null, expiresAt: { lte: new Date(now.getTime() + LOT_EXPIRY_LEAD_DAYS * dayMs) } },
+    select: { lotNumber: true, expiresAt: true, item: { select: { name: true } } },
+  });
+  const lotPrefixes: string[] = [];
+  for (const l of lots) {
+    const prefix = `${l.item.name} lote ${l.lotNumber}:`;
+    lotPrefixes.push(prefix);
+    const expired = l.expiresAt < now;
+    const message = `${prefix} ${expired ? "vencido el" : "vence el"} ${l.expiresAt.toISOString().slice(0, 10)}`;
+    const existing = await prisma.alert.findFirst({ where: { farmId, type: AlertType.LOT_EXPIRING, message, isRead: false } });
+    if (!existing) {
+      await createAlert({
+        data: { farmId, type: AlertType.LOT_EXPIRING, severity: expired ? AlertSeverity.HIGH : AlertSeverity.MEDIUM, message },
+      });
+    }
+  }
+  const lotAlerts = await prisma.alert.findMany({
+    where: { farmId, type: AlertType.LOT_EXPIRING, isRead: false },
+    select: { id: true, message: true },
+  });
+  const goneIds = lotAlerts.filter((a) => !lotPrefixes.some((p) => a.message.startsWith(p))).map((a) => a.id);
+  if (goneIds.length > 0) {
+    await prisma.alert.updateMany({ where: { id: { in: goneIds } }, data: { isRead: true, resolvedAt: now } });
   }
 
   return created;

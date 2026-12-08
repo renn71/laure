@@ -1,15 +1,12 @@
 import { prisma, AlertSeverity, AlertType, BatchStatus, CycleStatus, FarmRole, TaskPriority, TaskStatus, TaskType } from "@greeet/database";
 import { sendPushToUsers } from "../../../lib/push.js";
 import { generateAlerts, type NewAlert } from "./alerts.service.js";
+import { getProductionSettings } from "../../../lib/production-settings.js";
 import { generateHealthTasks } from "../../health-protocols/index.js";
 
 const DAY_MS = 86400000;
 const OPEN_TASK_STATUSES = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
 
-/** Días sin pesar un lote activo antes de generar la tarea "Pesar lote". */
-const WEIGH_EVERY_DAYS = 14;
-/** Edad de lactancia (días) desde la cual se pide programar el destete. */
-const WEANING_TASK_FROM_DAYS = 21;
 /** Días antes del parto esperado para crear la tarea de preparación. */
 const FARROW_TASK_LEAD_DAYS = 3;
 
@@ -41,6 +38,7 @@ async function ensureTask(
 /** Tareas que el sistema crea solo a partir del ciclo reproductivo y de los lotes. */
 export async function generateFlowTasks(farmId: string): Promise<void> {
   const now = new Date();
+  const settings = await getProductionSettings(farmId);
 
   const farrowSoon = new Date(now.getTime() + FARROW_TASK_LEAD_DAYS * DAY_MS);
   const gestating = await prisma.reproductiveCycle.findMany({
@@ -62,7 +60,7 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
     where: {
       farmId,
       status: CycleStatus.LACTATING,
-      actualFarrowDate: { lte: new Date(now.getTime() - WEANING_TASK_FROM_DAYS * DAY_MS) },
+      actualFarrowDate: { lte: new Date(now.getTime() - settings.weaningTaskDays * DAY_MS) },
     },
     select: { motherAnimalId: true, mother: { select: { earTag: true } } },
   });
@@ -77,7 +75,7 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
     });
   }
 
-  const weighCutoff = new Date(now.getTime() - WEIGH_EVERY_DAYS * DAY_MS);
+  const weighCutoff = new Date(now.getTime() - settings.weighEveryDays * DAY_MS);
   const batches = await prisma.animalBatch.findMany({
     where: { farmId, status: BatchStatus.ACTIVE, currentQuantity: { gt: 0 }, entryDate: { lte: weighCutoff } },
     select: {
@@ -92,7 +90,7 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
     if (last && last > weighCutoff) continue;
     await ensureTask(farmId, {
       title: `Pesar lote ${b.code}`,
-      description: `Sin pesaje en los últimos ${WEIGH_EVERY_DAYS} días. Registrar el peso promedio de una muestra.`,
+      description: `Sin pesaje en los últimos ${settings.weighEveryDays} días. Registrar el peso promedio de una muestra.`,
       type: TaskType.WEIGHING,
       priority: TaskPriority.NORMAL,
       dueDate: now,

@@ -1028,7 +1028,9 @@ export async function getGmaPrefill(farmId: string, orderId: string) {
 
   return {
     originFarmName: farm?.name ?? order.customer.name,
-    originLocation: farm?.city ? `${farm.city}, ${farm.country}` : farm?.country ?? null,
+    originSenasagCode: farm?.senasagCode ?? null,
+    originOwnerName: farm?.ownerName ?? null,
+    originLocation: [farm?.department, farm?.city].filter(Boolean).join("/") || farm?.country || null,
     destinationName: dest?.name ?? order.customer.name,
     destinationSenasagCode: dest?.senasagCode ?? null,
     destinationLocation: dest?.city && dest?.department

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BatchOrigin, BatchStatus, BatchWeightTier } from "@greeet/database";
+import { BOLIVIA_DEPARTMENTS } from "../../../lib/senasag.js";
 
 export const createBatchSchema = z.object({
   code:              z.string().min(1).max(50),
@@ -13,6 +14,11 @@ export const createBatchSchema = z.object({
   sourceBatchId:     z.string().optional(),
   /** Lote comprado (origen EXTERNAL): lo pagado por los animales, que entra al costo del lote. */
   purchaseCostBob:   z.number().nonnegative().max(10_000_000).optional(),
+  /** Procedencia de un lote comprado (registro de ingreso SENASAG). */
+  originFarmName:    z.string().trim().max(150).optional(),
+  originSenasagCode: z.string().trim().max(60).optional(),
+  originDepartment:  z.enum(BOLIVIA_DEPARTMENTS).optional(),
+  entryGmaNumber:    z.string().trim().max(60).optional(),
   notes:             z.string().max(1000).optional(),
 });
 

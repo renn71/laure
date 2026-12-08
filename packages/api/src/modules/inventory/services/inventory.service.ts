@@ -215,6 +215,15 @@ export async function addMovement(
       });
     }
 
+    if (animalId && type === MovementType.ANIMAL_TREATMENT && item.withdrawalDays && item.withdrawalDays > 0) {
+      const until = new Date(mov.recordedAt);
+      until.setDate(until.getDate() + item.withdrawalDays);
+      await tx.animal.updateMany({
+        where: { id: animalId, farmId, OR: [{ withdrawalUntil: null }, { withdrawalUntil: { lt: until } }] },
+        data: { withdrawalUntil: until },
+      });
+    }
+
     return mov;
   });
 

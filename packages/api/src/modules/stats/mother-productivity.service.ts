@@ -1,4 +1,5 @@
 import { prisma, AnimalStatus, AnimalType, CycleStatus, ReproLossType } from "@greeet/database";
+import { getProductionSettings } from "../../lib/production-settings.js";
 import { getCycleCost } from "../reproductive-cycles/services/cycle-cost.service.js";
 
 const DAY_MS = 86400000;
@@ -23,6 +24,8 @@ export type MotherProductivityRow = {
 };
 
 export type MotherProductivityReport = {
+  /** Metas de la granja para comparar contra `farm`. */
+  targets: Record<string, number>;
   farm: {
     mothers: number;
     farrowings: number;
@@ -204,5 +207,6 @@ export async function getMotherProductivity(farmId: string): Promise<MotherProdu
       activeMothers,
     },
     mothers: rows,
+    targets: (await getProductionSettings(farmId)).targets,
   };
 }

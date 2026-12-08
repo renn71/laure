@@ -36,6 +36,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       "observations.view", "observations.create",
       "tasks.view", "tasks.complete",
       "warehouse.feed",
+      "biosecurity.view", "biosecurity.record",
     ],
   },
   {
@@ -54,6 +55,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       "warehouse.view",
       "tasks.view", "tasks.complete",
       "reports.view",
+      "biosecurity.view", "biosecurity.record", "biosecurity.manage",
     ],
   },
   {
@@ -63,7 +65,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     isAdmin: false,
     legacyRole: "SECURITY",
     seed: true,
-    permissions: ["observations.view", "observations.create", "tasks.view", "tasks.complete"],
+    permissions: ["observations.view", "observations.create", "tasks.view", "tasks.complete", "biosecurity.view", "biosecurity.record"],
   },
   {
     key: "warehouse",

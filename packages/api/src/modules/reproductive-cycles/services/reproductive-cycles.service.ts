@@ -1,5 +1,6 @@
 import { prisma, AnimalType, CycleStatus, EnvironmentType, type ReproductiveCycle } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
+import { getProductionSettings } from "../../../lib/production-settings.js";
 import { moveAnimal } from "../../animals/services/animals.service.js";
 import { LIMITS, assertDaysBetween, assertInRange, assertNotFuture, assertRetroactiveAllowed } from "../../../lib/data-quality.js";
 import type { z } from "zod";
@@ -240,10 +241,10 @@ export async function patchCycle(
   if (data.serviceDate && cycle.status === CycleStatus.OPEN) {
     update.status = CycleStatus.GESTATING;
   }
-  // 114 días de gestación; si se corrige la fecha de servicio, el parto probable se recalcula.
+  // Días de gestación de la granja (114 por defecto); si se corrige la fecha de servicio, el parto probable se recalcula.
   if (data.serviceDate && (cycle.status === CycleStatus.OPEN || cycle.status === CycleStatus.GESTATING)) {
     const farrow = new Date(data.serviceDate);
-    farrow.setDate(farrow.getDate() + 114);
+    farrow.setDate(farrow.getDate() + (await getProductionSettings(farmId)).gestationDays);
     update.expectedFarrowDate = farrow;
   }
   if (data.actualFarrowDate && cycle.status === CycleStatus.GESTATING) {

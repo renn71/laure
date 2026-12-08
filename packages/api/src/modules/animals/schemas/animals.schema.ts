@@ -16,6 +16,9 @@ export const createAnimalSchema = z.object({
   origin:          z.enum(["BORN", "PURCHASED"]).optional(),
   entryDate:       z.string().datetime({ offset: true }).optional(),
   purchaseCostBob: z.number().nonnegative().optional(),
+  /** Procedencia del animal comprado y guía con la que ingresó (registro SENASAG). */
+  originFarmName:  z.string().trim().max(150).optional(),
+  entryGmaNumber:  z.string().trim().max(60).optional(),
 });
 
 export const patchAnimalSchema = z.object({
