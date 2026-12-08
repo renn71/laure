@@ -1,5 +1,7 @@
-import type { ColorSchemeName } from 'react-native';
+import type { Scheme } from '@/common/constants/theme';
+import { useThemeContext } from '@/common/theme/theme-provider';
 
-export function useColorScheme(): NonNullable<ColorSchemeName> {
-  return 'light';
+/** Esquema efectivo ('light' | 'dark'), respetando la preferencia elegida en la app. */
+export function useColorScheme(): Scheme {
+  return useThemeContext().scheme;
 }

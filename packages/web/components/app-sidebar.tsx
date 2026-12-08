@@ -11,7 +11,6 @@ import {
   BookOpen,
   Archive,
   Users,
-  LogOut,
   Heart,
   ChevronRight,
   Monitor,
@@ -21,13 +20,28 @@ import {
   Scale,
   Wallet,
   BarChart3,
-  Zap,
   HelpCircle,
   Send,
-  ChevronsUpDown,
   Settings,
+  Banknote,
+  BookOpenCheck,
+  Landmark,
+  Receipt,
+  Factory,
+  ListTodo,
+  ShieldCheck,
+  PiggyBank,
+  FileSpreadsheet,
+  CalendarClock,
+  Stethoscope,
+  Boxes,
+  Wheat,
+  History,
+  Warehouse,
+  ArrowLeftRight,
+  ClipboardCheck,
 } from "lucide-react";
-import { type LucideIcon } from "lucide-react";
+import { Inbox, type LucideIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -50,7 +64,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { LogoMark } from "@/components/brand/logo";
+import { SidebarUserMenu } from "@/components/sidebar-user-menu";
 import { useAuth } from "@/hooks/use-auth";
+import { useAccess } from "@/features/access/hooks/use-access";
+import { permissionsForPath } from "@/lib/route-access";
+import { visibleSettingsTabs } from "@/lib/settings-tabs";
 
 type SubNavItem = {
   title: string;
@@ -69,11 +88,15 @@ type NavItem = {
 };
 
 const allNav: NavItem[] = [
-  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, key: "dashboard" },
-  { title: "Monitor", url: "/monitor", icon: Monitor, key: "monitor" },
+  // ── General: lo del día a día ──────────────────────────────────────────────
+  { title: "Panel", url: "/dashboard", icon: LayoutDashboard, key: "dashboard", group: "general" },
+  { title: "Monitor", url: "/monitor", icon: Monitor, key: "monitor", group: "general" },
+  { title: "Tareas", url: "/tareas", icon: ListTodo, key: "tasks", group: "general" },
+  { title: "Reportes", url: "/reportes", icon: BarChart3, key: "reports", group: "general" },
 
+  // ── Producción: animales y lotes ───────────────────────────────────────────
   {
-    title: "Ganado",
+    title: "Reproductores",
     url: "/animales",
     icon: Heart,
     key: "animals",
@@ -81,24 +104,36 @@ const allNav: NavItem[] = [
     children: [
       { title: "Madres", url: "/animales", icon: Heart, key: "animals-mothers" },
       { title: "Verracos", url: "/animales/verracos", icon: Heart, key: "boars" },
+      { title: "Grupos de servicio", url: "/animales/grupos", icon: CalendarClock, key: "service-groups" },
     ],
   },
   { title: "Lotes", url: "/lotes", icon: Package, key: "batches", group: "produccion" },
   { title: "Observaciones", url: "/observaciones", icon: ClipboardList, key: "observations", group: "produccion" },
 
+  // ── Sanidad ─────────────────────────────────────────────────────────────────
+  { title: "Medicamentos", url: "/medicina", icon: BookOpen, key: "medicine-main", group: "sanidad" },
+  { title: "Tratamientos", url: "/medicina/historial", icon: History, key: "treatment-history", group: "sanidad" },
+  { title: "Calendario sanitario", url: "/medicina/calendario", icon: CalendarClock, key: "health-calendar", group: "sanidad" },
+  { title: "Guía de diagnóstico", url: "/medicina/diagnostico", icon: Stethoscope, key: "diagnostic-guide", group: "sanidad" },
+
+  // ── Almacén: insumos ────────────────────────────────────────────────────────
+  { title: "Existencias", url: "/almacen/existencias", icon: Boxes, key: "warehouse-stock", group: "almacen" },
+  { title: "Alimento", url: "/almacen", icon: Wheat, key: "warehouse-food", group: "almacen" },
   {
-    title: "Medicina",
-    url: "/medicina",
-    icon: BookOpen,
-    key: "medicine",
-    group: "salud",
+    title: "Operaciones",
+    url: "/almacen/movimientos",
+    icon: Archive,
+    key: "warehouse",
+    group: "almacen",
     children: [
-      { title: "Consultas", url: "/medicina", icon: BookOpen, key: "medicine-main" },
-      { title: "Historial", url: "/medicina/historial", icon: ClipboardList, key: "treatment-history" },
+      { title: "Movimientos", url: "/almacen/movimientos", icon: History, key: "warehouse-movements" },
+      { title: "Transferencias", url: "/almacen/transferencias", icon: ArrowLeftRight, key: "warehouse-transfers" },
+      { title: "Conteos", url: "/almacen/conteos", icon: ClipboardCheck, key: "warehouse-counts" },
+      { title: "Almacenes", url: "/almacen/almacenes", icon: Warehouse, key: "warehouses" },
     ],
   },
 
-  { title: "Almacén", url: "/almacen", icon: Archive, key: "warehouse", group: "comercial" },
+  // ── Comercial: lo que entra (ventas) y lo que se compra ─────────────────────
   {
     title: "Ventas",
     url: "/ventas/pedidos",
@@ -106,54 +141,94 @@ const allNav: NavItem[] = [
     key: "sales",
     group: "comercial",
     children: [
-      { title: "Clientes", url: "/clientes", icon: Users, key: "customers" },
       { title: "Pedidos", url: "/ventas/pedidos", icon: ShoppingCart, key: "sales-orders" },
       { title: "Despachos", url: "/ventas/despachos", icon: Truck, key: "dispatch" },
       { title: "Liquidaciones", url: "/ventas/liquidaciones", icon: Scale, key: "settlements" },
       { title: "Cobros", url: "/ventas/cobros", icon: Wallet, key: "receivables" },
-      { title: "Reportes", url: "/reportes", icon: BarChart3, key: "reports" },
+      { title: "Clientes", url: "/clientes", icon: Users, key: "customers" },
+    ],
+  },
+  {
+    title: "Compras",
+    url: "/finanzas/compras",
+    icon: Receipt,
+    key: "purchasing",
+    group: "comercial",
+    children: [
+      { title: "Compras", url: "/finanzas/compras", icon: Receipt, key: "purchases" },
+      { title: "Por pagar", url: "/finanzas/por-pagar", icon: Wallet, key: "payables" },
+      { title: "Proveedores", url: "/finanzas/proveedores", icon: Factory, key: "suppliers" },
     ],
   },
 
+  // ── Finanzas: el dinero ─────────────────────────────────────────────────────
+  { title: "Resumen financiero", url: "/finanzas", icon: PiggyBank, key: "finance-overview", group: "finanzas" },
+  { title: "Caja y bancos", url: "/finanzas/caja", icon: Landmark, key: "cash", group: "finanzas" },
+  { title: "Gastos", url: "/finanzas/gastos", icon: FileSpreadsheet, key: "expenses", group: "finanzas" },
+  { title: "Cuentas por cobrar", url: "/finanzas/cobranzas", icon: Banknote, key: "aging", group: "finanzas" },
+  { title: "Contabilidad", url: "/finanzas/contabilidad", icon: BookOpenCheck, key: "accounting", group: "finanzas" },
+
   { title: "Configuración", url: "/configuracion", icon: Settings, key: "configuracion", group: "config" },
+  {
+    title: "Plataforma",
+    url: "/plataforma",
+    icon: ShieldCheck,
+    key: "platform",
+    group: "platform",
+    children: [
+      { title: "Granjas y planes", url: "/plataforma", icon: ShieldCheck, key: "platform-overview" },
+      { title: "Solicitudes de demo", url: "/plataforma/solicitudes", icon: Inbox, key: "demo-requests" },
+    ],
+  },
 ];
 
-const ROLE_KEYS: Record<string, string[]> = {
-  FARM_ADMIN: ["dashboard", "monitor", "animals", "batches", "observations", "medicine", "warehouse", "sales", "configuracion"],
-  CARETAKER: ["dashboard", "monitor", "animals", "batches", "observations"],
-  VETERINARIAN: ["dashboard", "animals", "batches", "observations", "medicine"],
-  SECURITY: ["dashboard"],
-  WAREHOUSE: ["dashboard", "warehouse", "medicine"],
-};
+/** Orden y título de los grupos del menú. */
+const GROUPS: { id: string; label?: string }[] = [
+  { id: "general" },
+  { id: "produccion", label: "Producción" },
+  { id: "sanidad", label: "Sanidad" },
+  { id: "almacen", label: "Almacén" },
+  { id: "comercial", label: "Comercial" },
+  { id: "finanzas", label: "Finanzas" },
+  { id: "config" },
+  { id: "platform", label: "Plataforma" },
+];
 
-function getNavForRole(role: string, isPlatformAdmin: boolean): NavItem[] {
-  if (isPlatformAdmin) return allNav;
-  const allowed = ROLE_KEYS[role] ?? ["dashboard"];
-  return allNav.filter((item) => allowed.includes(item.key));
+/**
+ * Menú según los permisos del usuario (ver lib/route-access.ts). El superadmin no opera granjas
+ * (la API lo rechaza en esas rutas): solo ve Plataforma.
+ */
+function getNavForAccess(isPlatformAdmin: boolean, canAny: (perms: string[]) => boolean): NavItem[] {
+  if (isPlatformAdmin) return allNav.filter((item) => item.group === "platform");
+  const visible = (url: string) => {
+    const need = permissionsForPath(url);
+    return need === null || canAny(need);
+  };
+  return allNav
+    .filter((item) => item.group !== "platform")
+    .map((item) => {
+      if (!item.children) return item;
+      return { ...item, children: item.children.filter((c) => visible(c.url)) };
+    })
+    // Configuración solo aparece si el usuario puede abrir alguna de sus pestañas.
+    .filter((item) => (item.key === "configuracion" ? visibleSettingsTabs(canAny).length > 0 : true))
+    .filter((item) => (item.children ? item.children.length > 0 : visible(item.url)));
 }
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { isMobile, setOpenMobile, state: sidebarState } = useSidebar();
 
-  const activeMembership = user?.memberships.find((m) => m.farmId === user.activeFarmId);
-  const userRole = activeMembership?.role ?? "";
-  const isPlatformAdmin = !!user?.platformLevel;
+  const { canAny } = useAccess();
+  const isPlatformAdmin = user?.platformLevel === "superadmin";
   const isCollapsed = sidebarState === "collapsed";
 
-  const nav = getNavForRole(userRole, isPlatformAdmin);
+  const nav = getNavForAccess(isPlatformAdmin, canAny);
 
-  const groups = {
-    main: nav.filter((i) => !i.group),
-    produccion: nav.filter((i) => i.group === "produccion"),
-    salud: nav.filter((i) => i.group === "salud"),
-    comercial: nav.filter((i) => i.group === "comercial"),
-    config: nav.filter((i) => i.group === "config"),
-  };
+  const groups = GROUPS.map((g) => ({ ...g, items: nav.filter((i) => i.group === g.id) })).filter((g) => g.items.length > 0);
 
-  const displayName = user ? `${user.firstName} ${user.lastName}`.trim() || user.email : "";
-  const initials = displayName.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase();
+
 
   function handleClick() {
     if (isMobile) setOpenMobile(false);
@@ -180,8 +255,8 @@ export function AppSidebar() {
         <Collapsible key={item.key} asChild defaultOpen={childActive} className="group/collapsible">
           <SidebarMenuItem>
             <CollapsibleTrigger asChild>
-              <SidebarMenuButton isActive={childActive} tooltip={item.title}>
-                <item.icon className="h-4 w-4 shrink-0" />
+              <SidebarMenuButton className="h-7 text-[13px] [&>svg]:size-3.5" isActive={childActive} tooltip={item.title}>
+                <item.icon className="size-3.5 shrink-0" strokeWidth={1.75} />
                 <span className="flex-1">{item.title}</span>
                 <span className="group-data-[collapsible=icon]:hidden">
                   <ChevronRight className="h-3.5 w-3.5 opacity-40 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
@@ -189,15 +264,14 @@ export function AppSidebar() {
               </SidebarMenuButton>
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <SidebarMenuSub>
+              <SidebarMenuSub className="gap-0">
                 {item.children.map((child) => (
                   <SidebarMenuSubItem key={child.key}>
-                    <SidebarMenuSubButton
+                    <SidebarMenuSubButton className="h-6 text-[12.5px]"
                       asChild
                       isActive={isChildActive(child.url, item.children!)}
                     >
                       <Link href={child.url} onClick={handleClick}>
-                        <child.icon className="h-3.5 w-3.5 shrink-0" />
                         <span>{child.title}</span>
                       </Link>
                     </SidebarMenuSubButton>
@@ -216,9 +290,9 @@ export function AppSidebar() {
 
     return (
       <SidebarMenuItem key={item.key}>
-        <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
+        <SidebarMenuButton className="h-7 text-[13px] [&>svg]:size-3.5" asChild isActive={isActive} tooltip={item.title}>
           <Link href={item.url} onClick={handleClick}>
-            <item.icon className="h-4 w-4 shrink-0" />
+            <item.icon className="size-3.5 shrink-0" strokeWidth={1.75} />
             <span className="flex-1">{item.title}</span>
           </Link>
         </SidebarMenuButton>
@@ -230,13 +304,11 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader className="pb-2">
         <Link href="/dashboard" onClick={handleClick} className="flex items-center gap-3 px-1 py-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-foreground text-sidebar">
-            <Zap className="h-5 w-5" />
-          </div>
+          <LogoMark size={32} className="rounded-lg" />
           {!isCollapsed && (
             <div className="flex flex-col overflow-hidden">
-              <span className="text-sm font-bold leading-tight tracking-tight">Greeet</span>
-              <span className="text-[11px] leading-tight opacity-55 truncate">
+              <span className="text-[12px] font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">Laurë</span>
+              <span className="text-[10px] leading-tight opacity-60 truncate">
                 {user?.activeFarm?.name ?? "Granja Porcina"}
               </span>
             </div>
@@ -245,49 +317,14 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {groups.main.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupContent className="mt-1">
-              <SidebarMenu>{groups.main.map(renderItem)}</SidebarMenu>
+        {groups.map((g, i) => (
+          <SidebarGroup key={g.id} className={g.id === "config" ? "mt-auto py-1" : "py-1"}>
+            {g.label && <SidebarGroupLabel className="h-6 text-[10px] uppercase tracking-wider">{g.label}</SidebarGroupLabel>}
+            <SidebarGroupContent className={i === 0 ? "mt-1" : undefined}>
+              <SidebarMenu className="gap-0">{g.items.map(renderItem)}</SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        )}
-
-        {groups.produccion.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Producción</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>{groups.produccion.map(renderItem)}</SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        {groups.salud.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Salud</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>{groups.salud.map(renderItem)}</SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        {groups.comercial.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Comercial</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>{groups.comercial.map(renderItem)}</SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        {groups.config.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu>{groups.config.map(renderItem)}</SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
+        ))}
       </SidebarContent>
 
       <SidebarFooter className="pb-3">
@@ -306,31 +343,7 @@ export function AppSidebar() {
           </SidebarMenuItem>
           <SidebarSeparator className="my-1" /> */}
 
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip={displayName || "Usuario"} className="cursor-pointer h-auto py-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sidebar-foreground text-sidebar text-xs font-bold">
-                {initials || "?"}
-              </div>
-              <div className="flex flex-col flex-1 min-w-0">
-                <span className="font-semibold text-sm leading-tight truncate">
-                  {displayName || "Usuario"}
-                </span>
-                <span className="text-[11px] leading-tight opacity-55 truncate">
-                  {user?.email ?? ""}
-                </span>
-              </div>
-              <span className="group-data-[collapsible=icon]:hidden">
-                <ChevronsUpDown className="h-4 w-4 opacity-40" />
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Cerrar Sesión" onClick={logout}>
-              <LogOut className="h-4 w-4" />
-              <span>Cerrar Sesión</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          <SidebarUserMenu />
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>

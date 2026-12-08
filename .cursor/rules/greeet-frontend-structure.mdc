@@ -1,0 +1,59 @@
+---
+description: Folder layout for packages/web and packages/app (features + common)
+alwaysApply: true
+---
+
+# Greeet — frontend structure (web + mobile)
+
+## `packages/web` (Next.js)
+
+```
+packages/web/
+  app/                    # Routes only — thin pages, no business logic
+  common/
+    components/ui/        # shadcn primitives (shared)
+    lib/                  # apiFetch, auth-storage, utils
+    providers/            # QueryProvider, etc.
+    hooks/                # cross-feature hooks (when needed)
+  features/
+    <domain>/
+      components/         # screens, dialogs, tables for this domain
+      hooks/              # useX queries/mutations scoped to domain
+      lib/                # API clients, path builders, constants
+      types.ts            # DTOs / view types
+      index.ts            # public exports for app/ routes
+```
+
+**Imports**
+
+- Shared UI/utils: `@/common/...`
+- Feature code: `@/features/<domain>/...` or barrel `@/features/<domain>`
+- Do **not** add new top-level `components/` or `lib/` at package root (use `common/`).
+
+## `packages/app` (Expo)
+
+```
+packages/app/src/
+  app/                    # expo-router screens — thin
+  common/
+    components/           # themed-text, app-tabs, ui/
+    constants/            # theme tokens
+    hooks/
+    lib/                  # api-url, etc.
+  features/
+    <domain>/
+      components/         # e.g. auth-provider
+      hooks/              # optional; useAuth may live in provider file
+      lib/                # auth-api, token-storage, rules
+      types.ts
+      index.ts
+```
+
+**Imports**
+
+- `@/common/...` for shared
+- `@/features/<domain>` for feature barrels
+
+## Routes vs feature names
+
+- URL paths may stay Spanish for UX (`/infraestructura`) while **folders and symbols stay English** (`features/infrastructure`).

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
 
+import { QueuedOfflineError } from '@/features/offline/lib/outbox';
+
 import { postObservation } from '@/features/observations/lib/api';
 import type { ObservationType } from '@/features/observations/types';
 import {
   addAnimalWeight,
   applyTreatment,
   createCycle,
+  fosterPiglets,
   getActiveCycle,
   getAnimalDetail,
   getAnimalWeights,
@@ -15,17 +18,19 @@ import {
   patchCycle,
   recordFoodConsumption,
   transitionAnimalStatus,
+  addCycleService,
+  recordPregnancyCheck,
 } from '../../lib/api';
 import type {
   AnimalRow,
   AnimalWeightRecord,
-  BajaReason,
+  BajaReason, MortalityCause,
   FoodConsumptionRecord,
   FullAnimalRow,
   PenRow,
+  ReproLossType,
   ReproductiveCycle,
-  ServiceType,
-} from '../../types';
+  ServiceType, PregnancyCheckMethod } from '../../types';
 import { BAJA_REASON_LABELS } from '../../types';
 import { todayISO, toISOFromLocal } from './shared';
 
@@ -39,8 +44,12 @@ export type ActiveAction =
   | { kind: 'observation' }
   | { kind: 'new-cycle' }
   | { kind: 'service' }
+  | { kind: 'service-repeat' }
+  | { kind: 'pregnancy-check' }
   | { kind: 'parto' }
-  | { kind: 'destete' };
+  | { kind: 'destete' }
+  | { kind: 'loss' }
+  | { kind: 'foster' };
 
 export function useMotherDetail({
   animal: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd,
@@ -144,7 +153,12 @@ export function useMotherDetail({
     try {
       await fn();
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Error al guardar');
+      if (e instanceof QueuedOfflineError) {
+        showSuccess('Guardado sin conexión — se enviará solo al volver la señal');
+        deactivateAction();
+      } else {
+        showError(e instanceof Error ? e.message : 'Error al guardar');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -161,9 +175,9 @@ export function useMotherDetail({
     });
   }
 
-  async function handleBaja(reason: BajaReason, notes: string) {
+  async function handleBaja(reason: Exclude<BajaReason, 'SOLD'>, notes: string, cause?: MortalityCause) {
     await withSubmit(async () => {
-      await transitionAnimalStatus(token, farmId, basic.id, { status: reason, notes: notes.trim() || undefined });
+      await transitionAnimalStatus(token, farmId, basic.id, { status: reason, cause, notes: notes.trim() || undefined });
       onDataChanged?.();
       showSuccess(`Baja registrada: ${BAJA_REASON_LABELS[reason]}`);
       deactivateAction();
@@ -181,7 +195,7 @@ export function useMotherDetail({
     });
   }
 
-  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string) {
+  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) {
     await withSubmit(async () => {
       await applyTreatment(token, farmId, itemId, {
         type: 'ANIMAL_TREATMENT',
@@ -190,6 +204,7 @@ export function useMotherDetail({
         diagnosis: diagnosis.trim() || undefined,
         notes: notes.trim() || undefined,
         recordedAt: todayISO(),
+        ...(warehouseId ? { warehouseId } : {}),
       });
       showSuccess('Tratamiento registrado');
       deactivateAction();
@@ -231,25 +246,40 @@ export function useMotherDetail({
 
   async function handleService(type: ServiceType, date: string, boarId: string | undefined, notes: string, penId: string | undefined) {
     if (!cycle) return;
+    const first = cycle.status === 'OPEN';
     await withSubmit(async () => {
-      await patchCycle(token, farmId, basic.id, cycle.id, {
+      await addCycleService(token, farmId, basic.id, cycle.id, {
         serviceDate: toISOFromLocal(date),
         serviceType: type,
         boarAnimalId: boarId ?? null,
+        penId: first ? penId ?? null : null,
         notes: notes.trim() || undefined,
       });
-      if (penId) {
-        await moveAnimal(token, farmId, basic.id, { penId, notes: 'Traslado a reproducción por servicio' });
-      }
       await loadAnimal();
       await loadCycle();
       onDataChanged?.();
-      showSuccess('Servicio registrado — ciclo en Gestación');
+      showSuccess(first ? 'Servicio registrado — ciclo en Gestación' : 'Repetición de servicio registrada');
       deactivateAction();
     });
   }
 
-  async function handleParto(params: { date: string; time: string; alive: string; dead: string; avgWeightKg: string; notes: string }) {
+  async function handlePregnancyCheck(params: { date: string; method: PregnancyCheckMethod; confirmed: boolean; notes: string }) {
+    if (!cycle) return;
+    await withSubmit(async () => {
+      await recordPregnancyCheck(token, farmId, basic.id, cycle.id, {
+        checkDate: toISOFromLocal(params.date),
+        method: params.method,
+        confirmed: params.confirmed,
+        notes: params.notes.trim() || undefined,
+      });
+      await loadCycle();
+      onDataChanged?.();
+      showSuccess(params.confirmed ? 'Preñez confirmada' : 'Madre vacía — ciclo cerrado');
+      deactivateAction();
+    });
+  }
+
+  async function handleParto(params: { date: string; time: string; alive: string; dead: string; mummified: string; avgWeightKg: string; notes: string }) {
     if (!cycle) return;
     await withSubmit(async () => {
       const [d, m, y] = params.date.split('/');
@@ -262,6 +292,7 @@ export function useMotherDetail({
         actualFarrowDate: isNaN(farrowDate.getTime()) ? toISOFromLocal(params.date) : farrowDate.toISOString(),
         bornAlive: parseInt(params.alive),
         bornDead: params.dead.trim() ? parseInt(params.dead) : undefined,
+        bornMummified: params.mummified.trim() ? parseInt(params.mummified) : undefined,
         avgBirthWeightKg: params.avgWeightKg.trim() ? parseFloat(params.avgWeightKg) : undefined,
         notes: params.notes.trim() || undefined,
       });
@@ -271,12 +302,13 @@ export function useMotherDetail({
     });
   }
 
-  async function handleDestete(params: { date: string; qty: string; avgWeightKg: string; notes: string }) {
+  async function handleDestete(params: { date: string; qty: string; avgWeightKg: string; deaths: string; notes: string }) {
     if (!cycle) return;
     await withSubmit(async () => {
       await patchCycle(token, farmId, basic.id, cycle.id, {
         weaningDate: toISOFromLocal(params.date),
         weanedCount: parseInt(params.qty),
+        preWeaningDeaths: params.deaths.trim() ? parseInt(params.deaths) : undefined,
         avgWeaningWeightKg: params.avgWeightKg.trim() ? parseFloat(params.avgWeightKg) : undefined,
         notes: params.notes.trim() || undefined,
       });
@@ -286,11 +318,37 @@ export function useMotherDetail({
     });
   }
 
+  async function handleLoss(type: ReproLossType, notes: string) {
+    if (!cycle) return;
+    await withSubmit(async () => {
+      await patchCycle(token, farmId, basic.id, cycle.id, {
+        status: 'FAILED',
+        failureType: type,
+        notes: notes.trim() || undefined,
+      });
+      await loadCycle();
+      onDataChanged?.();
+      showSuccess('Pérdida registrada — la madre queda disponible para un nuevo ciclo');
+      deactivateAction();
+    });
+  }
+
+  async function handleFoster(nurseId: string, count: string) {
+    if (!cycle) return;
+    await withSubmit(async () => {
+      await fosterPiglets(token, farmId, basic.id, cycle.id, { toAnimalId: nurseId, count: parseInt(count) });
+      await loadCycle();
+      showSuccess('Lechones pasados a la nodriza');
+      deactivateAction();
+    });
+  }
+
   return {
     animal, weights, loading, cycle, cycleLoading, todayFood, todayDateISO,
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
     handleWeight, handleBaja, handleMove, handleTreatment, handleObservation,
-    handleFood, handleNewCycle, handleService, handleParto, handleDestete,
+    handleFood, handleNewCycle, handleService,
+    handlePregnancyCheck, handleParto, handleDestete, handleLoss, handleFoster,
   };
 }

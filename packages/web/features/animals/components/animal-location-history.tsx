@@ -39,7 +39,7 @@ export function AnimalLocationHistory({ farmId, animalId }: Props) {
               <td className="py-1.5 pr-4">{fmt(entry.enteredAt)}</td>
               <td className="py-1.5 pr-4">
                 {entry.exitedAt ? fmt(entry.exitedAt) : (
-                  <span className="rounded border border-green-300 bg-green-100 px-1.5 py-0.5 text-xs text-green-800">Actual</span>
+                  <span className="rounded border border-border bg-success-soft px-1.5 py-0.5 text-xs text-success-soft-foreground">Actual</span>
                 )}
               </td>
             </tr>

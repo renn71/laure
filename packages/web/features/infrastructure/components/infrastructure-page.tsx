@@ -1,11 +1,13 @@
 "use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { PageHeader } from "@/components/ds";
+import { canMe } from "@/features/access/lib/can";
 import { useState } from "react";
 import type { ComponentType } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Layers, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -268,7 +270,6 @@ function BarnDialog({
 // ���� Main Page ����������������������������������������������������������������������������������������������������������������������������������
 
 export function InfrastructurePage() {
-  const router = useRouter();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("environments");
   const [selectedBarnId, setSelectedBarnId] = useState<string | null>(null);
@@ -276,10 +277,7 @@ export function InfrastructurePage() {
 
   const { data: me, isLoading: loadingMe } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const isAdmin = !!me && (
-    me.platformLevel === "superadmin" ||
-    (!!farmId && me.memberships.some((m) => m.farmId === farmId && m.role === "FARM_ADMIN"))
-  );
+  const isAdmin = canMe(me, "infrastructure.manage");
 
   const { data: environments = [], refetch: refetchEnvs } = useQuery({
     enabled: !!farmId,
@@ -336,7 +334,7 @@ export function InfrastructurePage() {
     );
   }
 
-  if (!me) { router.replace("/login"); return null; }
+  if (!me) return <LoginRedirect />;
 
   if (!farmId) {
     return (
@@ -358,28 +356,26 @@ export function InfrastructurePage() {
     <div className="mx-auto flex flex-col gap-6">
 
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Infraestructura</h1>
-          <p className="text-muted-foreground text-sm">Ambientes, galpones y mapa de jaulas.</p>
-        </div>
-        {isAdmin && (
+      <PageHeader
+        title="Infraestructura"
+        description="Ambientes, galpones y mapa de jaulas."
+        actions={<>{isAdmin && (
           <div className="flex gap-2">
             {tab === "environments" && (
               <EnvDialog farmId={farmId} onDone={refreshAll}>
-                <Button type="button"><Plus className="mr-2 size-4" /> Nuevo ambiente</Button>
+                <Button type="button"><Plus className="size-3.5" /> Nuevo ambiente</Button>
               </EnvDialog>
             )}
             {tab === "barns" && (
               <BarnDialog farmId={farmId} environments={environments} onDone={refreshAll}>
                 <Button type="button" disabled={environments.length === 0}>
-                  <Plus className="mr-2 size-4" /> Nuevo galpón
+                  <Plus className="size-3.5" /> Nuevo galpón
                 </Button>
               </BarnDialog>
             )}
           </div>
-        )}
-      </div>
+        )}</>}
+      />
 
       {/* Tab bar */}
       <div className="flex gap-1 border-b">

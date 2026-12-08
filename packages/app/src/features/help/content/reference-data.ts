@@ -130,6 +130,7 @@ export const STOCK_MOVEMENT_TYPES: StockMovementTypeRow[] = [
   { type: 'BATCH_TREATMENT', label: 'Tratamiento de lote' },
   { type: 'ADJUSTMENT', label: 'Ajuste' },
   { type: 'DISCARD', label: 'Descarte' },
+  { type: 'TRANSFER', label: 'Transferencia entre almacenes' },
 ];
 
 export const LOW_STOCK_CRITERIA =

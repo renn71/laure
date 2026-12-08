@@ -1,5 +1,6 @@
 "use client";
 
+import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -66,7 +67,7 @@ export function CreateObservationDialog({ farmId }: Props) {
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
       <DialogTrigger asChild>
-        <Button size="sm"><Plus className="mr-1 size-4" />Nueva observación</Button>
+        <Button size="sm"><Plus className="size-3.5" />Nueva observación</Button>
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
@@ -111,8 +112,7 @@ export function CreateObservationDialog({ farmId }: Props) {
           </div>
           <div className="space-y-1.5">
             <Label>Notas</Label>
-            <textarea
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

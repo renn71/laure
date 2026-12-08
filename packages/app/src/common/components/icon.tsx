@@ -1,33 +1,62 @@
-import { useColorScheme } from 'react-native';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  ArrowRightLeft,
+  Baby,
   Bell,
+  Box,
+  Building2,
   Calendar,
   Camera,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Circle,
+  CircleAlert,
+  ClipboardCheck,
   ClipboardList,
+  Clock,
+  CloudUpload,
+  Crosshair,
   Droplet,
   Eye,
   EyeOff,
   Filter,
+  Flashlight,
+  FlashlightOff,
+  Grid3x3,
+  Hash,
   HeartPulse,
   HelpCircle,
   Home,
+  Inbox,
   Info,
+  Keyboard,
+  Layers,
   LayoutGrid,
+  ListChecks,
   LogOut,
-  Menu,
   type LucideIcon,
   type LucideProps,
+  Map,
+  MapPin,
+  Maximize2,
+  Menu,
+  Minus,
+  Monitor,
+  Moon,
   Package,
+  PackageCheck,
   Pencil,
+  Play,
   Plus,
+  RefreshCw,
+  Rotate3d,
+  RotateCw,
   Scale,
   ScanLine,
   Search,
@@ -35,90 +64,85 @@ import {
   Shield,
   ShoppingCart,
   Skull,
+  Split,
   Stethoscope,
+  Sun,
+  Syringe,
   Thermometer,
   Trash2,
   TrendingDown,
   TrendingUp,
+  Truck,
+  Undo2,
+  User,
   Users,
   Utensils,
   Warehouse,
+  WifiOff,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react-native';
 
-import { Colors } from '@/common/constants/theme';
+import { useTheme } from '@/common/hooks/use-theme';
 
-export type IconName =
-  | 'alert-triangle'
-  | 'arrow-left'
-  | 'arrow-right'
-  | 'bell'
-  | 'calendar'
-  | 'camera'
-  | 'check'
-  | 'check-circle'
-  | 'chevron-down'
-  | 'chevron-right'
-  | 'circle'
-  | 'clipboard-list'
-  | 'droplet'
-  | 'eye'
-  | 'eye-off'
-  | 'filter'
-  | 'heart-pulse'
-  | 'help-circle'
-  | 'home'
-  | 'info'
-  | 'layout-grid'
-  | 'log-out'
-  | 'menu'
-  | 'package'
-  | 'pencil'
-  | 'plus'
-  | 'scale'
-  | 'scan-line'
-  | 'search'
-  | 'settings'
-  | 'shield'
-  | 'shopping-cart'
-  | 'skull'
-  | 'stethoscope'
-  | 'thermometer'
-  | 'trash'
-  | 'trending-down'
-  | 'trending-up'
-  | 'users'
-  | 'utensils'
-  | 'warehouse'
-  | 'x';
-
-const ICONS: Record<IconName, LucideIcon> = {
+const ICONS = {
   'alert-triangle': AlertTriangle,
+  'alert-circle': CircleAlert,
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
+  'arrow-right-left': ArrowRightLeft,
+  baby: Baby,
   bell: Bell,
+  box: Box,
+  building: Building2,
   calendar: Calendar,
   camera: Camera,
   check: Check,
   'check-circle': CheckCircle2,
   'chevron-down': ChevronDown,
+  'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
+  'chevron-up': ChevronUp,
   circle: Circle,
+  'clipboard-check': ClipboardCheck,
   'clipboard-list': ClipboardList,
+  clock: Clock,
+  'cloud-upload': CloudUpload,
+  crosshair: Crosshair,
   droplet: Droplet,
   eye: Eye,
   'eye-off': EyeOff,
   filter: Filter,
+  flashlight: Flashlight,
+  'flashlight-off': FlashlightOff,
+  grid: Grid3x3,
+  hash: Hash,
   'heart-pulse': HeartPulse,
   'help-circle': HelpCircle,
   home: Home,
+  inbox: Inbox,
   info: Info,
+  keyboard: Keyboard,
+  layers: Layers,
   'layout-grid': LayoutGrid,
+  'list-checks': ListChecks,
   'log-out': LogOut,
+  map: Map,
+  'map-pin': MapPin,
+  maximize: Maximize2,
   menu: Menu,
+  minus: Minus,
+  monitor: Monitor,
+  moon: Moon,
   package: Package,
+  'package-check': PackageCheck,
   pencil: Pencil,
+  play: Play,
   plus: Plus,
+  refresh: RefreshCw,
+  'rotate-3d': Rotate3d,
+  'rotate-cw': RotateCw,
   scale: Scale,
   'scan-line': ScanLine,
   search: Search,
@@ -126,16 +150,27 @@ const ICONS: Record<IconName, LucideIcon> = {
   shield: Shield,
   'shopping-cart': ShoppingCart,
   skull: Skull,
+  split: Split,
   stethoscope: Stethoscope,
+  sun: Sun,
+  syringe: Syringe,
   thermometer: Thermometer,
   trash: Trash2,
   'trending-down': TrendingDown,
   'trending-up': TrendingUp,
+  truck: Truck,
+  undo: Undo2,
+  user: User,
   users: Users,
   utensils: Utensils,
   warehouse: Warehouse,
+  'wifi-off': WifiOff,
   x: X,
-};
+  'zoom-in': ZoomIn,
+  'zoom-out': ZoomOut,
+} satisfies Record<string, LucideIcon>;
+
+export type IconName = keyof typeof ICONS;
 
 export function Icon({
   name,
@@ -144,10 +179,7 @@ export function Icon({
   strokeWidth = 2,
   ...props
 }: { name: IconName } & Omit<LucideProps, 'name'>) {
-  const scheme = useColorScheme();
-  const themeColors = Colors[scheme === 'unspecified' ? 'light' : scheme ?? 'light'];
+  const theme = useTheme();
   const Component = ICONS[name];
-  return (
-    <Component size={size} color={color ?? themeColors.text} strokeWidth={strokeWidth} {...props} />
-  );
+  return <Component size={size} color={color ?? theme.text} strokeWidth={strokeWidth} {...props} />;
 }

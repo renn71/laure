@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useColorScheme, V
 
 import { Icon } from '@/common/components/icon';
 import { Text } from '@/components/ui/text';
+import { useBackToClose } from '@/common/hooks/use-back-to-close';
 import { AlertSeverityColors, Spacing } from '@/common/constants/theme';
 import type { AlertRow, AlertSeverity, AlertType } from '../types';
 import { ALERT_SEVERITY_ORDER, ALERT_TYPE_LABELS, ALERT_TYPES, alertPenLocation } from '../types';
@@ -38,6 +39,7 @@ export function AlertsSheet({
   onNavigate: (alert: AlertRow) => void;
 }) {
   const ref = useRef<BottomSheet>(null);
+  useBackToClose(onClose);
   const snapPoints = useMemo(() => ['80%'], []);
 
   const backdrop = useCallback(

@@ -31,6 +31,17 @@ enum AnimalType {
   BOAR
 }
 
+enum AnimalOrigin {
+  BORN
+  PURCHASED
+}
+
+enum PregnancyCheckMethod {
+  ULTRASOUND
+  NO_RETURN
+  VISUAL
+}
+
 enum AnimalStatus {
   ALIVE
   DEAD
@@ -58,6 +69,15 @@ enum AlertType {
   STOCK_LOW
   PARTO_INMINENTE
   DESTETE_URGENTE
+  LOTE_LISTO
+  MADRE_VACIA
+  LOTE_ESTANCIA
+  /// Valores presentes en bases ya migradas por otras líneas de trabajo (almacén, sanidad, tareas); se mantienen para que el cliente los lea.
+  LOT_EXPIRING
+  HEALTH_DUE
+  TASK_OVERDUE
+  WITHDRAWAL_ACTIVE
+  HEAT_EXPECTED
 }
 
 enum InventoryCategory {
@@ -74,6 +94,20 @@ enum MovementType {
   BATCH_TREATMENT
   ADJUSTMENT
   DISCARD
+  TRANSFER_OUT
+  TRANSFER_IN
+}
+
+enum TransferStatus {
+  IN_TRANSIT
+  RECEIVED
+  CANCELLED
+}
+
+enum InventoryCountStatus {
+  DRAFT
+  APPLIED
+  CANCELLED
 }
 
 enum FoodBagStatus {
@@ -211,15 +245,26 @@ enum PaymentMethod {
 }
 
 model Farm {
-  id        String   @id @default(cuid())
-  name      String
-  city      String   @default("")
-  country   String   @default("BO")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id                     String   @id @default(cuid())
+  name                   String
+  city                   String   @default("")
+  country                String   @default("BO")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+  /// Días hacia atrás que se permite registrar un evento; más antiguo solo lo corrige un administrador.
+  retroactiveLimitDays   Int      @default(30) @map("retroactive_limit_days")
+  /// Módulos contratados (claves del catálogo en api/src/core/modules.ts). null = los habilitados por defecto del catálogo.
+  enabledModules         Json?    @map("enabled_modules")
+  /// Configuración de inventario/almacenes (ver api/src/core/inventory-settings.ts). null = valores por defecto.
+  inventorySettings      Json?    @map("inventory_settings")
+  /// Claves de inventorySettings que fijó el superadmin y la granja no puede cambiar.
+  inventorySettingsLocks Json?    @map("inventory_settings_locks")
+  /// Plano general de la granja (editor 2D/3D): elementos con posición y tamaño en metros. null = sin plano.
+  sitePlan               Json?    @map("site_plan")
 
   memberships           FarmMembership[]
-  usersHavingActiveFarm User[]           @relation("UserActiveFarm")
+  roles                 Role[]
+  usersHavingActiveFarm User[]               @relation("UserActiveFarm")
   environments          Environment[]
   barns                 Barn[]
   pens                  Pen[]
@@ -230,6 +275,11 @@ model Farm {
   inventoryItems        InventoryItem[]
   inventoryMovements    InventoryMovement[]
   foodBags              FoodBag[]
+  warehouses            Warehouse[]
+  warehouseStocks       WarehouseStock[]
+  warehouseMembers      WarehouseMember[]
+  inventoryTransfers    InventoryTransfer[]
+  inventoryCounts       InventoryCount[]
   foodConsumptions      FoodConsumption[]
   animalActivityLogs    AnimalActivityLog[]
   animalBatches         AnimalBatch[]
@@ -241,6 +291,22 @@ model Farm {
   salesOrders           SalesOrder[]
   saleExecutions        SaleExecution[]
   batchCostSnapshots    BatchCostSnapshot[]
+  suppliers             Supplier[]
+  purchases             Purchase[]
+  purchasePayments      PurchasePayment[]
+  payableInstallments   PayableInstallment[]
+  expenses              Expense[]
+  cashAccounts          CashAccount[]
+  cashMovements         CashMovement[]
+  tasks                 FarmTask[]
+  healthProtocols       HealthProtocol[]
+  serviceGroups         ServiceGroup[]
+  notificationLogs      NotificationLog[]
+  subscription          Subscription?
+  cycleServices         CycleService[]
+  animalSales           AnimalSale[]
+  salesInvoices         SalesInvoice[]
+  accountingPeriods     AccountingPeriod[]
 
   @@map("farms")
 }
@@ -255,10 +321,10 @@ model Environment {
   createdAt DateTime        @default(now()) @map("created_at")
   updatedAt DateTime        @updatedAt @map("updated_at")
 
-  farm         Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  barns        Barn[]
+  farm          Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  barns         Barn[]
   animalBatches AnimalBatch[]
-  salesOrders  SalesOrder[]
+  salesOrders   SalesOrder[]
 
   @@unique([farmId, code])
   @@index([farmId])
@@ -274,6 +340,8 @@ model Barn {
   rows          Int
   cols          Int
   notes         String?
+  /// Distribución interna: pasillos y puertas del galpón (ver features/site-plan). null = por defecto.
+  layout        Json?
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -299,14 +367,15 @@ model Pen {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  farm             Farm                   @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  barn             Barn                   @relation(fields: [barnId], references: [id], onDelete: Cascade)
+  farm             Farm                    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  barn             Barn                    @relation(fields: [barnId], references: [id], onDelete: Cascade)
   animals          Animal[]
   locationHistory  AnimalLocationHistory[]
   observations     Observation[]
   alerts           Alert[]
   foodConsumptions FoodConsumption[]
   animalBatches    AnimalBatch[]
+  tasks            FarmTask[]
 
   @@unique([barnId, row, col])
   @@index([farmId])
@@ -315,30 +384,48 @@ model Pen {
 }
 
 model Animal {
-  id        String       @id @default(cuid())
-  farmId    String       @map("farm_id")
-  penId     String?      @map("pen_id")
-  earTag    String       @map("ear_tag")
-  type      AnimalType
-  status    AnimalStatus @default(ALIVE)
-  breed     String?
-  birthDate DateTime?    @map("birth_date")
-  weight    Float?
-  notes     String?
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt      @map("updated_at")
+  id              String       @id @default(cuid())
+  farmId          String       @map("farm_id")
+  penId           String?      @map("pen_id")
+  earTag          String       @map("ear_tag")
+  type            AnimalType
+  status          AnimalStatus @default(ALIVE)
+  breed           String?
+  birthDate       DateTime?    @map("birth_date")
+  weight          Float?
+  notes           String?
+  /// Genética: línea genética y padres (cuando se conocen).
+  line            String?
+  sireId          String?      @map("sire_id")
+  damId           String?      @map("dam_id")
+  /// Entrada a la granja: nacido en la granja o comprado (con su costo, que es inversión en reproductores).
+  origin          AnimalOrigin @default(BORN)
+  entryDate       DateTime?    @map("entry_date")
+  purchaseCostBob Decimal?     @map("purchase_cost_bob") @db.Decimal(14, 2)
+  /// Salida: fecha y motivo (muerte, venta de descarte, descarte).
+  exitDate        DateTime?    @map("exit_date")
+  exitReason      String?      @map("exit_reason")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  farm            Farm                   @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  pen             Pen?                   @relation(fields: [penId], references: [id], onDelete: SetNull)
+  farm               Farm                    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  pen                Pen?                    @relation(fields: [penId], references: [id], onDelete: SetNull)
   locationHistory    AnimalLocationHistory[]
   observations       Observation[]
   alerts             Alert[]
   weightRecords      WeightRecord[]
   inventoryMovements InventoryMovement[]
   activityLogs       AnimalActivityLog[]
-  weanedBatches      AnimalBatch[]        @relation("BatchMother")
-  reproductiveCycles ReproductiveCycle[]  @relation("MotherCycles")
-  boarServices       ReproductiveCycle[]  @relation("BoarServices")
+  weanedBatches      AnimalBatch[]           @relation("BatchMother")
+  reproductiveCycles ReproductiveCycle[]     @relation("MotherCycles")
+  boarServices       ReproductiveCycle[]     @relation("BoarServices")
+  cycleServices      CycleService[]          @relation("CycleServiceBoar")
+  sale               AnimalSale?
+  sire               Animal?                 @relation("AnimalSire", fields: [sireId], references: [id], onDelete: SetNull)
+  dam                Animal?                 @relation("AnimalDam", fields: [damId], references: [id], onDelete: SetNull)
+  offspringAsSire    Animal[]                @relation("AnimalSire")
+  offspringAsDam     Animal[]                @relation("AnimalDam")
+  tasks              FarmTask[]
 
   @@unique([farmId, earTag])
   @@index([farmId])
@@ -388,25 +475,42 @@ model AnimalLocationHistory {
 }
 
 model User {
-  id              String   @id @default(cuid())
-  email           String   @unique
-  passwordHash    String   @map("password_hash")
-  firstName       String   @map("first_name")
-  lastName        String   @map("last_name")
-  platformLevel   String?  @map("platform_level")
-  activeFarmId    String?  @map("active_farm_id")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  firstName     String   @map("first_name")
+  lastName      String   @map("last_name")
+  platformLevel String?  @map("platform_level")
+  activeFarmId  String?  @map("active_farm_id")
+  /// Se incrementa al cambiar la contraseña, cerrar todas las sesiones o desactivar: invalida los tokens emitidos.
+  tokenVersion  Int      @default(0) @map("token_version")
+  /// Cuenta desactivada por el superadmin: no puede iniciar sesión.
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  memberships        FarmMembership[]
-  activeFarm         Farm?             @relation("UserActiveFarm", fields: [activeFarmId], references: [id], onDelete: SetNull)
-  observations       Observation[]
-  weightRecords      WeightRecord[]
-  inventoryMovements InventoryMovement[]
-  foodConsumptions   FoodConsumption[]
-  animalActivityLogs AnimalActivityLog[]
-  batchWeightRecords BatchWeightRecord[]
-  batchActivityLogs  BatchActivityLog[]
+  memberships          FarmMembership[]
+  activeFarm           Farm?               @relation("UserActiveFarm", fields: [activeFarmId], references: [id], onDelete: SetNull)
+  observations         Observation[]
+  weightRecords        WeightRecord[]
+  inventoryMovements   InventoryMovement[]
+  foodConsumptions     FoodConsumption[]
+  animalActivityLogs   AnimalActivityLog[]
+  batchWeightRecords   BatchWeightRecord[]
+  batchActivityLogs    BatchActivityLog[]
+  purchasesCreated     Purchase[]          @relation("PurchaseCreatedBy")
+  warehousesManaged    Warehouse[]         @relation("WarehouseResponsible")
+  warehouseMemberships WarehouseMember[]
+  transfersCreated     InventoryTransfer[] @relation("TransferCreatedBy")
+  transfersReceived    InventoryTransfer[] @relation("TransferReceivedBy")
+  countsCreated        InventoryCount[]    @relation("CountCreatedBy")
+  countsApplied        InventoryCount[]    @relation("CountAppliedBy")
+  expensesCreated      Expense[]           @relation("ExpenseCreatedBy")
+  cashMovementsCreated CashMovement[]      @relation("CashMovementCreatedBy")
+  tasksAssigned        FarmTask[]          @relation("TaskAssignee")
+  tasksCreated         FarmTask[]          @relation("TaskCreator")
+  deviceTokens         DeviceToken[]
+  notificationLogs     NotificationLog[]
 
   @@index([email])
   @@map("users")
@@ -458,6 +562,7 @@ model Alert {
 
   @@index([farmId])
   @@index([farmId, isRead])
+  @@index([farmId, type, createdAt])
   @@map("alerts")
 }
 
@@ -473,7 +578,7 @@ model WeightRecord {
   createdAt  DateTime @default(now()) @map("created_at")
 
   farm   Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  animal Animal             @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  animal Animal             @relation(fields: [animalId], references: [id], onDelete: Restrict)
   user   User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
   cycle  ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
 
@@ -481,6 +586,7 @@ model WeightRecord {
   @@index([farmId])
   @@index([cycleId])
   @@index([animalId, recordedAt])
+  @@index([farmId, recordedAt])
   @@map("weight_records")
 }
 
@@ -488,21 +594,29 @@ model WeightRecord {
 // El alimento se gestiona en el módulo Almacén (FoodBag / FoodConsumption)
 
 model InventoryItem {
-  id          String            @id @default(cuid())
-  farmId      String            @map("farm_id")
-  name        String
-  category    InventoryCategory
-  unit        String
-  stock       Float             @default(0)
-  minStock    Float?            @map("min_stock")
-  notes       String?
-  specs       Json?
-  createdAt   DateTime          @default(now()) @map("created_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
+  id             String            @id @default(cuid())
+  farmId         String            @map("farm_id")
+  name           String
+  category       InventoryCategory
+  unit           String
+  /// Días de retiro (medicamentos): el lote tratado no puede venderse hasta que pasen.
+  withdrawalDays Int?              @map("withdrawal_days")
+  stock          Float             @default(0) // total de la granja = suma de WarehouseStock (caché)
+  minStock       Float?            @map("min_stock")
+  notes          String?
+  specs          Json?
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
 
-  farm      Farm                @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  movements InventoryMovement[]
-  foodBags  FoodBag[]
+  farm          Farm                    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  movements     InventoryMovement[]
+  foodBags      FoodBag[]
+  purchaseLines PurchaseLine[]
+  stocks        WarehouseStock[]
+  transferLines InventoryTransferLine[]
+  countLines    InventoryCountLine[]
+
+  tasks FarmTask[]
 
   @@index([farmId])
   @@index([farmId, category])
@@ -510,45 +624,214 @@ model InventoryItem {
 }
 
 model InventoryMovement {
-  id          String       @id @default(cuid())
-  farmId      String       @map("farm_id")
-  itemId      String       @map("item_id")
-  animalId    String?      @map("animal_id")
-  batchId     String?      @map("batch_id")
-  userId      String?      @map("user_id")
-  cycleId     String?      @map("cycle_id")
-  type        MovementType
-  quantity    Float
-  unitCostBob Float?       @map("unit_cost_bob")
-  notes       String?
-  diagnosis   String?
-  recordedAt  DateTime     @default(now()) @map("recorded_at")
-  createdAt   DateTime     @default(now()) @map("created_at")
+  id                String       @id @default(cuid())
+  farmId            String       @map("farm_id")
+  itemId            String       @map("item_id")
+  animalId          String?      @map("animal_id")
+  batchId           String?      @map("batch_id")
+  userId            String?      @map("user_id")
+  cycleId           String?      @map("cycle_id")
+  warehouseId       String?      @map("warehouse_id") // almacén cuyo stock cambia
+  targetWarehouseId String?      @map("target_warehouse_id") // contraparte en transferencias (destino en OUT, origen en IN)
+  transferId        String?      @map("transfer_id")
+  countId           String?      @map("count_id")
+  type              MovementType
+  quantity          Float
+  balanceAfter      Float?       @map("balance_after") // saldo del almacén tras el movimiento
+  unitCostBob       Decimal?     @map("unit_cost_bob") @db.Decimal(14, 4)
+  notes             String?
+  diagnosis         String?
+  recordedAt        DateTime     @default(now()) @map("recorded_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
 
-  farm   Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  item   InventoryItem      @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  animal Animal?            @relation(fields: [animalId], references: [id], onDelete: SetNull)
-  batch  AnimalBatch?       @relation(fields: [batchId], references: [id], onDelete: SetNull)
-  user   User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
-  cycle  ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  farm            Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  item            InventoryItem      @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  animal          Animal?            @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  batch           AnimalBatch?       @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  user            User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  cycle           ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  warehouse       Warehouse?         @relation("MovementWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  targetWarehouse Warehouse?         @relation("MovementTargetWarehouse", fields: [targetWarehouseId], references: [id], onDelete: SetNull)
+  transfer        InventoryTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
+  count           InventoryCount?    @relation(fields: [countId], references: [id], onDelete: SetNull)
 
   @@index([farmId])
   @@index([itemId])
+  @@index([warehouseId])
+  @@index([targetWarehouseId])
+  @@index([transferId])
+  @@index([countId])
   @@index([animalId])
   @@index([batchId])
   @@index([cycleId])
+  @@index([farmId, recordedAt])
   @@map("inventory_movements")
 }
 
+// ─── ALMACENES ────────────────────────────────────────────────────────────────
+// Cada granja tiene uno o más almacenes; el stock vive por almacén (WarehouseStock)
+// e InventoryItem.stock guarda el total. Siempre hay exactamente un almacén por defecto.
+
+model Warehouse {
+  id            String   @id @default(cuid())
+  farmId        String   @map("farm_id")
+  name          String
+  code          String?
+  description   String?
+  location      String?
+  responsibleId String?  @map("responsible_id")
+  isDefault     Boolean  @default(false) @map("is_default")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  farm              Farm                @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  responsible       User?               @relation("WarehouseResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
+  stocks            WarehouseStock[]
+  movements         InventoryMovement[] @relation("MovementWarehouse")
+  incomingTransfers InventoryMovement[] @relation("MovementTargetWarehouse")
+  foodBags          FoodBag[]
+  purchases         Purchase[]
+  members           WarehouseMember[]
+  transfersOut      InventoryTransfer[] @relation("TransferFrom")
+  transfersIn       InventoryTransfer[] @relation("TransferTo")
+  counts            InventoryCount[]
+
+  @@unique([farmId, name])
+  @@index([farmId])
+  @@map("warehouses")
+}
+
+model WarehouseStock {
+  id          String   @id @default(cuid())
+  farmId      String   @map("farm_id")
+  warehouseId String   @map("warehouse_id")
+  itemId      String   @map("item_id")
+  quantity    Float    @default(0)
+  minStock    Float?   @map("min_stock") // mínimo propio de este almacén (opcional)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  farm      Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  warehouse Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, itemId])
+  @@index([farmId])
+  @@index([itemId])
+  @@map("warehouse_stocks")
+}
+
+/// Usuarios asignados a un almacén (almacén de la app móvil y, si la granja lo activa, únicos almacenes que pueden mover).
+model WarehouseMember {
+  id          String   @id @default(cuid())
+  farmId      String   @map("farm_id")
+  warehouseId String   @map("warehouse_id")
+  userId      String   @map("user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  farm      Farm      @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, userId])
+  @@index([farmId, userId])
+  @@map("warehouse_members")
+}
+
+/// Traslado entre almacenes. Instantáneo (RECEIVED al crear) o con recepción (IN_TRANSIT hasta que el destino lo recibe).
+model InventoryTransfer {
+  id              String         @id @default(cuid())
+  farmId          String         @map("farm_id")
+  number          Int
+  fromWarehouseId String         @map("from_warehouse_id")
+  toWarehouseId   String         @map("to_warehouse_id")
+  status          TransferStatus
+  notes           String?
+  createdById     String?        @map("created_by_id")
+  receivedById    String?        @map("received_by_id")
+  sentAt          DateTime       @map("sent_at")
+  receivedAt      DateTime?      @map("received_at")
+  cancelledAt     DateTime?      @map("cancelled_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  farm          Farm                    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  fromWarehouse Warehouse               @relation("TransferFrom", fields: [fromWarehouseId], references: [id], onDelete: Restrict)
+  toWarehouse   Warehouse               @relation("TransferTo", fields: [toWarehouseId], references: [id], onDelete: Restrict)
+  createdBy     User?                   @relation("TransferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  receivedBy    User?                   @relation("TransferReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+  lines         InventoryTransferLine[]
+  movements     InventoryMovement[]
+
+  @@unique([farmId, number])
+  @@index([farmId, status])
+  @@map("inventory_transfers")
+}
+
+model InventoryTransferLine {
+  id         String @id @default(cuid())
+  transferId String @map("transfer_id")
+  itemId     String @map("item_id")
+  quantity   Float
+
+  transfer InventoryTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  item     InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([transferId])
+  @@map("inventory_transfer_lines")
+}
+
+/// Conteo físico de un almacén: se toma la foto del sistema, se cargan las cantidades contadas y al aplicar se ajustan las diferencias.
+model InventoryCount {
+  id          String               @id @default(cuid())
+  farmId      String               @map("farm_id")
+  number      Int
+  warehouseId String               @map("warehouse_id")
+  status      InventoryCountStatus @default(DRAFT)
+  notes       String?
+  createdById String?              @map("created_by_id")
+  appliedById String?              @map("applied_by_id")
+  appliedAt   DateTime?            @map("applied_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  farm      Farm                 @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  warehouse Warehouse            @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  createdBy User?                @relation("CountCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  appliedBy User?                @relation("CountAppliedBy", fields: [appliedById], references: [id], onDelete: SetNull)
+  lines     InventoryCountLine[]
+  movements InventoryMovement[]
+
+  @@unique([farmId, number])
+  @@index([farmId, status])
+  @@map("inventory_counts")
+}
+
+model InventoryCountLine {
+  id              String @id @default(cuid())
+  countId         String @map("count_id")
+  itemId          String @map("item_id")
+  systemQuantity  Float  @map("system_quantity")
+  countedQuantity Float? @map("counted_quantity")
+
+  count InventoryCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  item  InventoryItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([countId, itemId])
+  @@map("inventory_count_lines")
+}
+
 model FarmMembership {
-  id               String   @id @default(cuid())
-  userId           String   @map("user_id")
-  farmId           String   @map("farm_id")
+  id               String           @id @default(cuid())
+  userId           String           @map("user_id")
+  farmId           String           @map("farm_id")
   role             FarmRole
-  extraPermissions Json?    @map("extra_permissions")
-  isActive         Boolean  @default(true) @map("is_active")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  extraPermissions Json?            @map("extra_permissions")
+  /// Puestos/roles asignados (uno o varios). El permiso efectivo es la unión de todos.
+  roleAssignments  MembershipRole[]
+  isActive         Boolean          @default(true) @map("is_active")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
@@ -559,23 +842,61 @@ model FarmMembership {
   @@map("farm_memberships")
 }
 
+/// Puesto/rol propio de cada granja. Sus permisos son claves del catálogo (api/src/core/modules.ts).
+model Role {
+  id          String    @id @default(cuid())
+  farmId      String    @map("farm_id")
+  name        String
+  description String?
+  permissions Json      @default("[]")
+  /// Acceso total a los módulos habilitados de la granja (incluye los permisos nuevos que se agreguen).
+  isAdmin     Boolean   @default(false) @map("is_admin")
+  /// Plantilla creada por el sistema; se puede editar pero no borrar.
+  isSystem    Boolean   @default(false) @map("is_system")
+  /// Equivalencia con el enum antiguo, usada para compatibilidad.
+  legacyRole  FarmRole? @map("legacy_role")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  farm    Farm             @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  members MembershipRole[]
+
+  @@unique([farmId, name])
+  @@index([farmId])
+  @@map("roles")
+}
+
+model MembershipRole {
+  membershipId String @map("membership_id")
+  roleId       String @map("role_id")
+
+  membership FarmMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  role       Role           @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([membershipId, roleId])
+  @@index([roleId])
+  @@map("membership_roles")
+}
+
 // ─── ALMACÉN DE ALIMENTO ──────────────────────────────────────────────────────
 
 model FoodBag {
-  id        String        @id @default(cuid())
-  farmId    String        @map("farm_id")
-  itemId    String        @map("item_id")
-  bagNumber Int           @map("bag_number")
-  weightKg  Float         @map("weight_kg")
-  status    FoodBagStatus @default(SEALED)
-  openedAt  DateTime?     @map("opened_at")
-  emptyAt   DateTime?     @map("empty_at")
-  notes     String?
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime      @updatedAt      @map("updated_at")
+  id          String        @id @default(cuid())
+  farmId      String        @map("farm_id")
+  itemId      String        @map("item_id")
+  warehouseId String?       @map("warehouse_id")
+  bagNumber   Int           @map("bag_number")
+  weightKg    Float         @map("weight_kg")
+  status      FoodBagStatus @default(SEALED)
+  openedAt    DateTime?     @map("opened_at")
+  emptyAt     DateTime?     @map("empty_at")
+  notes       String?
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
 
   farm         Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  item         InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  item         InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  warehouse    Warehouse?        @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
   consumptions FoodConsumption[]
 
   @@index([farmId])
@@ -615,41 +936,54 @@ model FoodConsumption {
 // ─── LOTES (Batches de lechones) ──────────────────────────────────────────────
 
 model AnimalBatch {
-  id               String      @id @default(cuid())
-  farmId           String      @map("farm_id")
-  code             String
-  environmentId    String      @map("environment_id")
-  penId            String?     @map("pen_id")
-  origin           BatchOrigin
-  status           BatchStatus @default(ACTIVE)
-  initialQuantity  Int         @map("initial_quantity")
-  currentQuantity  Int         @map("current_quantity")
-  avgEntryWeightKg Float?      @map("avg_entry_weight_kg")
-  avgCurrentWeightKg Float?    @map("avg_current_weight_kg")
-  weightTier       BatchWeightTier? @map("weight_tier")
-  entryDate        DateTime    @default(now()) @map("entry_date")
-  motherAnimalId   String?     @map("mother_animal_id")
-  cycleId          String?     @map("cycle_id")
-  sourceBatchId    String?     @map("source_batch_id")
-  notes            String?
-  createdAt        DateTime    @default(now()) @map("created_at")
-  updatedAt        DateTime    @updatedAt @map("updated_at")
+  id                 String           @id @default(cuid())
+  farmId             String           @map("farm_id")
+  code               String
+  environmentId      String           @map("environment_id")
+  penId              String?          @map("pen_id")
+  origin             BatchOrigin
+  status             BatchStatus      @default(ACTIVE)
+  initialQuantity    Int              @map("initial_quantity")
+  currentQuantity    Int              @map("current_quantity")
+  avgEntryWeightKg   Float?           @map("avg_entry_weight_kg")
+  avgCurrentWeightKg Float?           @map("avg_current_weight_kg")
+  weightTier         BatchWeightTier? @map("weight_tier")
+  entryDate          DateTime         @default(now()) @map("entry_date")
+  motherAnimalId     String?          @map("mother_animal_id")
+  cycleId            String?          @map("cycle_id")
+  sourceBatchId      String?          @map("source_batch_id")
+  /// Nacimiento promedio de los animales (destete: parto del ciclo). Se conserva en traslados y divisiones: la edad no se reinicia.
+  birthDate          DateTime?        @map("birth_date")
+  /// Costo recibido del lote de origen al trasladar o dividir: { foodKg, foodCostBob, medicineUnits, medicineCostBob, expenseCostBob, originCostBob }.
+  inheritedCost      Json?            @map("inherited_cost")
+  /// Costo ya asignado a ventas y a lotes derivados (costo promedio: lo pendiente se reparte entre las cabezas que quedan).
+  allocatedCostBob   Decimal          @default(0) @map("allocated_cost_bob") @db.Decimal(14, 2)
+  /// Último día del período de retiro de un tratamiento: antes no se puede vender a faena.
+  withdrawalUntil    DateTime?        @map("withdrawal_until")
+  /// Motivo del cierre manual (sin venta ni traslado).
+  closeReason        String?          @map("close_reason")
+  closedAt           DateTime?        @map("closed_at")
+  notes              String?
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
 
-  farm         Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  environment  Environment        @relation(fields: [environmentId], references: [id], onDelete: Restrict)
-  pen          Pen?               @relation(fields: [penId], references: [id], onDelete: SetNull)
-  motherAnimal Animal?            @relation("BatchMother", fields: [motherAnimalId], references: [id], onDelete: SetNull)
-  cycle        ReproductiveCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
-  sourceBatch  AnimalBatch?       @relation("BatchTransfer", fields: [sourceBatchId], references: [id], onDelete: SetNull)
-  derivedBatches AnimalBatch[]    @relation("BatchTransfer")
-  weightRecords       BatchWeightRecord[]
-  activityLogs        BatchActivityLog[]
-  cycleLinks          BatchCycleLink[]
-  foodConsumptions    FoodConsumption[]
-  inventoryMovements  InventoryMovement[]
-  salesOrderLines     SalesOrderLine[]
-  saleExecutionLines  SaleExecutionLine[]
-  costSnapshots       BatchCostSnapshot[]
+  farm               Farm                @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  environment        Environment         @relation(fields: [environmentId], references: [id], onDelete: Restrict)
+  pen                Pen?                @relation(fields: [penId], references: [id], onDelete: SetNull)
+  motherAnimal       Animal?             @relation("BatchMother", fields: [motherAnimalId], references: [id], onDelete: SetNull)
+  cycle              ReproductiveCycle?  @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  sourceBatch        AnimalBatch?        @relation("BatchTransfer", fields: [sourceBatchId], references: [id], onDelete: SetNull)
+  derivedBatches     AnimalBatch[]       @relation("BatchTransfer")
+  weightRecords      BatchWeightRecord[]
+  activityLogs       BatchActivityLog[]
+  cycleLinks         BatchCycleLink[]
+  expenses           Expense[]
+  tasks              FarmTask[]
+  foodConsumptions   FoodConsumption[]
+  inventoryMovements InventoryMovement[]
+  salesOrderLines    SalesOrderLine[]
+  saleExecutionLines SaleExecutionLine[]
+  costSnapshots      BatchCostSnapshot[]
 
   @@unique([farmId, code])
   @@index([farmId])
@@ -657,6 +991,8 @@ model AnimalBatch {
   @@index([environmentId])
   @@index([penId])
   @@index([cycleId])
+  @@index([motherAnimalId])
+  @@index([sourceBatchId])
   @@map("animal_batches")
 }
 
@@ -711,15 +1047,28 @@ model ReproductiveCycle {
   cycleNumber    Int         @map("cycle_number")
   status         CycleStatus @default(OPEN)
 
-  serviceDate        DateTime?    @map("service_date")
-  serviceType        ServiceType? @map("service_type")
-  boarAnimalId       String?      @map("boar_animal_id")
+  serviceDate  DateTime?    @map("service_date")
+  serviceType  ServiceType? @map("service_type")
+  boarAnimalId String?      @map("boar_animal_id")
 
   expectedFarrowDate DateTime? @map("expected_farrow_date")
   actualFarrowDate   DateTime? @map("actual_farrow_date")
   bornAlive          Int?      @map("born_alive")
   bornDead           Int?      @map("born_dead")
   avgBirthWeightKg   Float?    @map("avg_birth_weight_kg")
+  bornMummified      Int?      @map("born_mummified")
+  fosteredIn         Int?      @map("fostered_in")
+  fosteredOut        Int?      @map("fostered_out")
+  preWeaningDeaths   Int?      @map("pre_weaning_deaths")
+
+  /// Pérdida reproductiva (cuando el ciclo termina en FAILED).
+  pregnancyCheckDate   DateTime?             @map("pregnancy_check_date")
+  pregnancyCheckMethod PregnancyCheckMethod? @map("pregnancy_check_method")
+  pregnancyConfirmed   Boolean?              @map("pregnancy_confirmed")
+
+  failureType    ReproLossType? @map("failure_type")
+  failureDate    DateTime?      @map("failure_date")
+  serviceGroupId String?        @map("service_group_id")
 
   weaningDate        DateTime? @map("weaning_date")
   weanedCount        Int?      @map("weaned_count")
@@ -730,7 +1079,7 @@ model ReproductiveCycle {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   farm   Farm    @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  mother Animal  @relation("MotherCycles", fields: [motherAnimalId], references: [id], onDelete: Cascade)
+  mother Animal  @relation("MotherCycles", fields: [motherAnimalId], references: [id], onDelete: Restrict)
   boar   Animal? @relation("BoarServices", fields: [boarAnimalId], references: [id], onDelete: SetNull)
 
   observations       Observation[]
@@ -739,6 +1088,10 @@ model ReproductiveCycle {
   foodConsumptions   FoodConsumption[]
   animalBatches      AnimalBatch[]
   batchCycleLinks    BatchCycleLink[]
+  serviceGroup       ServiceGroup?       @relation(fields: [serviceGroupId], references: [id], onDelete: SetNull)
+  fosterOut          FosterTransfer[]    @relation("FosterFrom")
+  fosterIn           FosterTransfer[]    @relation("FosterTo")
+  services           CycleService[]
 
   @@unique([motherAnimalId, cycleNumber])
   @@index([farmId])
@@ -750,11 +1103,13 @@ model ReproductiveCycle {
 // ─── TRAZABILIDAD LOTE ↔ CICLOS (many-to-many) ────────────────────────────────
 
 model BatchCycleLink {
-  id        String   @id @default(cuid())
-  farmId    String   @map("farm_id")
-  batchId   String   @map("batch_id")
-  cycleId   String   @map("cycle_id")
-  createdAt DateTime @default(now()) @map("created_at")
+  id          String   @id @default(cuid())
+  farmId      String   @map("farm_id")
+  batchId     String   @map("batch_id")
+  cycleId     String   @map("cycle_id")
+  /// Lechones de esa camada que entraron al lote (null en registros antiguos: se reparte el lote en partes iguales).
+  pigletCount Int?     @map("piglet_count")
+  createdAt   DateTime @default(now()) @map("created_at")
 
   farm  Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
   batch AnimalBatch       @relation(fields: [batchId], references: [id], onDelete: Cascade)
@@ -785,15 +1140,20 @@ model Customer {
   senasagCode       String?      @map("senasag_code")
   ownerName         String?      @map("owner_name")
   senasagRegistered Boolean      @default(false) @map("senasag_registered")
+  paymentTerms      PaymentTerms @default(CASH) @map("payment_terms")
+  creditLimitBob    Decimal      @default(0) @map("credit_limit_bob") @db.Decimal(14, 2)
+  creditTermDays    Int          @default(0) @map("credit_term_days")
   notes             String?
   isActive          Boolean      @default(true) @map("is_active")
   createdAt         DateTime     @default(now()) @map("created_at")
   updatedAt         DateTime     @updatedAt @map("updated_at")
 
-  farm                    Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  salesOrdersAsBuyer      SalesOrder[]    @relation("SalesOrderBuyer")
-  salesOrdersAsDestination SalesOrder[]   @relation("SalesOrderDestination")
-  saleExecutions          SaleExecution[]
+  farm                     Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  salesOrdersAsBuyer       SalesOrder[]    @relation("SalesOrderBuyer")
+  salesOrdersAsDestination SalesOrder[]    @relation("SalesOrderDestination")
+  animalSales              AnimalSale[]
+  saleExecutions           SaleExecution[]
+  salesInvoices            SalesInvoice[]
 
   @@index([farmId])
   @@index([farmId, isActive])
@@ -801,36 +1161,36 @@ model Customer {
 }
 
 model SalesOrder {
-  id                      String            @id @default(cuid())
-  farmId                  String            @map("farm_id")
-  customerId              String            @map("customer_id")
-  destinationCustomerId   String?           @map("destination_customer_id")
-  environmentId           String            @map("environment_id")
-  status                  SalesOrderStatus  @default(DRAFT)
-  allocationMode          AllocationMode    @default(AUTO_FIFO_ENV) @map("allocation_mode")
-  weightTier              BatchWeightTier?  @map("weight_tier")
-  minAvgWeightKg          Float?            @map("min_avg_weight_kg")
-  pricingMode             PricingMode       @default(LIVE_WEIGHT) @map("pricing_mode")
-  pricePerKgBob           Float?            @map("price_per_kg_bob")
-  pricePerHeadBob         Float?            @map("price_per_head_bob")
-  plannedTotalAmountBob   Float?            @map("planned_total_amount_bob")
-  plannedHeadCount        Int               @map("planned_head_count")
-  plannedAvgWeightKg      Float?            @map("planned_avg_weight_kg")
-  plannedDate             DateTime?         @map("planned_date")
-  paymentTrigger          PaymentTrigger    @default(ON_SLAUGHTERHOUSE_WEIGHT) @map("payment_trigger")
-  paymentStructure        PaymentStructure  @default(SINGLE) @map("payment_structure")
-  installmentCount        Int?              @map("installment_count")
-  installmentPlanNotes    String?           @map("installment_plan_notes")
-  marketReferencePriceBob Float?            @map("market_reference_price_bob")
-  negotiationNotes        String?           @map("negotiation_notes")
+  id                      String           @id @default(cuid())
+  farmId                  String           @map("farm_id")
+  customerId              String           @map("customer_id")
+  destinationCustomerId   String?          @map("destination_customer_id")
+  environmentId           String           @map("environment_id")
+  status                  SalesOrderStatus @default(DRAFT)
+  allocationMode          AllocationMode   @default(AUTO_FIFO_ENV) @map("allocation_mode")
+  weightTier              BatchWeightTier? @map("weight_tier")
+  minAvgWeightKg          Float?           @map("min_avg_weight_kg")
+  pricingMode             PricingMode      @default(LIVE_WEIGHT) @map("pricing_mode")
+  pricePerKgBob           Decimal?         @map("price_per_kg_bob") @db.Decimal(14, 4)
+  pricePerHeadBob         Decimal?         @map("price_per_head_bob") @db.Decimal(14, 4)
+  plannedTotalAmountBob   Decimal?         @map("planned_total_amount_bob") @db.Decimal(14, 2)
+  plannedHeadCount        Int              @map("planned_head_count")
+  plannedAvgWeightKg      Float?           @map("planned_avg_weight_kg")
+  plannedDate             DateTime?        @map("planned_date")
+  paymentTrigger          PaymentTrigger   @default(ON_SLAUGHTERHOUSE_WEIGHT) @map("payment_trigger")
+  paymentStructure        PaymentStructure @default(SINGLE) @map("payment_structure")
+  installmentCount        Int?             @map("installment_count")
+  installmentPlanNotes    String?          @map("installment_plan_notes")
+  marketReferencePriceBob Decimal?         @map("market_reference_price_bob") @db.Decimal(14, 4)
+  negotiationNotes        String?          @map("negotiation_notes")
   notes                   String?
-  createdAt               DateTime          @default(now()) @map("created_at")
-  updatedAt               DateTime          @updatedAt @map("updated_at")
+  createdAt               DateTime         @default(now()) @map("created_at")
+  updatedAt               DateTime         @updatedAt @map("updated_at")
 
-  farm                Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  customer            Customer      @relation("SalesOrderBuyer", fields: [customerId], references: [id], onDelete: Restrict)
-  destinationCustomer Customer?     @relation("SalesOrderDestination", fields: [destinationCustomerId], references: [id], onDelete: SetNull)
-  environment         Environment   @relation(fields: [environmentId], references: [id], onDelete: Restrict)
+  farm                Farm             @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  customer            Customer         @relation("SalesOrderBuyer", fields: [customerId], references: [id], onDelete: Restrict)
+  destinationCustomer Customer?        @relation("SalesOrderDestination", fields: [destinationCustomerId], references: [id], onDelete: SetNull)
+  environment         Environment      @relation(fields: [environmentId], references: [id], onDelete: Restrict)
   lines               SalesOrderLine[]
   executions          SaleExecution[]
 
@@ -845,7 +1205,7 @@ model SalesOrderLine {
   salesOrderId     String   @map("sales_order_id")
   batchId          String   @map("batch_id")
   plannedHeadCount Int      @map("planned_head_count")
-  pricePerKgBob    Float?   @map("price_per_kg_bob")
+  pricePerKgBob    Decimal? @map("price_per_kg_bob") @db.Decimal(14, 4)
   createdAt        DateTime @default(now()) @map("created_at")
 
   salesOrder SalesOrder  @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
@@ -857,36 +1217,37 @@ model SalesOrderLine {
 }
 
 model SaleExecution {
-  id                  String              @id @default(cuid())
-  farmId              String              @map("farm_id")
-  salesOrderId        String              @map("sales_order_id")
-  customerId          String              @map("customer_id")
-  status              SaleExecutionStatus @default(DISPATCHED)
-  executedAt          DateTime            @map("executed_at")
-  pricingMode         PricingMode         @map("pricing_mode")
-  pricePerKgBob       Float?              @map("price_per_kg_bob")
-  pricePerHeadBob     Float?              @map("price_per_head_bob")
-  farmHeadCount       Int                 @map("farm_head_count")
-  farmTotalWeightKg   Float               @map("farm_total_weight_kg")
-  farmAvgWeightKg     Float               @map("farm_avg_weight_kg")
-  shrinkPct           Float               @default(5) @map("shrink_pct")
-  farmNetWeightKg     Float               @map("farm_net_weight_kg")
-  estimatedAmountBob  Float               @map("estimated_amount_bob")
-  transferFormRef     String?             @map("transfer_form_ref")
-  priceAdjustmentReason String?           @map("price_adjustment_reason")
-  notes               String?
-  createdAt           DateTime            @default(now()) @map("created_at")
-  updatedAt           DateTime            @updatedAt @map("updated_at")
+  id                    String              @id @default(cuid())
+  farmId                String              @map("farm_id")
+  salesOrderId          String              @map("sales_order_id")
+  customerId            String              @map("customer_id")
+  status                SaleExecutionStatus @default(DISPATCHED)
+  executedAt            DateTime            @map("executed_at")
+  pricingMode           PricingMode         @map("pricing_mode")
+  pricePerKgBob         Decimal?            @map("price_per_kg_bob") @db.Decimal(14, 4)
+  pricePerHeadBob       Decimal?            @map("price_per_head_bob") @db.Decimal(14, 4)
+  farmHeadCount         Int                 @map("farm_head_count")
+  farmTotalWeightKg     Float               @map("farm_total_weight_kg")
+  farmAvgWeightKg       Float               @map("farm_avg_weight_kg")
+  shrinkPct             Float               @default(5) @map("shrink_pct")
+  farmNetWeightKg       Float               @map("farm_net_weight_kg")
+  estimatedAmountBob    Decimal             @map("estimated_amount_bob") @db.Decimal(14, 2)
+  transferFormRef       String?             @map("transfer_form_ref")
+  priceAdjustmentReason String?             @map("price_adjustment_reason")
+  notes                 String?
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
 
-  farm       Farm                  @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  salesOrder SalesOrder            @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
-  customer   Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  weighRecords     SaleWeighRecord[]
-  gmaGuide         SaleGmaGuide?
-  lines            SaleExecutionLine[]
-  settlement       SaleSettlement?
-  installments     SalePaymentInstallment[]
-  paymentRecords   SalePaymentRecord[]
+  farm           Farm                     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  salesOrder     SalesOrder               @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  customer       Customer                 @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  weighRecords   SaleWeighRecord[]
+  gmaGuide       SaleGmaGuide?
+  lines          SaleExecutionLine[]
+  settlement     SaleSettlement?
+  invoices       SalesInvoice[]
+  installments   SalePaymentInstallment[]
+  paymentRecords SalePaymentRecord[]
 
   @@index([farmId])
   @@index([salesOrderId])
@@ -908,36 +1269,36 @@ model SaleWeighRecord {
 }
 
 model SaleGmaGuide {
-  id                   String    @id @default(cuid())
-  saleExecutionId      String    @unique @map("sale_execution_id")
-  guideNumber          String    @map("guide_number")
-  internalGuideNumber  String?   @map("internal_guide_number")
-  issuedAt             DateTime  @map("issued_at")
-  validUntilAt         DateTime  @map("valid_until_at")
-  applicantName        String    @map("applicant_name")
-  applicantCi          String    @map("applicant_ci")
-  originFarmName       String    @map("origin_farm_name")
-  originSenasagCode    String?   @map("origin_senasag_code")
-  originLocation       String?   @map("origin_location")
-  originOwnerName      String?   @map("origin_owner_name")
-  destinationName      String    @map("destination_name")
-  destinationSenasagCode String? @map("destination_senasag_code")
-  destinationLocation  String?   @map("destination_location")
-  destinationOwnerName String?   @map("destination_owner_name")
-  vehiclePlate         String    @map("vehicle_plate")
-  rtaNumber            String?   @map("rta_number")
-  driverName           String?   @map("driver_name")
-  driverCi             String?   @map("driver_ci")
-  countUnder6Male      Int       @default(0) @map("count_under_6_male")
-  countUnder6Female    Int       @default(0) @map("count_under_6_female")
-  count7to24           Int       @default(0) @map("count_7_to_24")
-  countOver24          Int       @default(0) @map("count_over_24")
-  totalSwine           Int       @map("total_swine")
-  issuedByName         String?   @map("issued_by_name")
-  localOfficeName      String?   @map("local_office_name")
-  localOfficeCode      String?   @map("local_office_code")
-  notes                String?
-  createdAt            DateTime  @default(now()) @map("created_at")
+  id                     String   @id @default(cuid())
+  saleExecutionId        String   @unique @map("sale_execution_id")
+  guideNumber            String   @map("guide_number")
+  internalGuideNumber    String?  @map("internal_guide_number")
+  issuedAt               DateTime @map("issued_at")
+  validUntilAt           DateTime @map("valid_until_at")
+  applicantName          String   @map("applicant_name")
+  applicantCi            String   @map("applicant_ci")
+  originFarmName         String   @map("origin_farm_name")
+  originSenasagCode      String?  @map("origin_senasag_code")
+  originLocation         String?  @map("origin_location")
+  originOwnerName        String?  @map("origin_owner_name")
+  destinationName        String   @map("destination_name")
+  destinationSenasagCode String?  @map("destination_senasag_code")
+  destinationLocation    String?  @map("destination_location")
+  destinationOwnerName   String?  @map("destination_owner_name")
+  vehiclePlate           String   @map("vehicle_plate")
+  rtaNumber              String?  @map("rta_number")
+  driverName             String?  @map("driver_name")
+  driverCi               String?  @map("driver_ci")
+  countUnder6Male        Int      @default(0) @map("count_under_6_male")
+  countUnder6Female      Int      @default(0) @map("count_under_6_female")
+  count7to24             Int      @default(0) @map("count_7_to_24")
+  countOver24            Int      @default(0) @map("count_over_24")
+  totalSwine             Int      @map("total_swine")
+  issuedByName           String?  @map("issued_by_name")
+  localOfficeName        String?  @map("local_office_name")
+  localOfficeCode        String?  @map("local_office_code")
+  notes                  String?
+  createdAt              DateTime @default(now()) @map("created_at")
 
   saleExecution SaleExecution @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
 
@@ -951,10 +1312,10 @@ model SaleExecutionLine {
   headCount       Int     @map("head_count")
   grossWeightKg   Float?  @map("gross_weight_kg")
   netWeightKg     Float?  @map("net_weight_kg")
-  amountBob       Float   @map("amount_bob")
+  amountBob       Decimal @map("amount_bob") @db.Decimal(14, 2)
 
-  saleExecution SaleExecution @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
-  batch         AnimalBatch   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  saleExecution SaleExecution      @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
+  batch         AnimalBatch        @relation(fields: [batchId], references: [id], onDelete: Restrict)
   costSnapshot  BatchCostSnapshot?
 
   @@index([saleExecutionId])
@@ -963,20 +1324,20 @@ model SaleExecutionLine {
 }
 
 model SaleSettlement {
-  id                        String               @id @default(cuid())
-  saleExecutionId           String               @unique @map("sale_execution_id")
-  status                    SaleSettlementStatus @default(PENDING)
-  settledAt                 DateTime             @map("settled_at")
-  slaughterhouseGrossWeightKg Float              @map("slaughterhouse_gross_weight_kg")
-  shrinkPct                 Float                @default(0) @map("shrink_pct")
-  slaughterhouseNetWeightKg Float                @map("slaughterhouse_net_weight_kg")
-  officialPricePerKgBob     Float?               @map("official_price_per_kg_bob")
-  finalAmountBob            Float                @map("final_amount_bob")
-  weightDifferenceKg        Float?               @map("weight_difference_kg")
-  settlementNotes           String?              @map("settlement_notes")
-  verifiedBy                String?              @map("verified_by")
-  createdAt                 DateTime             @default(now()) @map("created_at")
-  updatedAt                 DateTime             @updatedAt @map("updated_at")
+  id                          String               @id @default(cuid())
+  saleExecutionId             String               @unique @map("sale_execution_id")
+  status                      SaleSettlementStatus @default(PENDING)
+  settledAt                   DateTime             @map("settled_at")
+  slaughterhouseGrossWeightKg Float                @map("slaughterhouse_gross_weight_kg")
+  shrinkPct                   Float                @default(0) @map("shrink_pct")
+  slaughterhouseNetWeightKg   Float                @map("slaughterhouse_net_weight_kg")
+  officialPricePerKgBob       Decimal?             @map("official_price_per_kg_bob") @db.Decimal(14, 4)
+  finalAmountBob              Decimal              @map("final_amount_bob") @db.Decimal(14, 2)
+  weightDifferenceKg          Float?               @map("weight_difference_kg")
+  settlementNotes             String?              @map("settlement_notes")
+  verifiedBy                  String?              @map("verified_by")
+  createdAt                   DateTime             @default(now()) @map("created_at")
+  updatedAt                   DateTime             @updatedAt @map("updated_at")
 
   saleExecution SaleExecution @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
 
@@ -984,19 +1345,19 @@ model SaleSettlement {
 }
 
 model SalePaymentInstallment {
-  id              String                   @id @default(cuid())
-  saleExecutionId String                   @map("sale_execution_id")
-  installmentNumber Int                    @map("installment_number")
-  dueDate         DateTime                 @map("due_date")
-  amountBob       Float                    @map("amount_bob")
-  paidAmountBob   Float                    @default(0) @map("paid_amount_bob")
-  status          PaymentInstallmentStatus @default(PENDING)
-  paidAt          DateTime?                @map("paid_at")
-  paymentMethod   PaymentMethod?           @map("payment_method")
-  paymentReference String?                 @map("payment_reference")
-  notes           String?
-  createdAt       DateTime                 @default(now()) @map("created_at")
-  updatedAt       DateTime                 @updatedAt @map("updated_at")
+  id                String                   @id @default(cuid())
+  saleExecutionId   String                   @map("sale_execution_id")
+  installmentNumber Int                      @map("installment_number")
+  dueDate           DateTime                 @map("due_date")
+  amountBob         Decimal                  @map("amount_bob") @db.Decimal(14, 2)
+  paidAmountBob     Decimal                  @default(0) @map("paid_amount_bob") @db.Decimal(14, 2)
+  status            PaymentInstallmentStatus @default(PENDING)
+  paidAt            DateTime?                @map("paid_at")
+  paymentMethod     PaymentMethod?           @map("payment_method")
+  paymentReference  String?                  @map("payment_reference")
+  notes             String?
+  createdAt         DateTime                 @default(now()) @map("created_at")
+  updatedAt         DateTime                 @updatedAt @map("updated_at")
 
   saleExecution  SaleExecution       @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
   paymentRecords SalePaymentRecord[]
@@ -1006,15 +1367,15 @@ model SalePaymentInstallment {
 }
 
 model SalePaymentRecord {
-  id              String        @id @default(cuid())
-  saleExecutionId String        @map("sale_execution_id")
-  installmentId   String?       @map("installment_id")
-  amountBob       Float         @map("amount_bob")
-  paymentMethod   PaymentMethod @map("payment_method")
-  paymentReference String?      @map("payment_reference")
-  paidAt          DateTime      @map("paid_at")
-  notes           String?
-  createdAt       DateTime      @default(now()) @map("created_at")
+  id               String        @id @default(cuid())
+  saleExecutionId  String        @map("sale_execution_id")
+  installmentId    String?       @map("installment_id")
+  amountBob        Decimal       @map("amount_bob") @db.Decimal(14, 2)
+  paymentMethod    PaymentMethod @map("payment_method")
+  paymentReference String?       @map("payment_reference")
+  paidAt           DateTime      @map("paid_at")
+  notes            String?
+  createdAt        DateTime      @default(now()) @map("created_at")
 
   saleExecution SaleExecution           @relation(fields: [saleExecutionId], references: [id], onDelete: Cascade)
   installment   SalePaymentInstallment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
@@ -1025,19 +1386,22 @@ model SalePaymentRecord {
 }
 
 model BatchCostSnapshot {
-  id                   String   @id @default(cuid())
-  farmId               String   @map("farm_id")
-  batchId              String   @map("batch_id")
-  saleExecutionLineId  String   @unique @map("sale_execution_line_id")
-  foodCostBob          Float    @default(0) @map("food_cost_bob")
-  medicineCostBob      Float    @default(0) @map("medicine_cost_bob")
-  foodKg               Float    @default(0) @map("food_kg")
-  medicineUnits        Float    @default(0) @map("medicine_units")
-  revenueBob           Float    @map("revenue_bob")
-  marginBob            Float    @map("margin_bob")
-  marginPerHeadBob     Float?   @map("margin_per_head_bob")
-  marginPerKgBob       Float?   @map("margin_per_kg_bob")
-  computedAt           DateTime @default(now()) @map("computed_at")
+  id                  String   @id @default(cuid())
+  farmId              String   @map("farm_id")
+  batchId             String   @map("batch_id")
+  saleExecutionLineId String   @unique @map("sale_execution_line_id")
+  foodCostBob         Decimal  @default(0) @map("food_cost_bob") @db.Decimal(14, 2)
+  medicineCostBob     Decimal  @default(0) @map("medicine_cost_bob") @db.Decimal(14, 2)
+  foodKg              Float    @default(0) @map("food_kg")
+  medicineUnits       Float    @default(0) @map("medicine_units")
+  expenseCostBob      Decimal  @default(0) @map("expense_cost_bob") @db.Decimal(14, 2)
+  originCostBob       Decimal  @default(0) @map("origin_cost_bob") @db.Decimal(14, 2)
+  totalCostBob        Decimal  @default(0) @map("total_cost_bob") @db.Decimal(14, 2)
+  revenueBob          Decimal  @map("revenue_bob") @db.Decimal(14, 2)
+  marginBob           Decimal  @map("margin_bob") @db.Decimal(14, 2)
+  marginPerHeadBob    Decimal? @map("margin_per_head_bob") @db.Decimal(14, 4)
+  marginPerKgBob      Decimal? @map("margin_per_kg_bob") @db.Decimal(14, 4)
+  computedAt          DateTime @default(now()) @map("computed_at")
 
   farm              Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
   batch             AnimalBatch       @relation(fields: [batchId], references: [id], onDelete: Cascade)
@@ -1046,4 +1410,790 @@ model BatchCostSnapshot {
   @@index([farmId])
   @@index([batchId])
   @@map("batch_cost_snapshots")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// FINANZAS / CONTABILIDAD
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum SupplierType {
+  FEED
+  MEDICINE
+  GENETICS
+  SERVICES
+  EQUIPMENT
+  TRANSPORT
+  OTHER
+}
+
+/**
+ * Condición de pago: contado o crédito.
+ */
+enum PaymentTerms {
+  CASH
+  CREDIT
+}
+
+enum PurchaseStatus {
+  DRAFT
+  RECEIVED
+  CANCELLED
+}
+
+enum PurchaseCategory {
+  FEED
+  MEDICINE
+  GENETICS
+  EQUIPMENT
+  SERVICES
+  OTHER
+}
+
+/**
+ * Rubro contable del gasto operativo (no ligado a inventario).
+ */
+enum ExpenseType {
+  PAYROLL
+  UTILITIES
+  TRANSPORT
+  MAINTENANCE
+  TAXES
+  RENT
+  FINANCIAL
+  VETERINARY
+  ADMIN
+  OTHER
+}
+
+enum CashAccountType {
+  CASH
+  BANK
+}
+
+enum CashDirection {
+  IN
+  OUT
+}
+
+enum CashSource {
+  SALE_PAYMENT
+  PURCHASE_PAYMENT
+  EXPENSE
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT
+  OTHER
+}
+
+enum PayableStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+model Supplier {
+  id           String       @id @default(cuid())
+  farmId       String       @map("farm_id")
+  name         String
+  legalName    String?      @map("legal_name")
+  nit          String?
+  supplierType SupplierType @map("supplier_type")
+  contactName  String?      @map("contact_name")
+  phone        String?
+  email        String?
+  address      String?
+  city         String?
+  defaultTerms PaymentTerms @default(CASH) @map("default_terms")
+  creditDays   Int          @default(0) @map("credit_days")
+  notes        String?
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  farm      Farm       @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  purchases Purchase[]
+  expenses  Expense[]
+
+  @@index([farmId])
+  @@index([farmId, isActive])
+  @@map("suppliers")
+}
+
+model Purchase {
+  id                   String           @id @default(cuid())
+  farmId               String           @map("farm_id")
+  supplierId           String           @map("supplier_id")
+  cashAccountId        String?          @map("cash_account_id")
+  category             PurchaseCategory
+  status               PurchaseStatus   @default(DRAFT)
+  documentNumber       String?          @map("document_number")
+  invoiceNumber        String?          @map("invoice_number")
+  /// Código de autorización / CUF de la factura del proveedor (Libro de Compras).
+  invoiceAuthCode      String?          @map("invoice_auth_code")
+  /// Importes de la factura que no dan crédito fiscal (ICE, IEHD, tasas, exentos).
+  invoiceNonTaxableBob Decimal          @default(0) @map("invoice_non_taxable_bob") @db.Decimal(14, 2)
+  purchasedAt          DateTime         @map("purchased_at")
+  terms                PaymentTerms     @default(CASH)
+  creditDays           Int              @default(0) @map("credit_days")
+  installmentCount     Int              @default(1) @map("installment_count")
+  subtotalBob          Decimal          @default(0) @map("subtotal_bob") @db.Decimal(14, 2)
+  discountBob          Decimal          @default(0) @map("discount_bob") @db.Decimal(14, 2)
+  taxBob               Decimal          @default(0) @map("tax_bob") @db.Decimal(14, 2)
+  totalBob             Decimal          @default(0) @map("total_bob") @db.Decimal(14, 2)
+  paidBob              Decimal          @default(0) @map("paid_bob") @db.Decimal(14, 2)
+  appliesToStock       Boolean          @default(true) @map("applies_to_stock")
+  warehouseId          String?          @map("warehouse_id") // almacén donde ingresa la compra
+  notes                String?
+  createdById          String?          @map("created_by_id")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  farm          Farm                 @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  supplier      Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  cashAccount   CashAccount?         @relation(fields: [cashAccountId], references: [id], onDelete: SetNull)
+  warehouse     Warehouse?           @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  createdBy     User?                @relation("PurchaseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  lines         PurchaseLine[]
+  installments  PayableInstallment[]
+  payments      PurchasePayment[]
+  cashMovements CashMovement[]
+
+  @@index([farmId])
+  @@index([farmId, status])
+  @@index([farmId, purchasedAt])
+  @@index([supplierId])
+  @@map("purchases")
+}
+
+model PurchaseLine {
+  id          String  @id @default(cuid())
+  purchaseId  String  @map("purchase_id")
+  itemId      String? @map("item_id")
+  description String
+  quantity    Float
+  unit        String  @default("u")
+  unitCostBob Decimal @map("unit_cost_bob") @db.Decimal(14, 4)
+  totalBob    Decimal @map("total_bob") @db.Decimal(14, 2)
+  /**
+   * Kg por bolsa cuando la línea genera bolsas de alimento.
+   */
+  bagWeightKg Float?  @map("bag_weight_kg")
+
+  purchase Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([purchaseId])
+  @@index([itemId])
+  @@map("purchase_lines")
+}
+
+model PayableInstallment {
+  id                String        @id @default(cuid())
+  farmId            String        @map("farm_id")
+  purchaseId        String        @map("purchase_id")
+  installmentNumber Int           @map("installment_number")
+  dueDate           DateTime      @map("due_date")
+  amountBob         Decimal       @map("amount_bob") @db.Decimal(14, 2)
+  paidAmountBob     Decimal       @default(0) @map("paid_amount_bob") @db.Decimal(14, 2)
+  status            PayableStatus @default(PENDING)
+  paidAt            DateTime?     @map("paid_at")
+  notes             String?
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  farm     Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  purchase Purchase          @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  payments PurchasePayment[]
+
+  @@index([farmId])
+  @@index([purchaseId])
+  @@index([farmId, status])
+  @@map("payable_installments")
+}
+
+model PurchasePayment {
+  id               String        @id @default(cuid())
+  farmId           String        @map("farm_id")
+  purchaseId       String        @map("purchase_id")
+  installmentId    String?       @map("installment_id")
+  cashAccountId    String?       @map("cash_account_id")
+  amountBob        Decimal       @map("amount_bob") @db.Decimal(14, 2)
+  paymentMethod    PaymentMethod @map("payment_method")
+  paymentReference String?       @map("payment_reference")
+  paidAt           DateTime      @map("paid_at")
+  notes            String?
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  farm        Farm                @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  purchase    Purchase            @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  installment PayableInstallment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+  cashAccount CashAccount?        @relation(fields: [cashAccountId], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([purchaseId])
+  @@index([installmentId])
+  @@map("purchase_payments")
+}
+
+model Expense {
+  id                   String         @id @default(cuid())
+  farmId               String         @map("farm_id")
+  supplierId           String?        @map("supplier_id")
+  cashAccountId        String?        @map("cash_account_id")
+  batchId              String?        @map("batch_id")
+  type                 ExpenseType
+  concept              String
+  amountBob            Decimal        @map("amount_bob") @db.Decimal(14, 2)
+  incurredAt           DateTime       @map("incurred_at")
+  terms                PaymentTerms   @default(CASH)
+  isPaid               Boolean        @default(true) @map("is_paid")
+  dueDate              DateTime?      @map("due_date")
+  paidAt               DateTime?      @map("paid_at")
+  paymentMethod        PaymentMethod? @map("payment_method")
+  documentRef          String?        @map("document_ref")
+  /// Factura recibida por el gasto (Libro de Compras): número, código de autorización/CUF y emisor si no hay proveedor.
+  invoiceNumber        String?        @map("invoice_number")
+  invoiceAuthCode      String?        @map("invoice_auth_code")
+  invoiceNit           String?        @map("invoice_nit")
+  invoiceName          String?        @map("invoice_name")
+  invoiceNonTaxableBob Decimal        @default(0) @map("invoice_non_taxable_bob") @db.Decimal(14, 2)
+  notes                String?
+  createdById          String?        @map("created_by_id")
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  farm          Farm           @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  supplier      Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  cashAccount   CashAccount?   @relation(fields: [cashAccountId], references: [id], onDelete: SetNull)
+  batch         AnimalBatch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  createdBy     User?          @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  cashMovements CashMovement[]
+
+  @@index([farmId])
+  @@index([farmId, incurredAt])
+  @@index([farmId, type])
+  @@index([batchId])
+  @@map("expenses")
+}
+
+model CashAccount {
+  id                String          @id @default(cuid())
+  farmId            String          @map("farm_id")
+  name              String
+  type              CashAccountType
+  currency          String          @default("BOB")
+  bankName          String?         @map("bank_name")
+  accountNumber     String?         @map("account_number")
+  openingBalanceBob Decimal         @default(0) @map("opening_balance_bob") @db.Decimal(14, 2)
+  balanceBob        Decimal         @default(0) @map("balance_bob") @db.Decimal(14, 2)
+  isDefault         Boolean         @default(false) @map("is_default")
+  isActive          Boolean         @default(true) @map("is_active")
+  notes             String?
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  farm             Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  movements        CashMovement[]
+  purchases        Purchase[]
+  purchasePayments PurchasePayment[]
+  expenses         Expense[]
+
+  @@index([farmId])
+  @@map("cash_accounts")
+}
+
+model CashMovement {
+  id              String         @id @default(cuid())
+  farmId          String         @map("farm_id")
+  cashAccountId   String         @map("cash_account_id")
+  direction       CashDirection
+  source          CashSource
+  amountBob       Decimal        @map("amount_bob") @db.Decimal(14, 2)
+  balanceAfterBob Decimal        @map("balance_after_bob") @db.Decimal(14, 2)
+  concept         String
+  occurredAt      DateTime       @map("occurred_at")
+  purchaseId      String?        @map("purchase_id")
+  expenseId       String?        @map("expense_id")
+  salePaymentId   String?        @map("sale_payment_id")
+  transferGroupId String?        @map("transfer_group_id")
+  paymentMethod   PaymentMethod? @map("payment_method")
+  reference       String?
+  createdById     String?        @map("created_by_id")
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  farm        Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cashAccount CashAccount @relation(fields: [cashAccountId], references: [id], onDelete: Cascade)
+  purchase    Purchase?   @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  expense     Expense?    @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  createdBy   User?       @relation("CashMovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([farmId, occurredAt])
+  @@index([cashAccountId])
+  @@map("cash_movements")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAREAS OPERATIVAS + NOTIFICACIONES PUSH
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TaskType {
+  FEEDING
+  VACCINATION
+  WEIGHING
+  CLEANING
+  MOVE
+  INSEMINATION
+  WEANING
+  MAINTENANCE
+  OTHER
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+  WEB
+}
+
+model FarmTask {
+  id              String       @id @default(cuid())
+  farmId          String       @map("farm_id")
+  title           String
+  description     String?
+  type            TaskType     @default(OTHER)
+  priority        TaskPriority @default(NORMAL)
+  status          TaskStatus   @default(PENDING)
+  dueDate         DateTime?    @map("due_date")
+  assignedToId    String?      @map("assigned_to_id")
+  createdById     String?      @map("created_by_id")
+  penId           String?      @map("pen_id")
+  batchId         String?      @map("batch_id")
+  animalId        String?      @map("animal_id")
+  /// Producto sugerido (vacuna/medicamento del protocolo sanitario): al completar se registra el tratamiento.
+  inventoryItemId String?      @map("inventory_item_id")
+  completedAt     DateTime?    @map("completed_at")
+  completionNotes String?      @map("completion_notes")
+  /**
+   * Recurrencia simple en días; null = tarea única.
+   */
+  recurrenceDays  Int?         @map("recurrence_days")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  farm          Farm           @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  assignedTo    User?          @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy     User?          @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  pen           Pen?           @relation(fields: [penId], references: [id], onDelete: SetNull)
+  batch         AnimalBatch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  animal        Animal?        @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([farmId, status])
+  @@index([assignedToId])
+  @@index([assignedToId, status])
+  @@index([farmId, dueDate])
+  @@map("farm_tasks")
+}
+
+model DeviceToken {
+  id         String         @id @default(cuid())
+  userId     String         @map("user_id")
+  token      String         @unique
+  platform   DevicePlatform
+  deviceName String?        @map("device_name")
+  isActive   Boolean        @default(true) @map("is_active")
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+model NotificationLog {
+  id        String   @id @default(cuid())
+  farmId    String   @map("farm_id")
+  userId    String?  @map("user_id")
+  title     String
+  body      String
+  data      Json?
+  alertId   String?  @map("alert_id")
+  delivered Boolean  @default(false)
+  error     String?
+  sentAt    DateTime @default(now()) @map("sent_at")
+
+  farm Farm  @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([farmId])
+  @@index([userId])
+  @@map("notification_logs")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SaaS: PLANES, SUSCRIPCIONES Y FACTURACIÓN DE LA PLATAFORMA
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum PlanInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+}
+
+enum SubscriptionInvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  OVERDUE
+  VOID
+}
+
+model Plan {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  description String?
+  priceBob    Decimal      @map("price_bob") @db.Decimal(14, 2)
+  interval    PlanInterval @default(MONTHLY)
+  trialDays   Int          @default(14) @map("trial_days")
+  maxUsers    Int?         @map("max_users")
+  maxAnimals  Int?         @map("max_animals")
+  maxBarns    Int?         @map("max_barns")
+  /**
+   * Claves de módulos habilitados: ["sales","finance","reports"].
+   */
+  features    Json?
+  isActive    Boolean      @default(true) @map("is_active")
+  sortOrder   Int          @default(0) @map("sort_order")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  farmId             String             @unique @map("farm_id")
+  planId             String             @map("plan_id")
+  status             SubscriptionStatus @default(TRIALING)
+  startedAt          DateTime           @default(now()) @map("started_at")
+  trialEndsAt        DateTime?          @map("trial_ends_at")
+  currentPeriodStart DateTime           @map("current_period_start")
+  currentPeriodEnd   DateTime           @map("current_period_end")
+  cancelledAt        DateTime?          @map("cancelled_at")
+  suspendedAt        DateTime?          @map("suspended_at")
+  priceBob           Decimal            @map("price_bob") @db.Decimal(14, 2)
+  notes              String?
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  farm     Farm                  @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  plan     Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  invoices SubscriptionInvoice[]
+
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model SubscriptionInvoice {
+  id               String                    @id @default(cuid())
+  subscriptionId   String                    @map("subscription_id")
+  number           String                    @unique
+  status           SubscriptionInvoiceStatus @default(ISSUED)
+  periodStart      DateTime                  @map("period_start")
+  periodEnd        DateTime                  @map("period_end")
+  issuedAt         DateTime                  @map("issued_at")
+  dueDate          DateTime                  @map("due_date")
+  amountBob        Decimal                   @map("amount_bob") @db.Decimal(14, 2)
+  paidAmountBob    Decimal                   @default(0) @map("paid_amount_bob") @db.Decimal(14, 2)
+  paidAt           DateTime?                 @map("paid_at")
+  paymentMethod    PaymentMethod?            @map("payment_method")
+  paymentReference String?                   @map("payment_reference")
+  notes            String?
+  createdAt        DateTime                  @default(now()) @map("created_at")
+  updatedAt        DateTime                  @updatedAt @map("updated_at")
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@index([status])
+  @@map("subscription_invoices")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CALENDARIO SANITARIO (vacunas / desparasitaciones programadas)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum HealthTargetType {
+  MOTHER
+  BOAR
+  BATCH
+}
+
+enum HealthAnchor {
+  DAYS_AFTER_SERVICE
+  DAYS_BEFORE_FARROW
+  DAYS_AFTER_FARROW
+  DAYS_AFTER_WEANING
+  BATCH_AGE_DAYS
+  EVERY_N_DAYS
+}
+
+model HealthProtocol {
+  id              String           @id @default(cuid())
+  farmId          String           @map("farm_id")
+  name            String
+  targetType      HealthTargetType @map("target_type")
+  anchor          HealthAnchor
+  /// Días respecto al hito (o intervalo cuando el hito es EVERY_N_DAYS).
+  offsetDays      Int              @map("offset_days")
+  inventoryItemId String?          @map("inventory_item_id")
+  notes           String?
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId])
+  @@map("health_protocols")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// REPRODUCCIÓN AVANZADA: pérdidas, grupos de servicio, nodrizas
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum ReproLossType {
+  RETURN_TO_HEAT
+  ABORTION
+  NOT_PREGNANT
+  MOTHER_DEATH
+  OTHER
+}
+
+/// Grupo de servicio semanal: madres servidas la misma semana (paren y se destetan juntas).
+model ServiceGroup {
+  id        String   @id @default(cuid())
+  farmId    String   @map("farm_id")
+  code      String
+  startDate DateTime @map("start_date")
+  endDate   DateTime @map("end_date")
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  farm   Farm                @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cycles ReproductiveCycle[]
+
+  @@unique([farmId, code])
+  @@index([farmId])
+  @@map("service_groups")
+}
+
+/// Lechones pasados de una madre a otra (la que los recibe es la nodriza).
+model FosterTransfer {
+  id            String   @id @default(cuid())
+  farmId        String   @map("farm_id")
+  fromCycleId   String   @map("from_cycle_id")
+  toCycleId     String   @map("to_cycle_id")
+  count         Int
+  transferredAt DateTime @default(now()) @map("transferred_at")
+  notes         String?
+  userId        String?  @map("user_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  fromCycle ReproductiveCycle @relation("FosterFrom", fields: [fromCycleId], references: [id], onDelete: Cascade)
+  toCycle   ReproductiveCycle @relation("FosterTo", fields: [toCycleId], references: [id], onDelete: Cascade)
+
+  @@index([farmId])
+  @@index([fromCycleId])
+  @@index([toCycleId])
+  @@map("foster_transfers")
+}
+
+enum DemoRequestStatus {
+  NEW
+  CONTACTED
+  SCHEDULED
+  WON
+  DISCARDED
+}
+
+/// Solicitud de demo enviada desde la landing pública. La gestiona el SuperAdmin.
+model DemoRequest {
+  id          String            @id @default(cuid())
+  name        String
+  email       String
+  phone       String
+  farmName    String            @map("farm_name")
+  city        String?
+  /// Tamaño aproximado del plantel: "1-50", "51-200", "201-500", "500+".
+  herdSize    String?           @map("herd_size")
+  message     String?
+  status      DemoRequestStatus @default(NEW)
+  notes       String?
+  contactedAt DateTime?         @map("contacted_at")
+  ip          String?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("demo_requests")
+}
+
+/// Operaciones ya aplicadas por `Idempotency-Key` (reintentos de la app sin conexión). Se purgan a las 48 h.
+model IdempotencyKey {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  key        String
+  method     String
+  path       String
+  /// null mientras la operación se ejecuta; luego el código HTTP de la respuesta.
+  statusCode Int?     @map("status_code")
+  response   String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, method, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+/// Cada servicio/inseminación del celo (en IA se repite 2-3 veces). El ciclo guarda el primero.
+model CycleService {
+  id           String      @id @default(cuid())
+  farmId       String      @map("farm_id")
+  cycleId      String      @map("cycle_id")
+  serviceDate  DateTime    @map("service_date")
+  serviceType  ServiceType @map("service_type")
+  boarAnimalId String?     @map("boar_animal_id")
+  /// Código de la dosis o pajuela (IA).
+  doseCode     String?     @map("dose_code")
+  technician   String?
+  notes        String?
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  farm  Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cycle ReproductiveCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  boar  Animal?           @relation("CycleServiceBoar", fields: [boarAnimalId], references: [id], onDelete: SetNull)
+
+  @@index([cycleId])
+  @@index([farmId, serviceDate])
+  @@map("cycle_services")
+}
+
+/// Venta individual de un reproductor de descarte (madre o verraco).
+model AnimalSale {
+  id            String         @id @default(cuid())
+  farmId        String         @map("farm_id")
+  animalId      String         @unique @map("animal_id")
+  customerId    String?        @map("customer_id")
+  soldAt        DateTime       @map("sold_at")
+  weightKg      Float?         @map("weight_kg")
+  amountBob     Decimal        @map("amount_bob") @db.Decimal(14, 2)
+  paymentMethod PaymentMethod? @map("payment_method")
+  cashAccountId String?        @map("cash_account_id")
+  notes         String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  farm     Farm           @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  animal   Animal         @relation(fields: [animalId], references: [id], onDelete: Restrict)
+  customer Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  invoices SalesInvoice[]
+
+  @@index([farmId, soldAt])
+  @@map("animal_sales")
+}
+
+// ─── CONTABILIDAD (Bolivia) ──────────────────────────────────────────────────
+
+enum SalesInvoiceStatus {
+  VALID
+  VOIDED
+}
+
+/**
+ * Factura de venta emitida por la granja (en el SIAT o talonario): se registra aquí para el Libro de Ventas.
+ * El sistema no emite facturas electrónicas; solo lleva el registro.
+ */
+model SalesInvoice {
+  id              String             @id @default(cuid())
+  farmId          String             @map("farm_id")
+  customerId      String?            @map("customer_id")
+  saleExecutionId String?            @map("sale_execution_id")
+  animalSaleId    String?            @map("animal_sale_id")
+  invoiceNumber   String             @map("invoice_number")
+  authCode        String?            @map("auth_code")
+  issuedAt        DateTime           @map("issued_at")
+  buyerNit        String             @map("buyer_nit")
+  buyerComplement String?            @map("buyer_complement")
+  buyerName       String             @map("buyer_name")
+  totalBob        Decimal            @map("total_bob") @db.Decimal(14, 2)
+  discountBob     Decimal            @default(0) @map("discount_bob") @db.Decimal(14, 2)
+  /// Importes sin débito fiscal (ICE, IEHD, tasas, exentos, tasa cero).
+  nonTaxableBob   Decimal            @default(0) @map("non_taxable_bob") @db.Decimal(14, 2)
+  status          SalesInvoiceStatus @default(VALID)
+  voidedAt        DateTime?          @map("voided_at")
+  voidReason      String?            @map("void_reason")
+  notes           String?
+  createdById     String?            @map("created_by_id")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  farm          Farm           @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  saleExecution SaleExecution? @relation(fields: [saleExecutionId], references: [id], onDelete: SetNull)
+  animalSale    AnimalSale?    @relation(fields: [animalSaleId], references: [id], onDelete: SetNull)
+
+  @@index([farmId, issuedAt])
+  @@index([saleExecutionId])
+  @@map("sales_invoices")
+}
+
+/**
+ * Mes contable cerrado: no se registran ni cambian compras, gastos, movimientos de caja, ventas ni facturas
+ * con fecha en ese mes. `summary` guarda la foto del resultado, IVA y saldos al cerrar.
+ */
+model AccountingPeriod {
+  id           String    @id @default(cuid())
+  farmId       String    @map("farm_id")
+  year         Int
+  month        Int
+  closedAt     DateTime? @map("closed_at")
+  closedById   String?   @map("closed_by_id")
+  reopenedAt   DateTime? @map("reopened_at")
+  reopenedById String?   @map("reopened_by_id")
+  reopenReason String?   @map("reopen_reason")
+  summary      Json?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@unique([farmId, year, month])
+  @@map("accounting_periods")
 }

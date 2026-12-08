@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const tabs = [
+  { label: "Plano", href: "/configuracion/infraestructura/plano" },
   { label: "Ambientes", href: "/configuracion/infraestructura/ambientes" },
   { label: "Galpones", href: "/configuracion/infraestructura/galpones" },
   { label: "Jaulas", href: "/configuracion/infraestructura/jaulas" },

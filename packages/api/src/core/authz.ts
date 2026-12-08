@@ -1,4 +1,5 @@
 import { prisma } from "@greeet/database";
+import { getFarmAccess } from "./access.js";
 
 export async function loadSessionUser(userId: string) {
   return prisma.user.findUnique({
@@ -26,38 +27,16 @@ export async function assertSuperAdmin(userId: string) {
   return u;
 }
 
-export async function assertFarmAdmin(userId: string, farmId: string) {
-  const m = await prisma.farmMembership.findFirst({
-    where: {
-      userId,
-      farmId,
-      isActive: true,
-      role: "FARM_ADMIN",
-    },
-  });
-  if (!m) {
-    const err = new Error("FORBIDDEN_FARM_ADMIN") as Error & { status: number };
-    err.status = 403;
-    throw err;
-  }
-  return m;
-}
-
-/** Active JWT farm must match `farmId` in the URL; SuperAdmin must not use these tenant routes. */
+/**
+ * La granja activa del JWT debe coincidir con la de la URL y el usuario debe ser miembro activo.
+ * El superadmin no usa estas rutas. La pertenencia sale del caché de accesos (15 s, se invalida al cambiar
+ * miembros o roles), así que normalmente no cuesta ninguna consulta a la base.
+ */
 export async function assertFarmTenant(
   claims: { sub: string; platformLevel: string | null; activeFarmId: string | null },
   farmId: string,
 ) {
-  const user = await prisma.user.findUnique({
-    where: { id: claims.sub },
-    select: { id: true, platformLevel: true },
-  });
-  if (!user) {
-    const err = new Error("UNAUTHORIZED") as Error & { status: number };
-    err.status = 401;
-    throw err;
-  }
-  if (user.platformLevel === "superadmin") {
+  if (claims.platformLevel === "superadmin") {
     const err = new Error("SUPERADMIN_NO_TENANT_ROUTE") as Error & { status: number };
     err.status = 403;
     throw err;
@@ -67,13 +46,11 @@ export async function assertFarmTenant(
     err.status = 403;
     throw err;
   }
-  const m = await prisma.farmMembership.findFirst({
-    where: { userId: user.id, farmId, isActive: true },
-  });
-  if (!m) {
+  const access = await getFarmAccess(claims.sub, farmId);
+  if (!access) {
     const err = new Error("NOT_MEMBER") as Error & { status: number };
     err.status = 403;
     throw err;
   }
-  return { user, membership: m };
+  return { membershipId: access.membershipId };
 }

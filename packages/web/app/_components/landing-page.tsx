@@ -1,658 +1,998 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  BarChart3, Package, Heart, Bell, ShoppingCart, Archive,
-  ArrowRight, ChevronDown, Check, Building2, MapPin, Layers,
+  ArrowRight, Baby, Bell, BellRing, Boxes, Building2, CalendarCheck, CalendarHeart, Check, ChevronDown,
+  CloudOff, DoorOpen, Grid3x3, HeartPulse, LayoutDashboard, MapPin, MessageCircle, Monitor, PiggyBank,
+  RefreshCw, Rocket, Scale, ShieldCheck, ShoppingCart, Smartphone, Sprout, Stethoscope, Syringe, Truck,
+  Video, Warehouse, Wheat,
 } from "lucide-react";
 
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { persistAccessToken } from "@/lib/auth-storage";
-import { apiFetch } from "@/lib/api";
+import { Logo, LogoMark } from "@/components/brand/logo";
 
-function useReveal(threshold = 0.1) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } },
-      { threshold },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, visible };
+import { DemoDialog } from "./landing/demo-dialog";
+import { Farm3D } from "./landing/farm-3d";
+import { useCountUp, useInView, useScrollProgress } from "./landing/hooks";
+import { LoginDialog } from "./landing/login-dialog";
+import { PhonePreview, WebPreview } from "./landing/previews";
+import "./landing/landing.css";
+
+/* ─── Contenido ─────────────────────────────────────────────── */
+
+const SALES_WHATSAPP = "59167749450";
+const WHATSAPP_URL = `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más sobre Laurë para mi granja.")}`;
+
+const ROTATING = ["bajo control.", "en tu celular.", "sin cuadernos.", "al día."];
+
+const MODULES = [
+  "Reproducción", "Partos y destetes", "Lotes", "Sanidad", "Alimentación", "Almacenes",
+  "Ventas", "Cobranzas", "Finanzas", "Tareas", "Mapa 3D", "Reportes",
+];
+
+const FLOW = [
+  { icon: HeartPulse, name: "Servicio", meta: "Día 0" },
+  { icon: CalendarHeart, name: "Gestación", meta: "114 días" },
+  { icon: Baby, name: "Parto", meta: "Camada registrada" },
+  { icon: Sprout, name: "Lactancia", meta: "21–28 días" },
+  { icon: DoorOpen, name: "Destete", meta: "Nace el lote" },
+  { icon: Scale, name: "Recría", meta: "Pesajes" },
+  { icon: Wheat, name: "Engorde", meta: "Conversión" },
+  { icon: Truck, name: "Venta", meta: "Despacho y cobro" },
+];
+
+const LEVELS = [
+  { icon: Building2, name: "Granja", desc: "Cada granja con sus usuarios, roles y configuración. Multi-granja desde una sola cuenta." },
+  { icon: Warehouse, name: "Galpón", desc: "La estructura física: capacidad, estado y ubicación de cada galpón." },
+  { icon: MapPin, name: "Ambiente", desc: "Maternidad, recría, engorde, cuarentena. Las alertas se adaptan al uso." },
+  { icon: Grid3x3, name: "Jaula", desc: "La unidad mínima, con su animal o lote y el historial completo de ocupación." },
+];
+
+const DEMO_STEPS = [
+  { icon: CalendarCheck, title: "Pides tu demo", desc: "Completas el formulario en un minuto. Te escribimos para coordinar día y hora." },
+  { icon: Video, title: "Te lo mostramos", desc: "Recorremos el sistema con el flujo de tu granja: tus galpones, tus fases, tus ventas." },
+  { icon: Rocket, title: "Empiezas a usarlo", desc: "Configuramos tu granja y tu equipo arranca con la app en el galpón." },
+];
+
+const FAQ = [
+  {
+    q: "¿Qué es Laurë?",
+    a: "Es un sistema para administrar granjas porcinas: reproducción, partos, destetes, lotes, sanidad, alimento, almacenes, ventas y finanzas. Tiene un panel web para la oficina y una app para el personal del galpón.",
+  },
+  {
+    q: "¿Necesito instalar algo o comprar equipos?",
+    a: "No. El panel funciona desde el navegador de cualquier computadora y la app se instala en celulares Android o iPhone. No necesitas servidores ni equipos especiales.",
+  },
+  {
+    q: "¿Funciona si en el galpón no hay señal?",
+    a: "Sí. La app guarda los registros en el teléfono cuando no hay conexión y los sincroniza sola en cuanto vuelve la señal.",
+  },
+  {
+    q: "¿Sirve para una granja pequeña?",
+    a: "Sí. Laurë se adapta a tu estructura: puedes empezar con pocas madres y un galpón, y crecer agregando galpones, usuarios o más granjas.",
+  },
+  {
+    q: "¿Cuánto cuesta?",
+    a: "Trabajamos con planes mensuales o anuales según el tamaño de tu granja y los módulos que necesites. En la demo te recomendamos el plan que te conviene.",
+  },
+  {
+    q: "¿Mi personal puede usarlo aunque no sepa mucho de tecnología?",
+    a: "Sí. La app está pensada para el trabajo en campo: botones grandes, pocos pasos y tareas del día claras. Cada persona ve solo lo que le corresponde según su rol.",
+  },
+  {
+    q: "¿Puedo manejar varias granjas?",
+    a: "Sí. Desde una misma cuenta puedes cambiar entre granjas; cada una tiene su infraestructura, su personal y sus reportes por separado.",
+  },
+  {
+    q: "¿Mis datos están seguros?",
+    a: "Cada granja solo ve su propia información y el acceso se controla con usuarios, roles y permisos. Todo registro queda con fecha, hora y responsable.",
+  },
+  {
+    q: "¿Cómo es la demo?",
+    a: "Es una reunión corta, por videollamada o presencial, donde te mostramos el sistema funcionando con el flujo de tu granja y resolvemos tus dudas. No tiene costo ni compromiso.",
+  },
+];
+
+/* ─── Piezas ────────────────────────────────────────────────── */
+
+function Reveal({ children, delay = 0, className = "", as: Tag = "div" }: { children: ReactNode; delay?: number; className?: string; as?: "div" | "li" }) {
+  const { ref, inView } = useInView<HTMLDivElement>();
+  return (
+    <Tag
+      ref={ref as never}
+      className={`lp-reveal ${inView ? "is-in" : ""} ${className}`}
+      style={{ ["--d" as string]: `${delay}ms` } as CSSProperties}
+    >
+      {children}
+    </Tag>
+  );
 }
 
-const rv = (visible: boolean, delay = 0) =>
-  `transition-all duration-700 ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}` +
-  (delay ? ` delay-[${delay}ms]` : "");
-
-/* ─── Data ─────────────────────────────────────────────────────── */
-
-const FEATURES = [
-  { icon: Package,   title: "Gestión de lotes",       desc: "Control completo desde el destete hasta la venta. Trazabilidad en cada etapa productiva sin papel." },
-  { icon: Heart,     title: "Control reproductivo",    desc: "Ciclos, servicios, gestaciones y partos. El sistema calcula fechas y lanza alertas automáticas." },
-  { icon: Bell,      title: "Alertas inteligentes",    desc: "Notificaciones proactivas de partos esperados, vacunas vencidas y tratamientos en curso." },
-  { icon: BarChart3, title: "Reportes y analítica",    desc: "Indicadores de productividad, mortalidad y conversión alimenticia en tiempo real." },
-  { icon: Archive,   title: "Inventario y almacén",    desc: "Control de insumos, medicamentos y alimentos con trazabilidad de consumo por lote." },
-  { icon: ShoppingCart, title: "Ventas y clientes",   desc: "Pedidos, despachos, cobros y liquidaciones integradas al flujo productivo." },
-];
-
-const STATS = [
-  { value: "3.000+", label: "Reproductoras gestionadas" },
-  { value: "98.5%",  label: "Uptime garantizado" },
-  { value: "6",      label: "Módulos integrados" },
-  { value: "−40%",   label: "Tiempo en registros" },
-];
-
-const STEPS = [
-  { n: "01", title: "Configura tu granja",      desc: "Registra galpones, ambientes y jaulas. El sistema adapta los flujos a tu estructura física." },
-  { n: "02", title: "Registra tus animales",    desc: "Ingresa madres, verracos y lotes. Toda la trazabilidad queda centralizada desde el primer día." },
-  { n: "03", title: "Toma mejores decisiones",  desc: "Reportes y alertas en tiempo real para maximizar la productividad de tu granja." },
-];
-
-const WHY = [
-  "Interfaz móvil para uso en campo",
-  "Sin instalación, 100% en la nube",
-  "Soporte en español, respuesta en 24 h",
-  "Datos seguros con respaldo diario",
-];
-
-/* ─── Sub-components ─────────────────────────────────────────────── */
-
-/**
- * Frame de teléfono con placeholder.
- * Reemplaza `src` con el screenshot real de la app cuando esté listo.
- */
-function PhoneMockup({ label, src }: { label: string; src: string }) {
+function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
   return (
-    <div className="shrink-0 bg-[#0F0E0B] rounded-[36px] p-3 shadow-2xl ring-1 ring-white/10">
-      <div className="bg-[#1A1A18] rounded-[26px] overflow-hidden" style={{ width: 220, height: 460 }}>
-        {/* status bar */}
-        <div className="px-5 pt-3 pb-2 flex justify-between text-[8px] text-white/30">
-          <span>9:41</span><span>●●●</span>
-        </div>
-        {/* screenshot placeholder */}
-        <div className="relative mx-0" style={{ height: 404 }}>
-          <img
-            src={src}
-            alt={`Greeet app — ${label}`}
-            className="w-full h-full object-cover"
-            loading="lazy"
-          />
-          {/* label overlay */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-            <span className="text-white/20 text-xs uppercase tracking-widest">{label}</span>
-            <span className="text-white/10 text-[9px]">screenshot próximamente</span>
+    <p
+      className={`mb-5 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium ${
+        light ? "bg-white/15 text-white" : "bg-[#dcf2e0] text-[#138a4f]"
+      }`}
+    >
+      {children}
+    </p>
+  );
+}
+
+function DemoButton({ onClick, className = "", children = "Solicitar demo" }: { onClick: () => void; className?: string; children?: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`lp-shine group inline-flex items-center justify-center gap-2 rounded-xl bg-[#138a4f] font-semibold text-white transition-all hover:bg-[#0f7442] hover:shadow-[0_16px_36px_-14px_rgb(19_138_79/0.7)] active:scale-[0.98] ${className}`}
+    >
+      {children}
+      <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-1" />
+    </button>
+  );
+}
+
+function Rotator() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((n) => (n + 1) % ROTATING.length), 2600);
+    return () => clearInterval(id);
+  }, []);
+  const prev = (i - 1 + ROTATING.length) % ROTATING.length;
+  return (
+    <span className="lp-rotator">
+      {ROTATING.map((w, k) => (
+        <span key={w} data-state={k === i ? "in" : k === prev ? "out" : "idle"} className="whitespace-nowrap pr-2 text-[#119a55]">
+          {w}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function SplitWords({ text, delay = 0 }: { text: string; delay?: number }) {
+  return (
+    <>
+      {text.split(" ").map((w, k) => (
+        <span key={k} className="lp-word">
+          <span style={{ ["--d" as string]: `${delay + k * 90}ms` } as CSSProperties}>{w}&nbsp;</span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Tarjeta del bento con un halo suave que sigue al cursor. */
+function BentoCard({ className = "", children, delay = 0 }: { className?: string; children: ReactNode; delay?: number }) {
+  return (
+    <Reveal delay={delay} className={className}>
+      <div
+        className="lp-spot group flex h-full flex-col overflow-hidden rounded-[28px] border border-[#e4ded0] p-6 transition-shadow duration-500 hover:shadow-[0_30px_70px_-40px_rgb(21_40_30/0.35)]"
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+          e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+        }}
+      >
+        {children}
+      </div>
+    </Reveal>
+  );
+}
+
+function CardHead({ icon: Icon, title, desc }: { icon: React.ComponentType<{ className?: string }>; title: string; desc: string }) {
+  return (
+    <div>
+      <span className="mb-4 grid size-11 place-items-center rounded-2xl bg-[#dcf2e0] text-[#138a4f] transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110">
+        <Icon className="size-5" />
+      </span>
+      <h3 className="font-brand text-xl font-semibold tracking-[-0.02em]">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-[15px] leading-relaxed text-[#5e6b62]">{desc}</p>
+    </div>
+  );
+}
+
+function AlertStack() {
+  const items = [
+    { icon: CalendarHeart, t: "Parto esperado · Madre 07", s: "Hoy · Maternidad", c: "#e58a6e" },
+    { icon: Syringe, t: "Vacuna pendiente · L-10", s: "Mañana · 51 cerdos", c: "#119a55" },
+    { icon: DoorOpen, t: "Destete listo · Madre 12", s: "Día 24 de lactancia", c: "#3f6fb5" },
+    { icon: Wheat, t: "Stock bajo · Iniciador", s: "Quedan 4 días", c: "#c79a1e" },
+  ];
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setK((n) => n + 1), 2200);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="relative mt-6 h-[150px]">
+      {[0, 1, 2].map((slot) => {
+        const it = items[(k + slot) % items.length];
+        return (
+          <div
+            key={`${k + slot}`}
+            className="absolute inset-x-0 flex items-center gap-3 rounded-2xl border border-[#e4ded0] bg-white px-3.5 py-3 shadow-sm transition-all duration-700"
+            style={{
+              top: slot * 18,
+              transform: `scale(${1 - slot * 0.05})`,
+              zIndex: 3 - slot,
+              opacity: 1 - slot * 0.25,
+              animation: slot === 0 ? "lp-pop .6s cubic-bezier(.3,1.4,.5,1) both" : undefined,
+            }}
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg" style={{ background: `${it.c}22`, color: it.c }}>
+              <it.icon className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-medium">{it.t}</p>
+              <p className="text-[11px] text-[#5e6b62]">{it.s}</p>
+            </div>
+            <BellRing className="ml-auto size-3.5 text-[#5e6b62]" />
           </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function GestationRing() {
+  const { ref, inView } = useInView<HTMLDivElement>(0.4);
+  const day = Math.round(useCountUp(87, inView, 1800));
+  const C = 2 * Math.PI * 52;
+  return (
+    <div ref={ref} className="mt-8 grid items-center gap-8 sm:grid-cols-[auto_1fr]">
+      <div className="relative mx-auto size-40">
+        <svg viewBox="0 0 120 120" className="size-full -rotate-90">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#edf8ef" strokeWidth="10" />
+          <circle
+            cx="60" cy="60" r="52" fill="none" stroke="#119a55" strokeWidth="10" strokeLinecap="round"
+            strokeDasharray={C} strokeDashoffset={C * (1 - day / 114)}
+          />
+        </svg>
+        <div className="absolute inset-0 grid place-content-center text-center">
+          <p className="font-brand text-4xl font-semibold tracking-tight">{day}</p>
+          <p className="text-[11px] text-[#5e6b62]">de 114 días</p>
         </div>
-        {/* home bar */}
-        <div className="flex justify-center py-2">
-          <div className="w-12 h-0.5 bg-white/20 rounded-full" />
-        </div>
+      </div>
+      <div className="space-y-2.5">
+        {[
+          { t: "Servicio · Verraco V-03", d: "28 jul", done: true },
+          { t: "Confirmación de preñez", d: "18 ago", done: true },
+          { t: "Traslado a maternidad", d: "13 nov", done: false },
+          { t: "Parto estimado", d: "18 nov", done: false, hot: true },
+        ].map((e) => (
+          <div key={e.t} className="flex items-center gap-3 rounded-xl bg-[#f7f3e8] px-3 py-2.5">
+            <span className={`grid size-5 place-items-center rounded-full ${e.done ? "bg-[#119a55] text-white" : e.hot ? "bg-[#e58a6e]/20 ring-2 ring-[#e58a6e]" : "bg-black/5"}`}>
+              {e.done && <Check className="size-3" />}
+            </span>
+            <span className="text-[13px] font-medium">{e.t}</span>
+            <span className="ml-auto text-[12px] tabular-nums text-[#5e6b62]">{e.d}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-/** Navegación de infraestructura — árbol visual */
-function InfraMap() {
+function OfflineSync() {
+  const [online, setOnline] = useState(false);
+  useEffect(() => {
+    const id = setInterval(() => setOnline((v) => !v), 2800);
+    return () => clearInterval(id);
+  }, []);
   return (
-    <div className="font-mono text-xs select-none">
-      {/* Granja root */}
-      <div className="flex items-center gap-2 mb-3">
-        <Building2 className="size-4 text-[#2D5016]" />
-        <span className="font-semibold">Granja El Sauce</span>
+    <div className={`mt-6 flex items-center gap-3 rounded-2xl px-4 py-3 transition-colors duration-700 ${online ? "bg-[#dcf2e0]" : "bg-[#fbefd2]"}`}>
+      {online ? (
+        <RefreshCw className="size-4 animate-spin text-[#138a4f] [animation-duration:1.4s]" />
+      ) : (
+        <CloudOff className="size-4 text-[#8a5a00]" />
+      )}
+      <div>
+        <p className={`text-[13px] font-semibold ${online ? "text-[#138a4f]" : "text-[#8a5a00]"}`}>
+          {online ? "Señal recuperada · sincronizando" : "Sin señal en el galpón"}
+        </p>
+        <p className="text-[11px] text-[#5e6b62]">{online ? "5 registros enviados al servidor" : "5 registros guardados en el teléfono"}</p>
       </div>
-      {/* Galpones */}
+    </div>
+  );
+}
+
+function StockBars() {
+  const { ref, inView } = useInView<HTMLDivElement>(0.4);
+  return (
+    <div ref={ref} className="mt-6 space-y-3">
       {[
-        {
-          id: "G-01 Norte", cap: 120,
-          ambientes: [
-            { id: "Maternidad", jaulas: ["J-01 · Madre 04 — Gestante", "J-02 · Madre 07 — Lactando"] },
-            { id: "Cuarentena", jaulas: ["J-03 · Vacío"] },
-          ],
-        },
-        {
-          id: "G-02 Sur", cap: 80,
-          ambientes: [
-            { id: "Engorde A", jaulas: ["J-04 · Lote L-08 (42 cerdos)", "J-05 · Lote L-09 (38 cerdos)"] },
-          ],
-        },
-      ].map((galpon, gi, arr) => (
-        <div key={galpon.id} className="ml-3 mb-1">
-          <div className="flex items-center gap-1.5 mb-1">
-            <span className="text-[#888080]">{gi < arr.length - 1 ? "├" : "└"}──</span>
-            <Layers className="size-3 text-[#888080]" />
-            <span className="font-medium">{galpon.id}</span>
-            <span className="text-[#888080] ml-1">({galpon.cap} plazas)</span>
+        { n: "Almacén central · Iniciador", v: 72, c: "#119a55" },
+        { n: "Galpón Norte · Gestación", v: 46, c: "#7fae6a" },
+        { n: "Botiquín · Vacunas", v: 18, c: "#e58a6e" },
+      ].map((s, i) => (
+        <div key={s.n}>
+          <div className="mb-1 flex justify-between text-[12px]">
+            <span className="font-medium">{s.n}</span>
+            <span className="tabular-nums text-[#5e6b62]">{s.v}%</span>
           </div>
-          {galpon.ambientes.map((amb, ai, aarr) => (
-            <div key={amb.id} className="ml-6 mb-1">
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <span className="text-[#888080]">{ai < aarr.length - 1 ? "├" : "└"}──</span>
-                <MapPin className="size-3 text-[#888080]" />
-                <span>{amb.id}</span>
-              </div>
-              {amb.jaulas.map((j, ji, jarr) => (
-                <div key={j} className="ml-12 flex items-center gap-1.5 text-[#888080]">
-                  <span>{ji < jarr.length - 1 ? "├" : "└"}──</span>
-                  <span className="text-[11px]">{j}</span>
-                </div>
-              ))}
-            </div>
-          ))}
+          <div className="h-2 overflow-hidden rounded-full bg-[#edf8ef]">
+            <div
+              className="h-full rounded-full transition-[width] duration-[1400ms] ease-out"
+              style={{ width: inView ? `${s.v}%` : "0%", background: s.c, transitionDelay: `${i * 150}ms` }}
+            />
+          </div>
         </div>
       ))}
     </div>
   );
 }
 
-/** Browser frame con imagen placeholder — reemplazar src con screenshot real */
-function WebMockup() {
+function SalesSpark() {
+  const { ref, inView } = useInView<HTMLDivElement>(0.4);
   return (
-    <div className="bg-white rounded-xl overflow-hidden shadow-2xl border border-[#E8E2D8] w-full">
-      {/* browser chrome */}
-      <div className="bg-[#F2EDE5] px-4 py-2.5 flex items-center gap-3 border-b border-[#E8E2D8]">
-        <div className="flex gap-1.5">
-          {[0, 1, 2].map(i => (
-            <div key={i} className="w-2.5 h-2.5 rounded-full bg-[#E8E2D8]" />
-          ))}
-        </div>
-        <div className="flex-1 bg-white rounded text-[10px] text-[#888080] px-3 py-1">
-          greeet.app/dashboard
-        </div>
+    <div ref={ref} className={`mt-6 ${inView ? "is-in" : ""}`}>
+      <div className="flex items-baseline gap-2">
+        <span className="font-brand text-3xl font-semibold tracking-tight">Bs 184.200</span>
+        <span className="text-xs font-medium text-[#119a55]">+18% mes</span>
       </div>
-      {/* placeholder image — replace with real screenshot */}
-      <img
-        src="https://placehold.co/1200x500/faf8f3/c4b49a?text=Panel+Web+—+screenshot+próximamente"
-        alt="Panel web administrativo Greeet"
-        className="w-full object-cover"
-        loading="lazy"
-      />
+      <svg viewBox="0 0 300 80" className="mt-3 h-20 w-full overflow-visible">
+        <path d="M0 62 L30 58 L60 64 L90 46 L120 50 L150 34 L180 40 L210 24 L240 30 L270 14 L300 8 L300 80 L0 80Z" fill="#dcf2e0" className={`transition-opacity duration-1000 ${inView ? "opacity-70" : "opacity-0"}`} />
+        <path className="lp-draw" d="M0 62 L30 58 L60 64 L90 46 L120 50 L150 34 L180 40 L210 24 L240 30 L270 14 L300 8" fill="none" stroke="#119a55" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
     </div>
   );
 }
 
-/* ─── Main component ─────────────────────────────────────────────── */
+function Stat({ to, suffix = "", label }: { to: number; suffix?: string; label: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>(0.5);
+  const v = useCountUp(to, inView);
+  return (
+    <div ref={ref} className="border-t border-[#15281e]/10 pt-6">
+      <p className="font-brand text-5xl font-semibold tracking-[-0.04em] md:text-6xl">
+        {v.toFixed(0)}
+        <span className="text-[#119a55]">{suffix}</span>
+      </p>
+      <p className="mt-2 max-w-[16rem] text-sm text-[#5e6b62]">{label}</p>
+    </div>
+  );
+}
 
-interface Props { openLogin: boolean; redirectTo: string; }
+/** Capas de la estructura física, en 3D explotado. */
+function InfraLayers({ active, onHover }: { active: number; onHover: (i: number) => void }) {
+  const { ref, inView } = useInView<HTMLDivElement>(0.3);
+  const gap = inView ? 70 : 6;
+  return (
+    <div ref={ref} className="relative grid h-[460px] place-items-center sm:h-[520px]" style={{ perspective: 1600 }}>
+      <div className="lp-3d relative size-[300px] sm:size-[340px]" style={{ transform: "rotateX(60deg) rotateZ(-42deg) translateZ(-90px)" }}>
+        {LEVELS.map((lv, i) => {
+          const on = active === i;
+          return (
+            <div
+              key={lv.name}
+              onMouseEnter={() => onHover(i)}
+              className="absolute inset-0 cursor-pointer rounded-[28px] border transition-all duration-700"
+              style={{
+                transform: `translateZ(${i * gap}px) ${on ? "translateZ(16px)" : ""}`,
+                transitionDelay: inView ? `${i * 90}ms` : "0ms",
+                background: on ? "rgb(19 138 79 / 0.95)" : i === 0 ? "#c4e9cc" : "rgb(255 255 255 / 0.85)",
+                borderColor: on ? "#138a4f" : "rgb(21 40 30 / 0.12)",
+                boxShadow: on ? "0 30px 60px -20px rgb(19 138 79 / 0.55)" : "0 20px 40px -24px rgb(21 40 30 / 0.35)",
+              }}
+            >
+              <LayerArt level={i} on={on} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-export default function LandingPage({ openLogin, redirectTo }: Props) {
+function LayerArt({ level, on }: { level: number; on: boolean }) {
+  const ink = on ? "#f7f3e8" : "#138a4f";
+  const soft = on ? "rgb(247 243 232 / 0.25)" : "rgb(19 138 79 / 0.12)";
+  if (level === 0)
+    return (
+      <div className="absolute inset-6 grid grid-cols-3 grid-rows-3 gap-3">
+        {Array.from({ length: 9 }).map((_, k) => (
+          <div key={k} className="rounded-lg" style={{ background: [0, 1, 3, 4, 8].includes(k) ? soft : "transparent", border: `1.5px dashed ${soft}` }} />
+        ))}
+      </div>
+    );
+  if (level === 1)
+    return (
+      <div className="absolute inset-8 grid grid-cols-2 gap-4">
+        <div className="rounded-xl" style={{ border: `2px solid ${ink}`, opacity: 0.6 }} />
+        <div className="rounded-xl" style={{ border: `2px solid ${ink}`, opacity: 0.6 }} />
+      </div>
+    );
+  if (level === 2)
+    return (
+      <div className="absolute inset-8 grid grid-cols-3 grid-rows-2 gap-2.5">
+        {Array.from({ length: 6 }).map((_, k) => (
+          <div key={k} className="rounded-lg" style={{ background: k === 1 || k === 4 ? "#e58a6e" : soft }} />
+        ))}
+      </div>
+    );
+  return (
+    <div className="absolute inset-0 grid place-items-center">
+      <div className="grid size-28 place-items-center rounded-2xl" style={{ border: `2px solid ${ink}` }}>
+        <PiggyBank className="size-12" style={{ color: ink }} />
+      </div>
+    </div>
+  );
+}
+
+function FaqItem({ q, a, open, onToggle }: { q: string; a: string; open: boolean; onToggle: () => void }) {
+  return (
+    <div className={`rounded-2xl border transition-colors duration-300 ${open ? "border-[#138a4f]/20 bg-white" : "border-[#e4ded0] bg-white/60 hover:bg-white"}`}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left md:px-6 md:py-5">
+        <span className="font-brand text-[17px] font-semibold tracking-[-0.01em] md:text-lg">{q}</span>
+        <span className={`grid size-8 shrink-0 place-items-center rounded-full transition-all duration-300 ${open ? "rotate-180 bg-[#138a4f] text-white" : "bg-[#edf8ef] text-[#138a4f]"}`}>
+          <ChevronDown className="size-4" />
+        </span>
+      </button>
+      <div className={`grid transition-all duration-400 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+        <p className="overflow-hidden px-5 text-[15px] leading-relaxed text-[#5e6b62] md:px-6">
+          <span className="block pb-5">{a}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Página ────────────────────────────────────────────────── */
+
+interface Props { openLogin: boolean; openDemo?: boolean; redirectTo: string }
+
+export default function LandingPage({ openLogin, openDemo = false, redirectTo }: Props) {
   const [loginOpen, setLoginOpen] = useState(openLogin);
-  const [email, setEmail]       = useState("");
-  const [password, setPassword] = useState("");
+  const [demoOpen, setDemoOpen] = useState(openDemo);
   const [scrolled, setScrolled] = useState(false);
-  const router = useRouter();
+  const [surface, setSurface] = useState<"web" | "app">("web");
+  const [level, setLevel] = useState(2);
+  const [faqOpen, setFaqOpen] = useState(0);
 
-  const statsReveal    = useReveal();
-  const featuresReveal = useReveal();
-  const appReveal      = useReveal();
-  const webReveal      = useReveal();
-  const infraReveal    = useReveal();
-  const stepsReveal    = useReveal();
-  const quoteReveal    = useReveal();
-  const whyReveal      = useReveal();
-  const ctaReveal      = useReveal();
+  const { ref: flowRef, progress: flowProgress } = useScrollProgress<HTMLDivElement>();
+  const { ref: previewRef, progress: previewProgress } = useScrollProgress<HTMLDivElement>();
 
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 48);
+    const fn = () => setScrolled(window.scrollY > 40);
+    fn();
     window.addEventListener("scroll", fn, { passive: true });
     return () => window.removeEventListener("scroll", fn);
   }, []);
 
-  const login = useMutation({
-    mutationFn: async () => {
-      const res = await apiFetch("/auth/login", { method: "POST", json: { email, password } });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error((j as { error?: string }).error ?? "Error al iniciar sesión");
-      }
-      return res.json() as Promise<{ accessToken: string }>;
-    },
-    onSuccess: (data) => {
-      persistAccessToken(data.accessToken);
-      toast.success("Sesión iniciada");
-      setLoginOpen(false);
-      router.push(redirectTo || "/dashboard");
-      router.refresh();
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  const openLoginDialog = () => setLoginOpen(true);
+  const openDemoDialog = () => setDemoOpen(true);
 
-  const handleKey = (e: React.KeyboardEvent) => { if (e.key === "Enter") login.mutate(); };
+  // Etapa del flujo activa según el scroll.
+  const flowP = Math.min(1, Math.max(0, (flowProgress - 0.2) / 0.6));
+  const activeStage = Math.round(flowP * (FLOW.length - 1));
+  // Inclinación del preview: llega plano cuando el bloque está centrado.
+  const tilt = Math.max(0, 1 - previewProgress * 1.6);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#141210]" style={{ fontFamily: "var(--font-geist-mono)" }}>
-
+    <div className="lp min-h-screen overflow-x-clip">
       {/* ─── NAV ─── */}
-      <header className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${scrolled ? "bg-[#FAF8F3]/95 backdrop-blur-sm border-b border-[#E8E2D8]" : "bg-transparent"}`}>
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <span className={`text-base font-bold tracking-tight transition-colors ${scrolled ? "text-[#141210]" : "text-white"}`}>Greeet</span>
-          <nav className={`hidden md:flex items-center gap-7 text-sm transition-colors ${scrolled ? "text-[#666059]" : "text-white/70"}`}>
-            <a href="#features"      className="hover:text-[#141210] transition-colors">Funcionalidades</a>
-            <a href="#app"           className="hover:text-[#141210] transition-colors">La app</a>
-            <a href="#panel"         className="hover:text-[#141210] transition-colors">El panel</a>
-            <a href="#infraestructura" className="hover:text-[#141210] transition-colors">Infraestructura</a>
+      <header className="fixed inset-x-0 top-0 z-40 px-4 pt-4">
+        <div
+          className={`mx-auto flex h-14 max-w-6xl items-center justify-between rounded-2xl pl-4 pr-2 transition-all duration-500 ${
+            scrolled ? "border border-[#e4ded0] bg-white/85 shadow-[0_10px_40px_-20px_rgb(21_40_30/0.3)] backdrop-blur-xl" : "border border-transparent"
+          }`}
+        >
+          <a href="#top" aria-label="Laurë — inicio">
+            <Logo size={28} />
+          </a>
+          <nav className="hidden items-center gap-1 text-[14px] text-[#46564c] lg:flex">
+            {[
+              ["#flujo", "Cómo funciona"],
+              ["#modulos", "Módulos"],
+              ["#preview", "Web y app"],
+              ["#faq", "Preguntas"],
+            ].map(([href, label]) => (
+              <a key={href} href={href} className="rounded-lg px-3.5 py-2 transition-colors hover:bg-[#15281e]/5 hover:text-[#15281e]">
+                {label}
+              </a>
+            ))}
           </nav>
-          <button
-            onClick={() => setLoginOpen(true)}
-            className={`text-sm font-medium px-5 py-2 rounded-full border transition-all duration-200 ${scrolled ? "border-[#141210] text-[#141210] hover:bg-[#141210] hover:text-[#FAF8F3]" : "border-white/50 text-white hover:border-white hover:bg-white/10"}`}
-          >
-            Acceder
-          </button>
+          <div className="flex items-center gap-1">
+            <button onClick={openLoginDialog} className="hidden h-10 rounded-xl px-4 text-[14px] font-medium text-[#15281e] transition-colors hover:bg-[#15281e]/5 sm:block">
+              Ingresar
+            </button>
+            <DemoButton onClick={openDemoDialog} className="h-10 px-5 text-[14px]" />
+          </div>
         </div>
       </header>
 
       {/* ─── HERO ─── */}
-      <section className="relative h-screen min-h-[600px] flex flex-col items-center justify-center overflow-hidden">
-        {/* Cerdo blanco en granja — Unsplash */}
-        <img
-          src="https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=1920&q=80"
-          alt="Cerda en granja porcina"
-          fetchPriority="high"
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{ filter: "brightness(0.38)" }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/50" />
-        <div className="relative z-10 text-center px-6 max-w-4xl mx-auto">
-          <p className="text-[#C4B49A] text-[0.65rem] tracking-[0.3em] uppercase mb-6 animate-[fadeIn_0.8s_ease_both]">
-            Software de gestión porcina
-          </p>
-          <h1 className="text-5xl md:text-7xl font-bold text-white leading-[1.06] mb-6 animate-[fadeInUp_0.9s_ease_both]">
-            Toda tu granja.<br />
-            <span className="text-[#C4B49A]">Un solo sistema.</span>
-          </h1>
-          <p className="text-white/65 text-lg md:text-xl max-w-xl mx-auto mb-10 leading-relaxed animate-[fadeInUp_1s_0.15s_ease_both]">
-            Trazabilidad completa, alertas automáticas y reportes en tiempo real para granjas porcinas modernas.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center animate-[fadeInUp_1s_0.3s_ease_both]">
-            <button
-              onClick={() => setLoginOpen(true)}
-              className="group inline-flex items-center justify-center gap-2 bg-white text-[#141210] px-8 py-3.5 rounded-full font-semibold text-sm hover:bg-[#FAF8F3] transition-colors"
-            >
-              Acceder al panel
-              <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
-            </button>
-            <a
-              href="#features"
-              className="inline-flex items-center justify-center gap-2 text-white/80 px-8 py-3.5 rounded-full text-sm border border-white/25 hover:border-white/55 hover:text-white transition-all"
-            >
-              Ver funcionalidades
-            </a>
+      <section id="top" className="relative isolate overflow-hidden">
+        <div className="lp-furrows absolute inset-0 -z-10" />
+        <div className="absolute right-[-12%] top-[8%] -z-10 size-[760px] rounded-full bg-[#dcf2e0] max-lg:hidden" />
+        <div className="absolute right-[30%] top-[16%] -z-10 size-28 rounded-full bg-[#ebc66b]/70 max-lg:hidden" />
+
+        <div className="relative mx-auto grid min-h-[100svh] max-w-7xl items-center gap-4 px-5 pb-16 pt-32 lg:grid-cols-[1.05fr_1fr] lg:pb-10 lg:pt-24">
+          <div className="relative z-10">
+            <div className="lp-rise mb-7 inline-flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3.5 text-[13px] text-[#46564c] shadow-sm" style={{ animationDelay: "100ms" }}>
+              <span className="rounded-full bg-[#dcf2e0] px-2.5 py-0.5 text-[12px] font-semibold text-[#138a4f]">Nuevo</span>
+              App de campo que funciona sin señal
+            </div>
+
+            <h1 className="font-brand text-[clamp(2.75rem,7vw,5.6rem)] font-semibold leading-[0.98] tracking-[-0.045em]">
+              <SplitWords text="Tu granja porcina," delay={150} />
+              <br />
+              <span className="lp-word"><span style={{ ["--d" as string]: "450ms" } as CSSProperties}><Rotator /></span></span>
+            </h1>
+
+            <p className="lp-rise mt-7 max-w-lg text-lg leading-relaxed text-[#5e6b62]" style={{ animationDelay: "550ms" }}>
+              Deja el cuaderno y las planillas. Lleva madres, partos, lotes, sanidad, alimento y ventas en un solo sistema — desde la oficina y desde el galpón.
+            </p>
+
+            <div className="lp-rise mt-10 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: "700ms" }}>
+              <DemoButton onClick={openDemoDialog} className="h-14 px-8 text-[15px]">Solicitar una demo gratis</DemoButton>
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-[#15281e]/15 bg-white px-7 text-[15px] font-medium text-[#15281e] transition-colors hover:border-[#138a4f]/40"
+              >
+                <MessageCircle className="size-[18px] text-[#119a55]" />
+                Escríbenos por WhatsApp
+              </a>
+            </div>
+
+            <div className="lp-rise mt-12 flex flex-wrap gap-x-6 gap-y-3 text-[14px] text-[#5e6b62]" style={{ animationDelay: "850ms" }}>
+              {[
+                { icon: Monitor, t: "Panel web" },
+                { icon: Smartphone, t: "App Android / iOS" },
+                { icon: Building2, t: "Multi-granja" },
+                { icon: ShieldCheck, t: "Roles y permisos" },
+              ].map((c) => (
+                <span key={c.t} className="inline-flex items-center gap-2">
+                  <c.icon className="size-4 text-[#119a55]" /> {c.t}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Escena 3D */}
+          <div className="relative h-[380px] sm:h-[500px] lg:h-[640px]">
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 scale-[0.55] sm:scale-[0.75] lg:scale-[0.92]">
+              <Farm3D />
+            </div>
+
+            <div className="pointer-events-none absolute inset-0">
+              <div className="lp-pop absolute left-0 top-[12%] sm:left-[4%]" style={{ ["--d" as string]: "1500ms" } as CSSProperties}>
+                <div className="lp-float flex items-center gap-3 rounded-2xl bg-white p-3 pr-4 shadow-[0_20px_50px_-20px_rgb(21_40_30/0.35)]">
+                  <span className="relative grid size-9 place-items-center rounded-xl bg-[#e58a6e]/15 text-[#d06a4e]">
+                    <span className="lp-ping absolute inset-0 rounded-xl bg-[#e58a6e]/25" />
+                    <CalendarHeart className="relative size-4" />
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-semibold">Parto esperado hoy</p>
+                    <p className="text-[12px] text-[#5e6b62]">Madre 07 · Maternidad J-02</p>
+                  </div>
+                </div>
+              </div>
+              <div className="lp-pop absolute right-0 top-[62%] hidden sm:block" style={{ ["--d" as string]: "1750ms" } as CSSProperties}>
+                <div className="lp-float rounded-2xl bg-white p-3.5 shadow-[0_20px_50px_-20px_rgb(21_40_30/0.35)]" style={{ ["--d" as string]: "-2s" } as CSSProperties}>
+                  <p className="text-[12px] text-[#5e6b62]">Lote L-08 · Engorde</p>
+                  <p className="font-brand text-2xl font-semibold tracking-tight">98.4 <span className="text-sm text-[#5e6b62]">kg prom.</span></p>
+                  <div className="mt-2 flex h-8 items-end gap-1">
+                    {[30, 42, 50, 61, 70, 82, 96].map((h, k) => (
+                      <span key={k} className="w-3 rounded-sm" style={{ height: `${h}%`, background: k === 6 ? "#119a55" : "#dcf2e0" }} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="lp-pop absolute bottom-[6%] left-[8%]" style={{ ["--d" as string]: "2000ms" } as CSSProperties}>
+                <div className="lp-float flex items-center gap-2.5 rounded-full bg-white py-2 pl-2 pr-4 text-[13px] shadow-[0_20px_50px_-20px_rgb(21_40_30/0.35)]" style={{ ["--d" as string]: "-4s" } as CSSProperties}>
+                  <span className="grid size-6 place-items-center rounded-full bg-[#119a55] text-white">
+                    <Check className="size-3.5" />
+                  </span>
+                  Lote L-10 vacunado · 51 cerdos
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <a href="#stats" className="absolute bottom-8 left-1/2 -translate-x-1/2 text-white/40 hover:text-white/70 transition-colors animate-bounce" aria-label="Ir abajo">
-          <ChevronDown className="size-6" />
-        </a>
       </section>
 
-      {/* ─── STATS ─── */}
-      <section id="stats" className="border-b border-[#E8E2D8]">
-        <div ref={statsReveal.ref} className="max-w-6xl mx-auto px-6 py-16 grid grid-cols-2 md:grid-cols-4 gap-8">
-          {STATS.map((s, i) => (
-            <div
-              key={s.label}
-              className={`text-center transition-all duration-700 ${statsReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-5"}`}
-              style={{ transitionDelay: `${i * 90}ms` }}
-            >
-              <p className="text-3xl md:text-4xl font-bold tracking-tight mb-1">{s.value}</p>
-              <p className="text-xs text-[#888080] leading-snug">{s.label}</p>
+      {/* ─── MARQUESINA ─── */}
+      <div className="relative z-10 overflow-hidden border-y border-[#e4ded0] bg-white py-5">
+        <div className="lp-marquee">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="flex shrink-0 items-center" aria-hidden={dup === 1}>
+              {MODULES.map((m) => (
+                <span key={m} className="flex items-center font-brand text-2xl font-semibold tracking-[-0.03em] text-[#15281e] md:text-3xl">
+                  <span className="px-7">{m}</span>
+                  <LogoMark size={22} tile={false} />
+                </span>
+              ))}
             </div>
           ))}
         </div>
-      </section>
+      </div>
 
-      {/* ─── FEATURES ─── */}
-      <section id="features" className="py-24 md:py-32">
-        <div className="max-w-6xl mx-auto px-6">
-          <div
-            ref={featuresReveal.ref}
-            className={`mb-14 transition-all duration-700 ${featuresReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-          >
-            <p className="text-[0.65rem] tracking-[0.25em] uppercase text-[#888080] mb-3">Funcionalidades</p>
-            <h2 className="text-3xl md:text-4xl font-bold max-w-md leading-tight">
-              Todo lo que necesita una granja profesional
-            </h2>
-          </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#E8E2D8]">
-            {FEATURES.map((f, i) => (
-              <div
-                key={f.title}
-                className={`bg-[#FAF8F3] p-8 transition-all duration-700 ${featuresReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-                style={{ transitionDelay: `${i * 70}ms` }}
-              >
-                <f.icon className="size-5 mb-5 text-[#2D5016]" />
-                <h3 className="font-semibold mb-2 text-sm">{f.title}</h3>
-                <p className="text-xs text-[#888080] leading-relaxed">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── APP MÓVIL ─── */}
-      <section id="app" className="py-24 md:py-32 bg-[#0F0E0B] overflow-hidden">
-        <div className="max-w-6xl mx-auto px-6">
-          <div
-            ref={appReveal.ref}
-            className={`mb-14 transition-all duration-700 ${appReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-          >
-            <p className="text-[0.65rem] tracking-[0.25em] uppercase text-[#888080] mb-3">App móvil · Para gestionar en campo</p>
-            <h2 className="text-3xl md:text-4xl font-bold text-white leading-tight max-w-lg">
-              En manos del operario, donde ocurre todo
-            </h2>
-            <p className="text-white/45 mt-4 text-sm leading-relaxed max-w-md">
-              La app está diseñada para quien trabaja en el galpón: registra partos, movimientos, tratamientos y observaciones desde el celular, con o sin señal.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            {/* phones — 3 frames escalonados, más grandes */}
-            <div
-              className={`flex gap-4 items-end justify-center md:justify-start transition-all duration-700 delay-150 ${appReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"}`}
-            >
-              {/* Reemplaza cada src con el screenshot real de la app cuando esté listo */}
-              <div style={{ transform: "translateY(24px)" }}>
-                <PhoneMockup label="Alertas"   src="https://placehold.co/220x404/1a1a18/333333" />
-              </div>
-              <PhoneMockup label="Dashboard" src="https://placehold.co/220x404/1a1a18/333333" />
-              <div style={{ transform: "translateY(24px)" }} className="hidden sm:block">
-                <PhoneMockup label="Lotes"     src="https://placehold.co/220x404/1a1a18/333333" />
-              </div>
-            </div>
-
-            {/* feature list */}
-            <div
-              className={`space-y-8 transition-all duration-700 delay-300 ${appReveal.visible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-6"}`}
-            >
-              {[
-                { t: "Registro en campo",       d: "Partos, servicios, movimientos, bajas y observaciones desde el galpón, sin volver a la oficina." },
-                { t: "Alertas en tiempo real",   d: "El operario recibe notificaciones push de cada evento crítico: parto esperado, vacuna vencida, destete." },
-                { t: "Sin papel, sin errores",   d: "Elimina las planillas manuales. Cada registro queda en el historial con fecha, hora y responsable." },
-              ].map((item) => (
-                <div key={item.t}>
-                  <p className="text-white text-sm font-semibold mb-1.5">{item.t}</p>
-                  <p className="text-white/40 text-xs leading-relaxed">{item.d}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── PANEL WEB ─── */}
-      <section id="panel" className="py-24 md:py-32">
-        <div className="max-w-6xl mx-auto px-6">
-          <div
-            ref={webReveal.ref}
-            className={`mb-14 transition-all duration-700 ${webReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-          >
-            <p className="text-[0.65rem] tracking-[0.25em] uppercase text-[#888080] mb-3">Panel web · Para administrar la operación</p>
-            <h2 className="text-3xl md:text-4xl font-bold leading-tight max-w-lg">
-              El centro de comando del administrador
-            </h2>
-            <p className="text-[#666059] mt-4 text-sm leading-relaxed max-w-md">
-              El panel web es para quien toma decisiones: configura la infraestructura, gestiona usuarios y roles, revisa reportes y supervisa todo lo que ocurre en la granja.
-            </p>
-          </div>
-
-          <div className={`transition-all duration-700 delay-150 ${webReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
-            <WebMockup />
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8 mt-12">
-            {[
-              { icon: Building2, t: "Roles y operarios",         d: "Crea cuentas para cada operario con permisos específicos. El administrador ve todo; el operario, solo su área." },
-              { icon: BarChart3, t: "Reportes y exportación",    d: "Producción, mortalidad, conversión y ventas. Descarga en Excel o PDF para reportar a dirección o clientes." },
-              { icon: Layers,    t: "Configuración por granja",   d: "Cada granja tiene su propia infraestructura, flujos y usuarios. Multi-granja desde una sola cuenta." },
-            ].map((item, i) => (
-              <div
-                key={item.t}
-                className={`transition-all duration-700 ${webReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-                style={{ transitionDelay: `${i * 100 + 250}ms` }}
-              >
-                <item.icon className="size-5 mb-4 text-[#2D5016]" />
-                <h3 className="font-semibold text-sm mb-1">{item.t}</h3>
-                <p className="text-xs text-[#888080] leading-relaxed">{item.d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── INFRAESTRUCTURA / MAPA ─── */}
-      <section id="infraestructura" className="py-24 md:py-32 bg-[#F2EDE5]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div
-            ref={infraReveal.ref}
-            className={`mb-14 transition-all duration-700 ${infraReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-          >
-            <p className="text-[0.65rem] tracking-[0.25em] uppercase text-[#888080] mb-3">Infraestructura · Mapa</p>
-            <h2 className="text-3xl md:text-4xl font-bold leading-tight max-w-lg">
-              Tu granja organizada, nivel a nivel
-            </h2>
-            <p className="text-[#666059] mt-4 text-sm leading-relaxed max-w-md">
-              Modela la estructura física real de tu granja. Cada galpón, ambiente y jaula queda mapeado en el sistema.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-12 items-start">
-            {/* mapa árbol */}
-            <div
-              className={`bg-white rounded-2xl p-8 border border-[#E8E2D8] transition-all duration-700 ${infraReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-            >
-              <p className="text-xs text-[#888080] mb-5 uppercase tracking-widest">Vista de mapa</p>
-              <InfraMap />
-            </div>
-
-            {/* niveles explicados */}
-            <div
-              className={`space-y-8 transition-all duration-700 delay-150 ${infraReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-            >
-              {[
-                {
-                  icon: Building2,
-                  level: "Nivel 1",
-                  title: "Galpones",
-                  desc: "El contenedor físico principal. Cada galpón tiene capacidad, estado y ubicación. Puedes tener N galpones por granja.",
-                },
-                {
-                  icon: MapPin,
-                  level: "Nivel 2",
-                  title: "Ambientes",
-                  desc: "Subdivisiones del galpón por uso: Maternidad, Engorde, Cuarentena, Recría. El sistema adapta las alertas según el tipo.",
-                },
-                {
-                  icon: Layers,
-                  level: "Nivel 3",
-                  title: "Jaulas",
-                  desc: "La unidad mínima. Cada jaula tiene un animal o lote asignado, con trazabilidad completa de ocupación y eventos.",
-                },
-              ].map((item) => (
-                <div key={item.title} className="flex gap-5">
-                  <div className="shrink-0 w-8 h-8 bg-white border border-[#E8E2D8] rounded-lg flex items-center justify-center">
-                    <item.icon className="size-4 text-[#2D5016]" />
-                  </div>
-                  <div>
-                    <p className="text-[0.65rem] text-[#888080] uppercase tracking-widest mb-0.5">{item.level}</p>
-                    <h3 className="font-semibold text-sm mb-1">{item.title}</h3>
-                    <p className="text-xs text-[#888080] leading-relaxed">{item.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── HOW IT WORKS ─── */}
-      <section id="how" className="py-24 md:py-32">
-        <div className="max-w-6xl mx-auto px-6">
-          <div
-            ref={stepsReveal.ref}
-            className={`mb-14 transition-all duration-700 ${stepsReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-          >
-            <p className="text-[0.65rem] tracking-[0.25em] uppercase text-[#888080] mb-3">Proceso</p>
-            <h2 className="text-3xl md:text-4xl font-bold">Empieza en tres pasos</h2>
-          </div>
-          <div className="grid md:grid-cols-3 gap-12 md:gap-8">
-            {STEPS.map((step, i) => (
-              <div
-                key={step.n}
-                className={`transition-all duration-700 ${stepsReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-                style={{ transitionDelay: `${i * 110}ms` }}
-              >
-                <p className="text-6xl font-bold text-[#E0D9CE] mb-4 select-none leading-none">{step.n}</p>
-                <h3 className="font-semibold mb-2 text-sm">{step.title}</h3>
-                <p className="text-xs text-[#888080] leading-relaxed">{step.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── QUOTE / VISUAL BREAK ─── */}
-      <section className="relative h-[55vh] min-h-[340px] flex items-center justify-center overflow-hidden">
-        {/* Granja porcina con cerdos en pastizal — Unsplash */}
-        <img
-          src="https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?auto=format&fit=crop&w=1920&q=80"
-          alt="Cerdos en pastizal"
-          loading="lazy"
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{ filter: "brightness(0.3)" }}
-        />
-        <div
-          ref={quoteReveal.ref}
-          className={`relative z-10 max-w-2xl mx-auto px-6 text-center transition-all duration-1000 ${quoteReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
-        >
-          <p className="text-2xl md:text-3xl font-light text-white leading-relaxed mb-5">
-            "La información correcta, en el momento correcto, cambia cómo gestionas tu granja."
-          </p>
-          <p className="text-[#C4B49A] text-[0.65rem] tracking-[0.3em] uppercase">
-            Greeet · Porcicultura inteligente
-          </p>
-        </div>
-      </section>
-
-      {/* ─── WHY GREEET ─── */}
-      <section className="py-24 md:py-32 bg-[#F2EDE5]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div
-            ref={whyReveal.ref}
-            className="grid md:grid-cols-2 gap-16 items-center"
-          >
-            <div className={`transition-all duration-700 ${whyReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}>
-              <p className="text-[0.65rem] tracking-[0.25em] uppercase text-[#888080] mb-3">Por qué Greeet</p>
-              <h2 className="text-3xl md:text-4xl font-bold leading-tight mb-6">
-                Diseñado para la realidad latinoamericana
+      {/* ─── FLUJO ─── */}
+      <section id="flujo" className="relative py-28 md:py-40">
+        <div className="mx-auto max-w-7xl px-5">
+          <div className="grid gap-10 md:grid-cols-2 md:items-end">
+            <Reveal>
+              <Eyebrow>El ciclo completo</Eyebrow>
+              <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+                Del servicio a la venta, <span className="text-[#119a55]">sin perder el hilo.</span>
               </h2>
-              <p className="text-[#666059] leading-relaxed mb-8 text-sm">
-                No es un ERP genérico adaptado. Greeet nació específicamente para el ciclo productivo porcino: desde el celo de la madre hasta el despacho al cliente, con la lógica que necesita tu operación.
+            </Reveal>
+            <Reveal delay={120}>
+              <p className="max-w-md text-lg leading-relaxed text-[#5e6b62] md:ml-auto">
+                Laurë sigue a cada madre y a cada lote por todas las etapas. Calcula fechas, avisa lo que toca hacer y guarda la historia completa.
               </p>
-              <ul className="space-y-3">
-                {WHY.map((item, i) => (
-                  <li
-                    key={item}
-                    className={`flex items-center gap-3 text-sm transition-all duration-700 ${whyReveal.visible ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4"}`}
-                    style={{ transitionDelay: `${i * 80 + 200}ms` }}
-                  >
-                    <Check className="size-4 text-[#2D5016] shrink-0" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </Reveal>
+          </div>
 
-            {/* Cerdos en granja — Unsplash */}
-            <div className={`transition-all duration-700 delay-200 ${whyReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}>
-              <img
-                src="https://images.unsplash.com/photo-1561686780-3ecf7a83e70d?auto=format&fit=crop&w=900&q=80"
-                alt="Cerdos en granja"
-                loading="lazy"
-                className="w-full aspect-[4/3] object-cover rounded-2xl"
-              />
+          <div ref={flowRef} className="relative mt-20">
+            <div className="absolute left-0 right-0 top-[27px] hidden h-[3px] rounded-full bg-[#15281e]/[0.07] md:block">
+              <div className="h-full rounded-full bg-[#119a55] transition-[width] duration-300 ease-out" style={{ width: `${(activeStage / (FLOW.length - 1)) * 100}%` }} />
             </div>
+            <ol className="relative grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-4 md:grid-cols-8">
+              {FLOW.map((s, i) => {
+                const on = i <= activeStage;
+                const current = i === activeStage;
+                return (
+                  <li key={s.name} className="flex flex-col items-start md:items-center md:text-center">
+                    <span
+                      className={`relative grid size-14 place-items-center rounded-2xl border transition-all duration-500 ${
+                        on ? "border-[#138a4f] bg-[#138a4f] text-white" : "border-[#e4ded0] bg-white text-[#a3aba5]"
+                      } ${current ? "scale-110 shadow-[0_15px_35px_-12px_rgb(19_138_79/0.6)]" : ""}`}
+                    >
+                      {current && <span className="lp-ping absolute inset-0 rounded-2xl bg-[#119a55]/25" />}
+                      <s.icon className="relative size-5" />
+                    </span>
+                    <p className={`mt-4 font-brand text-lg font-semibold tracking-tight transition-colors ${on ? "text-[#15281e]" : "text-[#a3aba5]"}`}>{s.name}</p>
+                    <p className="text-[13px] text-[#5e6b62]">{s.meta}</p>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </div>
       </section>
 
-      {/* ─── CTA FINAL ─── */}
-      <section className="py-24 md:py-32 bg-[#0F0E0B]">
-        <div
-          ref={ctaReveal.ref}
-          className={`max-w-xl mx-auto px-6 text-center transition-all duration-700 ${ctaReveal.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-        >
-          <p className="text-[0.65rem] tracking-[0.3em] uppercase text-[#666059] mb-4">Empieza ahora</p>
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-4 leading-tight">
-            Gestiona tu granja con precisión
-          </h2>
-          <p className="text-white/45 mb-10 leading-relaxed text-sm">
-            Solicita acceso y transforma la operación de tu granja en días, no meses.
-          </p>
-          <button
-            onClick={() => setLoginOpen(true)}
-            className="group inline-flex items-center gap-2 bg-white text-[#0F0E0B] px-10 py-4 rounded-full font-semibold text-sm hover:bg-[#FAF8F3] transition-colors"
-          >
-            Acceder al panel
-            <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
-          </button>
+      {/* ─── MÓDULOS (bento) ─── */}
+      <section id="modulos" className="relative bg-[#efe9da] py-28 md:py-36">
+        <div className="mx-auto max-w-7xl px-5">
+          <Reveal className="mb-14 max-w-2xl">
+            <Eyebrow>Módulos</Eyebrow>
+            <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+              Hecho para el día a día de una granja porcina.
+            </h2>
+          </Reveal>
+
+          <div className="grid gap-4 lg:grid-cols-6">
+            <BentoCard className="lg:col-span-4 lg:row-span-2">
+              <CardHead
+                icon={HeartPulse}
+                title="Reproducción que se calcula sola"
+                desc="Registra el servicio y Laurë arma el calendario: confirmación, traslado a maternidad, parto estimado y destete."
+              />
+              <GestationRing />
+              <div className="mt-auto grid grid-cols-3 gap-3 pt-8">
+                {[
+                  { v: "12", l: "Nacidos vivos", s: "última camada" },
+                  { v: "11", l: "Destetados", s: "día 24" },
+                  { v: "7.2 kg", l: "Peso al destete", s: "promedio" },
+                ].map((m) => (
+                  <div key={m.l} className="rounded-2xl bg-[#f7f3e8] p-4">
+                    <p className="font-brand text-2xl font-semibold tracking-tight md:text-3xl">{m.v}</p>
+                    <p className="mt-1 text-[13px] font-medium">{m.l}</p>
+                    <p className="text-[11px] text-[#5e6b62]">{m.s}</p>
+                  </div>
+                ))}
+              </div>
+            </BentoCard>
+
+            <BentoCard className="lg:col-span-2" delay={100}>
+              <CardHead icon={Bell} title="Alertas y tareas" desc="Avisos al celular de la persona correcta, en el momento correcto." />
+              <AlertStack />
+            </BentoCard>
+
+            <BentoCard className="lg:col-span-2" delay={150}>
+              <CardHead icon={CloudOff} title="Funciona sin señal" desc="La app guarda todo en el teléfono y lo envía cuando vuelve la conexión." />
+              <OfflineSync />
+            </BentoCard>
+
+            <BentoCard className="lg:col-span-2" delay={100}>
+              <CardHead icon={Boxes} title="Almacenes" desc="Stock por almacén, transferencias, conteos y consumo por lote." />
+              <StockBars />
+            </BentoCard>
+
+            <BentoCard className="lg:col-span-2" delay={150}>
+              <CardHead icon={ShoppingCart} title="Ventas y finanzas" desc="Pedidos, despachos, cobros, caja y cuentas por pagar." />
+              <SalesSpark />
+            </BentoCard>
+
+            <BentoCard className="lg:col-span-2" delay={200}>
+              <CardHead icon={Stethoscope} title="Sanidad" desc="Calendario de vacunas, tratamientos y un asistente de diagnóstico." />
+              <div className="mt-6 flex flex-wrap gap-2">
+                {[
+                  { t: "Mycoplasma", s: "L-10 · mañana", c: "#119a55" },
+                  { t: "Circovirus", s: "L-11 · 3 días", c: "#3f6fb5" },
+                  { t: "Hierro", s: "Camada M-07 · hoy", c: "#e58a6e" },
+                  { t: "Desparasitación", s: "Recría · vie", c: "#c79a1e" },
+                ].map((v) => (
+                  <span key={v.t} className="inline-flex items-center gap-2 rounded-full border border-[#e4ded0] bg-white px-3 py-1.5 text-[12px]">
+                    <span className="size-2 rounded-full" style={{ background: v.c }} />
+                    <span className="font-medium">{v.t}</span>
+                    <span className="text-[#5e6b62]">{v.s}</span>
+                  </span>
+                ))}
+              </div>
+            </BentoCard>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── PREVIEW WEB + APP ─── */}
+      <section id="preview" className="relative isolate overflow-hidden bg-[#dcf2e0] py-28 md:py-40">
+        <div className="lp-furrows absolute inset-0 -z-10" />
+        <div className="mx-auto max-w-7xl px-5">
+          <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
+            <Reveal className="max-w-2xl">
+              <p className="mb-5 inline-flex rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#138a4f]">Una plataforma, dos herramientas</p>
+              <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+                La oficina decide. <span className="text-[#119a55]">El galpón registra.</span>
+              </h2>
+            </Reveal>
+            <Reveal delay={120}>
+              <div className="relative inline-flex rounded-xl bg-white p-1 text-sm shadow-sm">
+                <span
+                  className="absolute inset-y-1 w-[calc(50%-4px)] rounded-lg bg-[#138a4f] transition-transform duration-500 ease-[cubic-bezier(.7,0,.2,1)]"
+                  style={{ transform: surface === "web" ? "translateX(0)" : "translateX(100%)" }}
+                />
+                {(["web", "app"] as const).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setSurface(s)}
+                    className={`relative z-10 inline-flex w-36 items-center justify-center gap-2 rounded-lg py-2.5 font-medium transition-colors ${surface === s ? "text-white" : "text-[#46564c] hover:text-[#15281e]"}`}
+                  >
+                    {s === "web" ? <LayoutDashboard className="size-4" /> : <Smartphone className="size-4" />}
+                    {s === "web" ? "Panel web" : "App móvil"}
+                  </button>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+
+          <div ref={previewRef} className={`relative mt-16 ${previewProgress > 0.15 ? "is-in" : ""}`} style={{ perspective: 2000 }}>
+            <div
+              className="transition-[opacity,filter,transform] duration-700"
+              style={{
+                transform: `rotateX(${tilt * 22}deg) scale(${1 - tilt * 0.06})`,
+                transformOrigin: "50% 0%",
+                opacity: surface === "app" ? 0.4 : 1,
+                filter: surface === "app" ? "blur(2px)" : "none",
+              }}
+            >
+              <div className="mx-auto max-w-5xl md:mr-24 lg:mr-36">
+                <WebPreview />
+              </div>
+            </div>
+            <div
+              className="absolute bottom-[-60px] right-0 hidden transition-transform duration-700 ease-[cubic-bezier(.2,.8,.1,1)] md:block lg:right-4"
+              style={{ transform: `translateY(${tilt * 120}px) rotate(${surface === "app" ? 0 : 6}deg) scale(${surface === "app" ? 1.12 : 1})` }}
+            >
+              <PhonePreview offline={surface === "app"} />
+            </div>
+            <div className="mt-10 flex justify-center md:hidden">
+              <PhonePreview />
+            </div>
+          </div>
+
+          <div className="mt-28 grid gap-6 md:grid-cols-2">
+            {[
+              {
+                key: "web",
+                icon: LayoutDashboard,
+                title: "Panel web · para administrar",
+                items: ["Indicadores de producción al día", "Infraestructura, personal y permisos", "Ventas, finanzas y reportes", "Mapa 3D de galpones y jaulas"],
+              },
+              {
+                key: "app",
+                icon: Smartphone,
+                title: "App móvil · para el galpón",
+                items: ["Partos, pesajes, movimientos y bajas", "Tareas del día con avisos al celular", "Código QR en cada animal", "Registra sin señal, se sincroniza sola"],
+              },
+            ].map((col, i) => (
+              <Reveal key={col.key} delay={i * 120}>
+                <div
+                  onMouseEnter={() => setSurface(col.key as "web" | "app")}
+                  className={`h-full rounded-[28px] border p-7 transition-all duration-500 ${surface === col.key ? "border-[#138a4f]/25 bg-white shadow-[0_24px_60px_-36px_rgb(21_40_30/0.45)]" : "border-transparent bg-white/55"}`}
+                >
+                  <span className="mb-5 grid size-11 place-items-center rounded-2xl bg-[#138a4f] text-white">
+                    <col.icon className="size-5" />
+                  </span>
+                  <h3 className="font-brand text-2xl font-semibold tracking-[-0.02em]">{col.title}</h3>
+                  <ul className="mt-5 space-y-3">
+                    {col.items.map((it) => (
+                      <li key={it} className="flex items-center gap-3 text-[15px] text-[#46564c]">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#dcf2e0] text-[#138a4f]">
+                          <Check className="size-3" />
+                        </span>
+                        {it}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
+          <div className="mt-24 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat to={114} label="días de gestación seguidos y calculados por madre" />
+            <Stat to={12} label="módulos conectados en un mismo flujo" />
+            <Stat to={4} label="niveles para ordenar tu granja: granja → jaula" />
+            <Stat to={0} suffix=" cuadernos" label="todo queda registrado con fecha, hora y responsable" />
+          </div>
+        </div>
+      </section>
+
+      {/* ─── INFRAESTRUCTURA 3D ─── */}
+      <section id="granja" className="relative overflow-hidden py-28 md:py-36">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 lg:grid-cols-[1fr_1.1fr]">
+          <div>
+            <Reveal>
+              <Eyebrow>Tu granja, ordenada</Eyebrow>
+              <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+                Cada jaula tiene su lugar. <span className="text-[#119a55]">Y su historia.</span>
+              </h2>
+              <p className="mt-6 max-w-md text-lg leading-relaxed text-[#5e6b62]">
+                Arma la estructura real de tu granja y mírala en 3D. Sabes qué hay en cada jaula, qué está libre y qué toca limpiar.
+              </p>
+            </Reveal>
+            <ul className="mt-10 space-y-2">
+              {LEVELS.map((lv, i) => (
+                <Reveal key={lv.name} as="li" delay={i * 80}>
+                  <button
+                    onMouseEnter={() => setLevel(i)}
+                    onFocus={() => setLevel(i)}
+                    onClick={() => setLevel(i)}
+                    className={`flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition-all duration-300 ${level === i ? "border-[#e4ded0] bg-white shadow-[0_20px_50px_-30px_rgb(21_40_30/0.45)]" : "border-transparent hover:bg-white/60"}`}
+                  >
+                    <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${level === i ? "bg-[#138a4f] text-white" : "bg-[#15281e]/5 text-[#5e6b62]"}`}>
+                      <lv.icon className="size-[18px]" />
+                    </span>
+                    <span>
+                      <span className="flex items-center gap-2">
+                        <span className="text-[12px] tabular-nums text-[#a3aba5]">0{i + 1}</span>
+                        <span className="font-brand text-lg font-semibold tracking-tight">{lv.name}</span>
+                      </span>
+                      <span className={`grid transition-all duration-300 ${level === i ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+                        <span className="overflow-hidden text-sm leading-relaxed text-[#5e6b62]">{lv.desc}</span>
+                      </span>
+                    </span>
+                  </button>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+          <InfraLayers active={level} onHover={setLevel} />
+        </div>
+      </section>
+
+      {/* ─── DEMO ─── */}
+      <section id="demo" className="px-4">
+        <Reveal>
+          <div className="relative isolate mx-auto max-w-7xl overflow-hidden rounded-[40px] bg-[#138a4f] px-6 py-20 text-white md:px-14 md:py-24">
+            <div className="absolute -right-24 -top-24 -z-10 size-96 rounded-full bg-[#1a9a5c]" />
+            <div className="absolute -bottom-40 -left-24 -z-10 size-80 rounded-full bg-white/10" />
+            <div className="grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+              <div>
+                <Eyebrow light>Demo personalizada · sin costo</Eyebrow>
+                <h2 className="font-brand text-[clamp(2.4rem,5.5vw,4.6rem)] font-semibold leading-[0.98] tracking-[-0.045em]">
+                  Mira Laurë funcionando con tu granja.
+                </h2>
+                <p className="mt-6 max-w-md text-lg leading-relaxed text-white/75">
+                  Te mostramos el sistema con tus galpones, tus fases y tu forma de trabajar. Sin compromiso.
+                </p>
+                <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    onClick={openDemoDialog}
+                    className="lp-shine group inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-[#f7f3e8] px-8 text-[15px] font-semibold text-[#15281e] transition-transform hover:scale-[1.03] active:scale-95"
+                  >
+                    Solicitar mi demo
+                    <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-1" />
+                  </button>
+                  <a
+                    href={WHATSAPP_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-white/25 px-7 text-[15px] font-medium text-white transition-colors hover:bg-white/10"
+                  >
+                    <MessageCircle className="size-[18px]" /> WhatsApp
+                  </a>
+                </div>
+              </div>
+
+              <ol className="space-y-3">
+                {DEMO_STEPS.map((s, i) => (
+                  <Reveal key={s.title} as="li" delay={i * 120}>
+                    <div className="flex gap-4 rounded-3xl bg-white/[0.08] p-5 backdrop-blur-sm transition-colors hover:bg-white/[0.12]">
+                      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#f7f3e8] text-[#138a4f]">
+                        <s.icon className="size-5" />
+                      </span>
+                      <div>
+                        <p className="text-[13px] text-white/60">Paso {i + 1}</p>
+                        <p className="font-brand text-xl font-semibold tracking-tight">{s.title}</p>
+                        <p className="mt-1 text-[14px] leading-relaxed text-white/70">{s.desc}</p>
+                      </div>
+                    </div>
+                  </Reveal>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ─── FAQ ─── */}
+      <section id="faq" className="py-28 md:py-36">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[0.8fr_1.2fr]">
+          <Reveal>
+            <div className="lg:sticky lg:top-28">
+              <Eyebrow>Preguntas frecuentes</Eyebrow>
+              <h2 className="font-brand text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1] tracking-[-0.04em]">
+                Lo que más nos preguntan.
+              </h2>
+              <p className="mt-6 max-w-sm text-lg leading-relaxed text-[#5e6b62]">
+                ¿No encuentras tu respuesta? Escríbenos y te respondemos directo.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a
+                  href={WHATSAPP_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-[#15281e]/15 bg-white px-5 text-[14px] font-medium transition-colors hover:border-[#138a4f]/40"
+                >
+                  <MessageCircle className="size-4 text-[#119a55]" /> WhatsApp
+                </a>
+                <DemoButton onClick={openDemoDialog} className="h-12 px-6 text-[14px]" />
+              </div>
+            </div>
+          </Reveal>
+          <div className="space-y-3">
+            {FAQ.map((f, i) => (
+              <Reveal key={f.q} delay={i * 50}>
+                <FaqItem q={f.q} a={f.a} open={faqOpen === i} onToggle={() => setFaqOpen(faqOpen === i ? -1 : i)} />
+              </Reveal>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* ─── FOOTER ─── */}
-      <footer className="border-t border-[#E8E2D8] py-10 bg-[#FAF8F3]">
-        <div className="max-w-6xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <span className="font-bold tracking-tight text-sm">Greeet</span>
-          <p className="text-[0.7rem] text-[#888080] text-center">
-            Software de gestión porcina · Bolivia · {new Date().getFullYear()}
-          </p>
-          <button onClick={() => setLoginOpen(true)} className="text-[0.7rem] text-[#888080] hover:text-[#141210] transition-colors">
-            Acceder al panel →
-          </button>
+      <footer className="border-t border-[#e4ded0] bg-white/50 px-5 py-12">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 md:flex-row">
+          <div className="flex flex-col items-center gap-2 md:items-start">
+            <Logo size={30} />
+            <p className="text-[13px] text-[#5e6b62]">Software de gestión porcina · Hecho en Bolivia</p>
+          </div>
+          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[14px] text-[#5e6b62]">
+            <a href="#flujo" className="hover:text-[#15281e]">Cómo funciona</a>
+            <a href="#modulos" className="hover:text-[#15281e]">Módulos</a>
+            <a href="#faq" className="hover:text-[#15281e]">Preguntas</a>
+            <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="hover:text-[#15281e]">WhatsApp +591 67749450</a>
+            <button onClick={openLoginDialog} className="font-medium text-[#15281e]">Ingresar</button>
+          </nav>
+          <p className="text-[12px] text-[#a3aba5]">© {new Date().getFullYear()} Laurë</p>
         </div>
       </footer>
 
-      {/* ─── LOGIN MODAL ─── */}
-      <Dialog open={loginOpen} onOpenChange={setLoginOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-xl tracking-tight">Greeet</DialogTitle>
-            <DialogDescription>Acceso al panel administrativo</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-1">
-            <div className="space-y-2">
-              <Label htmlFor="m-email">Email</Label>
-              <Input id="m-email" type="email" autoComplete="email" value={email}
-                onChange={(e) => setEmail(e.target.value)} onKeyDown={handleKey}
-                placeholder="admin@granja.bo" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="m-password">Contraseña</Label>
-              <Input id="m-password" type="password" autoComplete="current-password"
-                value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={handleKey} />
-            </div>
-            <button
-              type="button"
-              disabled={login.isPending}
-              onClick={() => login.mutate()}
-              className="w-full bg-[#141210] text-white py-2.5 rounded-lg text-sm font-medium hover:bg-[#2A2925] disabled:opacity-50 transition-colors"
-            >
-              {login.isPending ? "Entrando…" : "Entrar"}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <LoginDialog
+        open={loginOpen}
+        onOpenChange={setLoginOpen}
+        redirectTo={redirectTo}
+        onRequestDemo={() => {
+          setLoginOpen(false);
+          setDemoOpen(true);
+        }}
+      />
+      <DemoDialog open={demoOpen} onOpenChange={setDemoOpen} />
     </div>
   );
 }

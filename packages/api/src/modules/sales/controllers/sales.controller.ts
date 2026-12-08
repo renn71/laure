@@ -17,6 +17,7 @@ import {
   createSettlement,
   confirmSettlement,
   recordPayment,
+  voidExecution,
   listReceivables,
   listExecutions,
   getExecution,
@@ -33,6 +34,7 @@ import {
   dispatchSchema,
   settlementSchema,
   recordPaymentSchema,
+  voidExecutionSchema,
   listSalesOrdersQuerySchema,
   batchMarginQuerySchema,
 } from "../schemas/sales.schema.js";
@@ -194,7 +196,7 @@ export async function dispatchHandler(req: FastifyRequest<{ Params: IdParams; Bo
       field: path || undefined,
     });
   }
-  const userId = (req as FastifyRequest & { userId?: string }).userId;
+  const userId = req.claims?.sub;
   const row = await dispatchSalesOrder(farmId, req.params.id, parsed.data, userId);
   if (!row) return reply.code(404).send({ error: "Sales order not found" });
   return reply.code(201).send(row);
@@ -287,4 +289,17 @@ export async function batchMarginReportHandler(
   const parsed = batchMarginQuerySchema.safeParse(req.query);
   if (!parsed.success) return reply.code(400).send({ error: "Invalid query" });
   return reply.send(await getBatchMarginReport(farmId, parsed.data.from, parsed.data.to));
+}
+
+export async function voidExecutionHandler(
+  req: FastifyRequest<{ Params: ExecutionParams; Body: unknown }>,
+  reply: FastifyReply,
+) {
+  const farmId = await adminFarm(req, reply);
+  if (!farmId) return;
+  const parsed = voidExecutionSchema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: parsed.error.errors[0]?.message ?? "Datos inválidos" });
+  const row = await voidExecution(farmId, req.params.executionId, parsed.data.reason, req.claims?.sub);
+  if (!row) return reply.code(404).send({ error: "Despacho no encontrado" });
+  return reply.send(row);
 }

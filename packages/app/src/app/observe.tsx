@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { Spacing } from '@/common/constants/theme';
 import { useAuth } from '@/features/auth';
 import { postObservation } from '@/features/observations/lib/api';
-import { enqueue } from '@/features/observations/lib/offline-queue';
+import { QueuedOfflineError } from '@/common/lib/api-client';
 import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from '@/features/observations/types';
 import type { ObservationType } from '@/features/observations/types';
 
@@ -57,9 +57,7 @@ export default function ObserveScreen() {
         { text: 'OK', onPress: () => router.back() },
       ]);
     } catch (err) {
-      const isApiError = err instanceof Error && /^HTTP \d{3}/.test(err.message);
-      if (!isApiError) {
-        await enqueue(payload);
+      if (err instanceof QueuedOfflineError) {
         Alert.alert(
           'Guardado offline',
           'Sin conexión. La observación se sincronizará automáticamente.',

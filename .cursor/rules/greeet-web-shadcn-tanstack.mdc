@@ -1,0 +1,30 @@
+---
+description: Web admin — UI solo shadcn/ui, TanStack Query + Table, modales, drawers, responsive
+globs: packages/web/**/*.{tsx,ts}
+alwaysApply: false
+---
+
+# Greeet packages/web — UI y datos
+
+## Componentes UI
+
+- Usar **exclusivamente** componentes instalados desde **shadcn/ui**. Catálogo oficial: [shadcn/ui components](https://ui.shadcn.com/docs/components). No usar otras librerías de UI (MUI, Chakra, DaisyUI, etc.).
+- **`@/components/ui/*`** son la fuente de verdad; componer pantallas solo con estos primitivos (Button, Card, Dialog, Sheet, Drawer, Table, Dropdown, Tabs, Form, Sonner, etc.).
+- Iconos: **lucide-react** (uso estándar con shadcn). No otros sets de iconos salvo necesidad extremas y documentada en `IMPLEMENTATION_PROGRESS.md`.
+
+## Datos
+
+- **Toda la persistencia y seguridad** contra **`packages/api`** (URL vía env, p. ej. `NEXT_PUBLIC_API_URL`). **No** usar NextAuth ni Route Handlers en Next para validar contraseñas o emitir sesión de negocio: eso lo hace la **API Fastify**.
+- **TanStack Query**: fetching, caching, mutations, invalidación de queries tras writes.
+- **TanStack Table** (v8): listados tabulares con sorting/paginación según necesidad; integración con tabla shadcn [Data Table](https://ui.shadcn.com/docs/components/data-table) cuando aplique.
+
+## Patrones de UX (obligatorio)
+
+- **Altas / ediciones / detalle en formularios**: usar **`Dialog`** (modal), no rutas de página dedicadas (`/xxx/new`) salvo que el PRD fuerce flujo wizard multi-paso.
+- **Filtros de listados**: usar **`Drawer`** o **`Sheet`** lateral (según configuración del proyecto) como contenedor de filtros + acciones **Aplicar / Limpiar**; aplicar filtros vía estado + query keys en TanStack Query.
+- **Responsive 100 %**: mismo layout usable en **móvil y tablet**. Comprobar con breakpoints Tailwind (`sm/md/lg`), tablas scrollables horizontalmente o columnas prioritarias ocultables, dialogs full-screen en pantallas pequeñas si hace falta.
+
+## Rendimiento y mantenimiento
+
+- Colocar lógica reutilizable en **`features/`**; páginas bajo `app/` solo orchestran hooks y composición.
+- Extraer **`useQuery` / `useMutation`** helpers por dominio dentro del feature cuando reduzcan duplicación.

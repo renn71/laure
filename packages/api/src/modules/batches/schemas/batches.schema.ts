@@ -11,6 +11,8 @@ export const createBatchSchema = z.object({
   entryDate:         z.string().datetime({ offset: true }).optional(),
   motherAnimalId:    z.string().optional(),
   sourceBatchId:     z.string().optional(),
+  /** Lote comprado (origen EXTERNAL): lo pagado por los animales, que entra al costo del lote. */
+  purchaseCostBob:   z.number().nonnegative().max(10_000_000).optional(),
   notes:             z.string().max(1000).optional(),
 });
 
@@ -48,7 +50,8 @@ export const closeBatchSchema = z.object({
 
 export const addBatchWeightSchema = z.object({
   avgWeightKg: z.number().positive(),
-  quantity:    z.number().int().positive(),
+  /** Tamaño de la muestra pesada; si se omite se asume el lote completo. No modifica la cantidad del lote. */
+  quantity:    z.number().int().positive().optional(),
   notes:       z.string().max(500).optional(),
   recordedAt:  z.string().datetime({ offset: true }).optional(),
 });
@@ -56,6 +59,7 @@ export const addBatchWeightSchema = z.object({
 export const batchEventSchema = z.object({
   type: z.literal("MORTALITY"),
   count: z.number().int().positive(),
+  cause: z.enum(["DISEASE", "CRUSHING", "LOW_WEIGHT", "ACCIDENT", "BIRTH", "UNKNOWN", "OTHER"]).optional(),
   notes: z.string().max(500).optional(),
   recordedAt: z.string().datetime({ offset: true }).optional(),
 });

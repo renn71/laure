@@ -3,20 +3,23 @@ import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/s
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
+import { AccessGate } from "@/components/access-gate";
+import { PageTransition } from "@/components/page-transition";
 
 export default function DashboardLayout({ children }: PropsWithChildren) {
   return (
-    <SidebarProvider>
+    // Alto fijo a la ventana: el menú y la barra superior quedan quietos y solo se desplaza el contenido de la tarjeta.
+    <SidebarProvider className="h-svh overflow-hidden">
       <AppSidebar />
-      <SidebarInset>
-        <header className="flex h-12 shrink-0 items-center border-b px-4 gap-2">
-          <SidebarTrigger />
-          <div className="ml-auto flex items-center gap-1">
+      <SidebarInset className="min-h-0 overflow-hidden">
+        <header className="flex h-10 shrink-0 items-center gap-2 border-b px-2 md:px-3">
+          <SidebarTrigger className="-ml-1" />
+          <div className="ml-auto flex items-center gap-0.5">
             <NotificationBell />
             <ThemeToggle />
           </div>
         </header>
-        <main className="flex-1 overflow-x-auto p-4 md:p-6">{children}</main>
+        <main className="min-h-0 flex-1 overflow-auto overscroll-contain p-4 md:p-6"><AccessGate><PageTransition>{children}</PageTransition></AccessGate></main>
       </SidebarInset>
     </SidebarProvider>
   );

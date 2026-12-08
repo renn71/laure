@@ -1,4 +1,6 @@
-# Greeet — monorepo
+# Laurë — monorepo
+
+> Producto: **Laurë** (software de gestión porcina). Los paquetes, la base de datos y las claves internas siguen usando el identificador técnico `greeet`.
 
 Estructura con [pnpm workspaces](https://pnpm.io/workspaces):
 
@@ -60,7 +62,7 @@ pnpm install
 ## Desarrollo
 
 - Web: `pnpm dev:web`
-- API: `pnpm dev:api` (por defecto `http://localhost:3001`)
+- API: `pnpm dev:api` (por defecto `http://localhost:3020`; web en `http://localhost:3021`)
 - App Expo: `pnpm dev:app`
 
 O en paralelo (cada workspace con script `dev`):

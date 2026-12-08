@@ -22,16 +22,16 @@ export function SortableHeader<TData>({
     <Button
       variant="ghost"
       size="sm"
-      className={cn("-ml-3 h-8 font-medium", className)}
+      className={cn("-ml-2 h-7 px-2 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3", className)}
       onClick={() => column.toggleSorting(sorted === "asc")}
     >
       {title}
       {sorted === "asc" ? (
-        <ArrowUp className="ml-1 h-3.5 w-3.5" />
+        <ArrowUp />
       ) : sorted === "desc" ? (
-        <ArrowDown className="ml-1 h-3.5 w-3.5" />
+        <ArrowDown />
       ) : (
-        <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-50" />
+        <ArrowUpDown className="opacity-0 transition-opacity group-hover/th:opacity-40" />
       )}
     </Button>
   );

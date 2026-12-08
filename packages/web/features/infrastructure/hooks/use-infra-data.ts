@@ -1,5 +1,6 @@
 "use client";
 
+import { canMe } from "@/features/access/lib/can";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
@@ -15,13 +16,7 @@ export function useInfraData() {
 
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
 
-  const isAdmin =
-    !!me &&
-    (me.platformLevel === "superadmin" ||
-      (!!farmId &&
-        me.memberships.some(
-          (m) => m.farmId === farmId && m.role === "FARM_ADMIN"
-        )));
+  const isAdmin = canMe(me, "infrastructure.manage");
 
   return { me, farmId, isAdmin, loadingMe, qc, router };
 }

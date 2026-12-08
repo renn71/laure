@@ -4,7 +4,7 @@ import { Text } from '@/components/ui/text';
 import type {
   AnimalWeightRecord, CycleStatus, FoodConsumptionRecord, FullAnimalRow, ReproductiveCycle,
 } from '../../types';
-import { SERVICE_TYPE_LABELS } from '../../types';
+import { REPRO_LOSS_LABELS, SERVICE_TYPE_LABELS } from '../../types';
 import type { ActiveAction } from './use-mother-detail';
 import {
   ActionButton, CycleBadge, daysSince, Divider, fmt, formatDate, InfoRow, s,
@@ -53,6 +53,9 @@ export function CycleSection({
                   <CycleBadge status={cycle.status} />
                   <Text style={s.cycleNum}>Ciclo #{cycle.cycleNumber}</Text>
                 </View>
+                {cycle.status === 'FAILED' && cycle.failureType ? (
+                  <Text style={s.cycleInfo}>Pérdida: {REPRO_LOSS_LABELS[cycle.failureType]}</Text>
+                ) : null}
                 {cycle.weaningDate && (
                   <View style={s.dayStatRow}>
                     <View style={s.dayStat}>
@@ -147,6 +150,21 @@ export function CycleSection({
               onPress={() => onAction(cycleActionKind[cycle.status])}
               primary
             />
+            {cycle.status === 'GESTATING' && !cycle.pregnancyCheckDate && (
+              <>
+                <ActionButton label="Diagnóstico de preñez" onPress={() => onAction('pregnancy-check')} />
+                <ActionButton label="Repetir servicio (IA)" onPress={() => onAction('service-repeat')} />
+              </>
+            )}
+            {cycle.status === 'GESTATING' && cycle.pregnancyConfirmed && (
+              <Text style={s.cycleInfo}>Preñez confirmada</Text>
+            )}
+            {(cycle.status === 'OPEN' || cycle.status === 'GESTATING') && (
+              <ActionButton label="Registrar pérdida" onPress={() => onAction('loss')} danger />
+            )}
+            {cycle.status === 'LACTATING' && (
+              <ActionButton label="Pasar lechones a una nodriza" onPress={() => onAction('foster')} />
+            )}
           </>
         ) : null}
       </View>

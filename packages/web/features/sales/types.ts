@@ -80,6 +80,8 @@ export type CostReference = {
     headCount: number;
     foodCostBob: number;
     medicineCostBob: number;
+    expenseCostBob?: number;
+    originCostBob?: number;
     totalCostBob: number;
     costPerHeadBob: number | null;
     costPerKgBob: number | null;
@@ -185,4 +187,29 @@ export const INSTALLMENT_STATUS_LABELS: Record<PaymentInstallmentStatus, string>
   PARTIAL: "Parcial",
   PAID: "Pagado",
   OVERDUE: "Vencido",
+};
+
+export type SaleGmaGuide = {
+  guideNumber: string;
+  internalGuideNumber: string | null;
+  issuedAt: string;
+  validUntilAt: string;
+  applicantName: string;
+  applicantCi: string;
+  originFarmName: string;
+  originSenasagCode: string | null;
+  originLocation: string | null;
+  destinationName: string;
+  destinationSenasagCode: string | null;
+  destinationLocation: string | null;
+  vehiclePlate: string;
+  driverName: string | null;
+  driverCi: string | null;
+  totalSwine: number;
+};
+
+export type SaleExecutionDetail = SaleExecution & {
+  gmaGuide: SaleGmaGuide | null;
+  lines: Array<{ id: string; headCount: number; netWeightKg: number; amountBob: number; batch: { id: string; code: string } }>;
+  paymentRecords: Array<{ id: string; amountBob: number; paymentMethod: PaymentMethod; paymentReference: string | null; paidAt: string }>;
 };

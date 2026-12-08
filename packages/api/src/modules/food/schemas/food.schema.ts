@@ -4,11 +4,13 @@ import { FoodBagStatus } from "@greeet/database";
 export const listBagsQuerySchema = z.object({
   status: z.nativeEnum(FoodBagStatus).optional(),
   itemId: z.string().optional(),
+  warehouseId: z.string().optional(),
 });
 
 export const updateBagSchema = z.object({
-  status: z.nativeEnum(FoodBagStatus),
-  notes:  z.string().max(500).optional(),
+  status:      z.nativeEnum(FoodBagStatus).optional(),
+  notes:       z.string().max(500).optional(),
+  warehouseId: z.string().optional(), // mover la bolsa a otro almacén
 });
 
 export const addConsumptionSchema = z.object({

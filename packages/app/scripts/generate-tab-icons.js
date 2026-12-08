@@ -9,6 +9,7 @@ const ICONS = {
   home: 'house',
   monitor: 'layout-grid',
   scan: 'scan-line',
+  tasks: 'list-checks',
   more: 'menu',
 };
 

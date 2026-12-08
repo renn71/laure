@@ -46,7 +46,7 @@ export function DatePicker({
             className
           )}
         >
-          <CalendarIcon className="mr-2 h-4 w-4" />
+          <CalendarIcon className="size-3.5" />
           {dateValue ? (
             format(dateValue, "dd/MM/yyyy", { locale: es })
           ) : (
@@ -68,7 +68,7 @@ export function DatePicker({
           defaultMonth={dateValue}
           disabled={disabledDate}
           locale={es}
-          initialFocus
+          autoFocus
         />
       </PopoverContent>
     </Popover>

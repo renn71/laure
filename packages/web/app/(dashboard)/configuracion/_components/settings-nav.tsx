@@ -3,19 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-
-const tabs = [
-  { label: "Perfil", href: "/configuracion/perfil", base: "/configuracion/perfil" },
-  { label: "Usuarios", href: "/configuracion/usuarios", base: "/configuracion/usuarios" },
-  { label: "Infraestructura", href: "/configuracion/infraestructura/ambientes", base: "/configuracion/infraestructura" },
-];
+import { useAccess } from "@/features/access/hooks/use-access";
+import { visibleSettingsTabs } from "@/lib/settings-tabs";
 
 export function SettingsNav() {
   const pathname = usePathname();
+  const { canAny } = useAccess();
+  const visibleTabs = visibleSettingsTabs(canAny);
 
   return (
     <nav className="flex gap-0 border-b">
-      {tabs.map((tab) => {
+      {visibleTabs.map((tab) => {
         const isActive = pathname.startsWith(tab.base);
         return (
           <Link

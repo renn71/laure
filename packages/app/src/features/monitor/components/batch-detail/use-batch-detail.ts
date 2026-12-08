@@ -1,5 +1,8 @@
+import type { MortalityCause } from '../../types';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
+
+import { QueuedOfflineError } from '@/features/offline/lib/outbox';
 
 import { postObservation } from '@/features/observations/lib/api';
 import type { ObservationType } from '@/features/observations/types';
@@ -9,7 +12,9 @@ import {
   getBatchWeights,
   getFullBatch,
   listPenFoodToday,
+  closeBatch,
   recordBatchMortality,
+  splitBatch,
   recordFoodConsumption,
   transferBatch,
 } from '../../lib/api';
@@ -25,7 +30,9 @@ export type ActiveAction =
   | { kind: 'food' }
   | { kind: 'treatment' }
   | { kind: 'observation' }
-  | { kind: 'move' };
+  | { kind: 'move' }
+  | { kind: 'split' }
+  | { kind: 'close' };
 
 export function useBatchDetail({
   batch: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd,
@@ -114,7 +121,12 @@ export function useBatchDetail({
     try {
       await fn();
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Error al guardar');
+      if (e instanceof QueuedOfflineError) {
+        showSuccess('Guardado sin conexión — se enviará solo al volver la señal');
+        deactivateAction();
+      } else {
+        showError(e instanceof Error ? e.message : 'Error al guardar');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -136,10 +148,11 @@ export function useBatchDetail({
     });
   }
 
-  async function handleBaja(count: string, notes: string) {
+  async function handleBaja(count: string, notes: string, cause?: MortalityCause) {
     await withSubmit(async () => {
       await recordBatchMortality(token, farmId, basic.id, {
         count: parseInt(count),
+        cause,
         notes: notes.trim() || undefined,
         recordedAt: todayISO(),
       });
@@ -165,7 +178,7 @@ export function useBatchDetail({
     });
   }
 
-  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string) {
+  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) {
     await withSubmit(async () => {
       await applyBatchTreatment(token, farmId, itemId, {
         quantity: parseFloat(qty),
@@ -173,6 +186,7 @@ export function useBatchDetail({
         diagnosis: diagnosis.trim() || undefined,
         notes: notes.trim() || undefined,
         recordedAt: todayISO(),
+        ...(warehouseId ? { warehouseId } : {}),
       });
       showSuccess('Tratamiento registrado');
       deactivateAction();
@@ -207,10 +221,34 @@ export function useBatchDetail({
     });
   }
 
+  async function handleSplit(quantity: string, avgKg: string, notes: string) {
+    await withSubmit(async () => {
+      const created = await splitBatch(token, farmId, basic.id, {
+        quantity: parseInt(quantity),
+        avgWeightKg: avgKg.trim() ? parseFloat(avgKg) : undefined,
+        notes: notes.trim() || undefined,
+      });
+      await loadBatch();
+      onDataChanged?.();
+      showSuccess(`Lote dividido — nuevo lote ${created.code}; asignale jaula desde el monitor`);
+      deactivateAction();
+    });
+  }
+
+  async function handleClose(notes: string) {
+    await withSubmit(async () => {
+      await closeBatch(token, farmId, basic.id, { status: 'CLOSED', notes: notes.trim() || undefined });
+      onDataChanged?.();
+      showSuccess('Lote cerrado');
+      deactivateAction();
+      setTimeout(() => onClose(), 1500);
+    });
+  }
+
   return {
     batch, weights, loading, todayFood,
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
-    handleWeight, handleBaja, handleFood, handleTreatment, handleObservation, handleMove,
+    handleWeight, handleBaja, handleFood, handleTreatment, handleObservation, handleMove, handleSplit, handleClose,
   };
 }

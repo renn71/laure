@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,14 @@ export default function ScanScreen() {
   const insets = useSafeAreaInsets();
 
   const farmId = user?.activeFarmId ?? user?.memberships?.[0]?.farmId;
+
+  // Al volver a esta pestaña (después de abrir una ficha) el escáner queda listo para otro código.
+  useFocusEffect(
+    useCallback(() => {
+      scannedRef.current = false;
+      setLoading(false);
+    }, []),
+  );
 
   async function handleBarcode({ data }: { data: string }) {
     if (scannedRef.current || loading || !token || !farmId) return;

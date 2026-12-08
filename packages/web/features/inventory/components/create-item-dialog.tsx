@@ -2,30 +2,40 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
+import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS } from "../types";
 import type { InventoryCategory } from "../types";
 import { createInventoryItem } from "../lib/api";
 
 type Props = { farmId: string };
+type StockLine = { warehouseId: string; quantity: string; unitCostBob: string };
 
 export function CreateItemDialog({ farmId }: Props) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const { active: warehouses, defaultWarehouse } = useWarehouses(open ? farmId : null);
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState<InventoryCategory>("MEDICINE");
   const [unit, setUnit] = useState("");
   const [minStock, setMinStock] = useState("");
+  const [withdrawalDays, setWithdrawalDays] = useState("");
   const [notes, setNotes] = useState("");
+  const [stock, setStock] = useState<StockLine[]>([]);
+
+  const validStock = stock.filter((l) => l.warehouseId && Number(l.quantity) > 0);
 
   const save = useMutation({
     mutationFn: () =>
@@ -34,11 +44,21 @@ export function CreateItemDialog({ farmId }: Props) {
         category,
         unit: unit.trim(),
         ...(minStock ? { minStock: parseFloat(minStock) } : {}),
+        ...(category === "MEDICINE" && withdrawalDays ? { withdrawalDays: parseInt(withdrawalDays, 10) } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...(validStock.length > 0
+          ? {
+              initialStock: validStock.map((l) => ({
+                warehouseId: l.warehouseId,
+                quantity: Number(l.quantity),
+                ...(l.unitCostBob ? { unitCostBob: Number(l.unitCostBob) } : {}),
+              })),
+            }
+          : {}),
       }),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["inventory", farmId] });
-      toast.success("Ítem creado");
+      await Promise.all(["inventory", "warehouses", "warehouse", "kardex", "valuation"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      toast.success("Insumo creado");
       setOpen(false);
       reset();
     },
@@ -46,80 +66,106 @@ export function CreateItemDialog({ farmId }: Props) {
   });
 
   function reset() {
-    setName(""); setCategory("MEDICINE"); setUnit(""); setMinStock(""); setNotes("");
+    setName(""); setCategory("MEDICINE"); setUnit(""); setMinStock(""); setNotes(""); setStock([]);
+  }
+
+  function addStockLine() {
+    const used = new Set(stock.map((l) => l.warehouseId));
+    const next = warehouses.find((w) => !used.has(w.id)) ?? defaultWarehouse;
+    setStock((s) => [...s, { warehouseId: next?.id ?? "", quantity: "", unitCostBob: "" }]);
   }
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
       <DialogTrigger asChild>
-        <Button size="sm"><Plus className="mr-1 size-4" />Nuevo ítem</Button>
+        <Button><Plus className="size-3.5" />Nuevo<span className="hidden sm:inline"> insumo</span></Button>
       </DialogTrigger>
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Crear ítem de inventario</DialogTitle>
-          <DialogDescription>Agrega un nuevo producto al inventario de la granja.</DialogDescription>
+          <DialogTitle>Nuevo insumo</DialogTitle>
+          <DialogDescription>Agrega un producto al inventario y, si quieres, su stock inicial en cada almacén.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-2">
+        <div className="grid gap-4 py-1">
           <div className="space-y-1.5">
-            <Label>Nombre *</Label>
-            <input
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ej. Amoxicilina 500mg"
-            />
+            <Label htmlFor="item-name">Nombre *</Label>
+            <Input id="item-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Amoxicilina 500mg" />
           </div>
-          <div className="space-y-1.5">
-            <Label>Categoría *</Label>
-            <Select value={category} onValueChange={(v) => setCategory(v as InventoryCategory)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {INVENTORY_CATEGORIES.map((c) => (
-                  <SelectItem key={c} value={c}>{INVENTORY_CATEGORY_LABELS[c]}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>Categoría *</Label>
+              <Select value={category} onValueChange={(v) => setCategory(v as InventoryCategory)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {INVENTORY_CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>{INVENTORY_CATEGORY_LABELS[c]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="item-unit">Unidad *</Label>
+              <Input id="item-unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="ml, kg, unidad" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="item-min">Stock mínimo</Label>
+              <Input id="item-min" type="number" min="0" step="any" value={minStock} onChange={(e) => setMinStock(e.target.value)} placeholder="Alerta" />
+            </div>
+            {category === "MEDICINE" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="item-withdrawal">Días de retiro</Label>
+                <Input id="item-withdrawal" type="number" min="0" max="365" step="1" value={withdrawalDays} onChange={(e) => setWithdrawalDays(e.target.value)} placeholder="Ej. 28" />
+                <p className="text-[11px] text-muted-foreground">El lote tratado no se podrá despachar a venta antes de cumplirlos.</p>
+              </div>
+            )}
           </div>
-          <div className="space-y-1.5">
-            <Label>Unidad *</Label>
-            <input
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              placeholder="Ej. ml, kg, unidad"
-            />
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Stock inicial</Label>
+              <Button type="button" variant="ghost" size="sm" className="-mr-2" onClick={addStockLine} disabled={stock.length >= warehouses.length}>
+                <Plus className="size-3.5" />Agregar almacén
+              </Button>
+            </div>
+            {stock.length === 0 ? (
+              <p className="rounded-lg border border-dashed px-3 py-2.5 text-xs text-muted-foreground">
+                Opcional. Se registra como una entrada en el almacén elegido.
+              </p>
+            ) : (
+              stock.map((line, i) => (
+                <div key={i} className="grid grid-cols-[1fr_90px_90px_auto] items-center gap-2">
+                  <WarehouseSelect
+                    warehouses={warehouses.filter((w) => w.id === line.warehouseId || !stock.some((l) => l.warehouseId === w.id))}
+                    value={line.warehouseId}
+                    onChange={(v) => setStock((s) => s.map((l, idx) => (idx === i ? { ...l, warehouseId: v } : l)))}
+                  />
+                  <Input
+                    type="number" min="0" step="any" inputMode="decimal" placeholder={unit || "Cant."}
+                    value={line.quantity}
+                    onChange={(e) => setStock((s) => s.map((l, idx) => (idx === i ? { ...l, quantity: e.target.value } : l)))}
+                  />
+                  <Input
+                    type="number" min="0" step="any" inputMode="decimal" placeholder="Bs/u"
+                    value={line.unitCostBob}
+                    onChange={(e) => setStock((s) => s.map((l, idx) => (idx === i ? { ...l, unitCostBob: e.target.value } : l)))}
+                    aria-label="Costo unitario"
+                  />
+                  <Button type="button" variant="ghost" size="icon" className="size-9" onClick={() => setStock((s) => s.filter((_, idx) => idx !== i))} aria-label="Quitar">
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              ))
+            )}
           </div>
+
           <div className="space-y-1.5">
-            <Label>Stock mínimo (alerta)</Label>
-            <input
-              type="number"
-              min="0"
-              step="0.1"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={minStock}
-              onChange={(e) => setMinStock(e.target.value)}
-              placeholder="Opcional � genera alerta al llegar a este nivel"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Notas</Label>
-            <textarea
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Información adicional⬦"
-            />
+            <Label htmlFor="item-notes">Notas</Label>
+            <Textarea id="item-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Información adicional…" />
           </div>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-          <Button
-            type="button"
-            disabled={!name.trim() || !unit.trim() || save.isPending}
-            onClick={() => save.mutate()}
-          >
-            Crear
+          <Button type="button" disabled={!name.trim() || !unit.trim() || save.isPending} onClick={() => save.mutate()}>
+            Crear insumo
           </Button>
         </DialogFooter>
       </DialogContent>

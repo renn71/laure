@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import type { FarmRole } from "@/features/auth/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,11 +16,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RolePicker } from "@/features/access/components/role-picker";
 import { apiFetch } from "@/lib/api";
 import type { UsersCrudScope } from "@/features/users/lib/paths";
 import { usersCollectionPath } from "@/features/users/lib/paths";
-import { FARM_ROLES } from "@/features/users/lib/roles";
 
 export function CreateUserDialog({
   farmId,
@@ -38,29 +36,30 @@ export function CreateUserDialog({
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [role, setRole] = useState<FarmRole>("CARETAKER");
+  const [roleIds, setRoleIds] = useState<string[]>([]);
 
   const createUser = useMutation({
     mutationFn: async () => {
       const res = await apiFetch(usersCollectionPath(scope, farmId), {
         method: "POST",
-        json: { email, password, firstName, lastName, role },
+        json: { email, password, firstName, lastName, roleIds },
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j.error ?? "Could not create user");
+        throw new Error(j.error ?? j.message ?? "No se pudo crear el usuario");
       }
       return res.json();
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["farmMemberships", scope, farmId] });
+      await qc.invalidateQueries({ queryKey: ["access", "roles"] });
       toast.success("Usuario creado");
       setOpen(false);
       setEmail("");
       setPassword("");
       setFirstName("");
       setLastName("");
-      setRole("CARETAKER");
+      setRoleIds([]);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -68,10 +67,10 @@ export function CreateUserDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Nuevo usuario</DialogTitle>
-          <DialogDescription>Se crea en esta granja con el rol seleccionado.</DialogDescription>
+          <DialogDescription>Se crea en esta granja con los roles que elijas.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="space-y-2">
@@ -79,7 +78,7 @@ export function CreateUserDialog({
             <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" className="text-base md:text-sm" />
           </div>
           <div className="space-y-2">
-            <Label>Contraseña</Label>
+            <Label>Contraseña (mínimo 8 caracteres)</Label>
             <Input value={password} type="password" onChange={(e) => setPassword(e.target.value)} className="text-base md:text-sm" />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -93,26 +92,15 @@ export function CreateUserDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Rol</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as FarmRole)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FARM_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Roles / puestos</Label>
+            <RolePicker farmId={farmId} scope={scope} value={roleIds} onChange={setRoleIds} />
           </div>
         </div>
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             Cancelar
           </Button>
-          <Button type="button" disabled={createUser.isPending} onClick={() => createUser.mutate()}>
+          <Button type="button" disabled={createUser.isPending || roleIds.length === 0 || password.length < 8} onClick={() => createUser.mutate()}>
             Guardar
           </Button>
         </DialogFooter>

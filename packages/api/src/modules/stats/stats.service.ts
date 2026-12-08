@@ -24,12 +24,18 @@ export async function getFarmStats(farmId: string) {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 30);
 
-  const [recentDeaths, totalBoars] = await Promise.all([
+  const [recentDeaths, totalBoars, batchDeathLogs] = await Promise.all([
     prisma.animalActivityLog.count({
-      where: { farmId, action: "STATUS_CHANGE", recordedAt: { gte: cutoff }, details: { path: ["status"], equals: "DEAD" } },
+      where: { farmId, action: "STATUS_CHANGE", recordedAt: { gte: cutoff }, details: { path: ["to"], equals: "DEAD" } },
     }),
     prisma.animal.count({ where: { farmId, type: "BOAR", status: "ALIVE" } }),
+    prisma.batchActivityLog.findMany({
+      where: { farmId, action: "QUANTITY_UPDATED", recordedAt: { gte: cutoff }, details: { path: ["reason"], equals: "MORTALITY" } },
+      select: { details: true },
+    }),
   ]);
+  // Bajas de lotes (lechones/engorde): cada registro guarda cuántas cabezas murieron.
+  const batchDeaths = batchDeathLogs.reduce((s, l) => s + Number((l.details as { count?: number } | null)?.count ?? 0), 0);
 
   return {
     animals: {
@@ -49,7 +55,9 @@ export async function getFarmStats(farmId: string) {
       unread: unreadAlerts,
     },
     mortality: {
-      last30d: recentDeaths,
+      last30d: recentDeaths + batchDeaths,
+      animalsLast30d: recentDeaths,
+      batchHeadsLast30d: batchDeaths,
     },
   };
 }

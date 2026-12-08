@@ -1,4 +1,4 @@
-const DEFAULT_LOCAL = 'http://localhost:3001';
+const DEFAULT_LOCAL = 'http://localhost:3020';
 
 /** Base URL sin barra final. */
 export function getApiUrl(): string {

@@ -44,10 +44,10 @@ function StatCard({
   icon, label, value, accentClass,
 }: { icon: React.ReactNode; label: string; value: React.ReactNode; accentClass?: string }) {
   return (
-    <div className={`rounded-lg border bg-card p-3 space-y-1 ${accentClass ?? ""}`}>
+    <div className={`rounded-md border bg-card px-2.5 py-1.5 space-y-0 ${accentClass ?? ""}`}>
       <div className="flex items-center gap-1.5 text-muted-foreground">
         {icon}
-        <span className="text-[11px] font-medium uppercase tracking-wide">{label}</span>
+        <span className="text-[11px] font-medium">{label}</span>
       </div>
       <div className="text-sm font-semibold leading-tight">
         {value ?? <span className="text-muted-foreground font-normal">—</span>}
@@ -85,12 +85,12 @@ function BasicTab({ animal }: { animal: AnimalRow }) {
     animal.status === "ALIVE" ? "success" : animal.status === "DEAD" ? "outline" : "secondary";
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-1.5">
         <StatCard
           icon={<Hash className="size-3.5" />}
           label="Nº de oreja"
-          value={<span className="font-mono">{animal.earTag}</span>}
+          value={<span className="tabular-nums">{animal.earTag}</span>}
         />
         <StatCard
           icon={<Activity className="size-3.5" />}
@@ -104,7 +104,7 @@ function BasicTab({ animal }: { animal: AnimalRow }) {
         <StatCard
           icon={<MapPin className="size-3.5" />}
           label="Jaula actual"
-          value={animal.pen ? <span className="font-mono">{animal.pen.code}</span> : null}
+          value={animal.pen ? <span className="tabular-nums">{animal.pen.code}</span> : null}
         />
         <StatCard
           icon={<Scale className="size-3.5" />}
@@ -124,13 +124,13 @@ function BasicTab({ animal }: { animal: AnimalRow }) {
       </div>
 
       {animal.notes && (
-        <div className="rounded-lg border bg-muted/30 px-4 py-3">
+        <div className="rounded-md border bg-muted/30 px-2.5 py-2">
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Notas</p>
           <p className="text-sm">{animal.notes}</p>
         </div>
       )}
 
-      <div className="rounded-lg border bg-muted/20 px-4 py-3 divide-y text-xs">
+      <div className="rounded-md border bg-muted/20 px-2.5 py-1 divide-y text-xs">
         <div className="flex justify-between py-1.5">
           <span className="text-muted-foreground">Fecha de ingreso</span>
           <span className="font-medium">{formatDateTime(animal.createdAt)}</span>
@@ -159,7 +159,7 @@ function WeightsTab({ farmId, animalId }: { farmId: string; animalId: string }) 
         const prev = data[i + 1];
         const delta = prev != null ? w.weight - prev.weight : null;
         return (
-          <div key={w.id} className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
+          <div key={w.id} className="flex items-center gap-3 rounded-md border bg-card px-2.5 py-1.5">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock className="size-3 shrink-0" />
@@ -176,7 +176,7 @@ function WeightsTab({ farmId, animalId }: { farmId: string; animalId: string }) 
               {delta !== null && (
                 <p
                   className={`text-xs flex items-center justify-end gap-0.5 mt-0.5 ${
-                    delta >= 0 ? "text-emerald-600" : "text-rose-500"
+                    delta >= 0 ? "text-success-soft-foreground" : "text-danger-soft-foreground"
                   }`}
                 >
                   {delta >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
@@ -204,10 +204,10 @@ function LocationTab({ farmId, animalId }: { farmId: string; animalId: string })
   return (
     <div className="space-y-2">
       {data.map((h) => (
-        <div key={h.id} className="rounded-lg border bg-card px-4 py-3 space-y-1.5">
+        <div key={h.id} className="rounded-md border bg-card px-2.5 py-1.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-base">{h.pen.code}</span>
+              <span className="tabular-nums font-bold text-base">{h.pen.code}</span>
               <Badge variant="outline" className="text-xs">{h.pen.barn.name}</Badge>
             </div>
             {!h.exitedAt && <Badge variant="success" className="text-xs">Actual</Badge>}
@@ -245,7 +245,7 @@ function ObservationsTab({ farmId, animalId }: { farmId: string; animalId: strin
   return (
     <div className="space-y-2">
       {data.map((o) => (
-        <div key={o.id} className="rounded-lg border bg-card px-4 py-3 space-y-2">
+        <div key={o.id} className="rounded-md border bg-card px-2.5 py-1.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <Badge variant="outline" className="text-xs">{OBSERVATION_TYPE_LABELS[o.type]}</Badge>
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -274,7 +274,7 @@ function TreatmentsTab({ farmId, animalId }: { farmId: string; animalId: string 
   return (
     <div className="space-y-2">
       {data.map((t) => (
-        <div key={t.id} className="rounded-lg border bg-card px-4 py-3 space-y-2">
+        <div key={t.id} className="rounded-md border bg-card px-2.5 py-1.5 space-y-2">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-semibold text-sm leading-tight">{t.item.name}</p>
@@ -290,9 +290,9 @@ function TreatmentsTab({ farmId, animalId }: { farmId: string; animalId: string 
             </div>
           </div>
           {t.diagnosis && (
-            <div className="flex items-start gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3 py-2">
-              <Stethoscope className="size-3.5 text-amber-600 mt-0.5 shrink-0" />
-              <span className="text-xs text-amber-800 dark:text-amber-300">
+            <div className="flex items-start gap-2 rounded-md bg-warning-soft border border-border px-3 py-2">
+              <Stethoscope className="size-3.5 text-warning-soft-foreground mt-0.5 shrink-0" />
+              <span className="text-xs text-warning-soft-foreground">
                 <span className="font-semibold">Diagnóstico:</span> {t.diagnosis}
               </span>
             </div>
@@ -322,8 +322,8 @@ function FoodTab({ farmId, penId }: { farmId: string; penId: string | null }) {
   const totalKg = data.reduce((acc, c) => acc + c.quantityKg, 0);
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-1.5">
         <StatCard
           icon={<Scale className="size-3.5" />}
           label="Total registrado"
@@ -338,7 +338,7 @@ function FoodTab({ farmId, penId }: { farmId: string; penId: string | null }) {
       </div>
       <div className="space-y-2">
         {data.map((c) => (
-          <div key={c.id} className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
+          <div key={c.id} className="flex items-center gap-3 rounded-md border bg-card px-2.5 py-1.5">
             <div className="flex-1 min-w-0">
               <p className="font-medium text-sm truncate">{c.bag?.item?.name ?? "—"}</p>
               {c.notes && (
@@ -364,29 +364,29 @@ function FoodTab({ farmId, penId }: { farmId: string; penId: string | null }) {
 // ── Activity timeline ─────────────────────────────────────────────────────────
 
 const ACTION_ICON: Record<AnimalActivityAction, React.ReactNode> = {
-  REGISTERED:        <Hash className="size-3.5 text-blue-600" />,
-  STATUS_CHANGE:     <ArrowRightLeft className="size-3.5 text-rose-600" />,
-  PEN_MOVE:          <MapPin className="size-3.5 text-blue-500" />,
-  PEN_REMOVED:       <MapPin className="size-3.5 text-slate-400" />,
-  WEIGHT_RECORDED:   <Scale className="size-3.5 text-emerald-600" />,
-  WEIGHT_DELETED:    <Scale className="size-3.5 text-slate-400" />,
-  FOOD_GIVEN:        <Utensils className="size-3.5 text-orange-500" />,
-  OBSERVATION_ADDED: <ScrollText className="size-3.5 text-amber-600" />,
-  TREATMENT_APPLIED: <Pill className="size-3.5 text-rose-600" />,
-  UPDATED:           <Hash className="size-3.5 text-slate-500" />,
+  REGISTERED:        <Hash className="size-3.5 text-info-soft-foreground" />,
+  STATUS_CHANGE:     <ArrowRightLeft className="size-3.5 text-danger-soft-foreground" />,
+  PEN_MOVE:          <MapPin className="size-3.5 text-info-soft-foreground" />,
+  PEN_REMOVED:       <MapPin className="size-3.5 text-muted-foreground" />,
+  WEIGHT_RECORDED:   <Scale className="size-3.5 text-success-soft-foreground" />,
+  WEIGHT_DELETED:    <Scale className="size-3.5 text-muted-foreground" />,
+  FOOD_GIVEN:        <Utensils className="size-3.5 text-warning-soft-foreground" />,
+  OBSERVATION_ADDED: <ScrollText className="size-3.5 text-warning-soft-foreground" />,
+  TREATMENT_APPLIED: <Pill className="size-3.5 text-danger-soft-foreground" />,
+  UPDATED:           <Hash className="size-3.5 text-muted-foreground" />,
 };
 
 const ACTION_BG: Record<AnimalActivityAction, string> = {
-  REGISTERED:        "bg-blue-100 dark:bg-blue-950",
-  STATUS_CHANGE:     "bg-rose-100 dark:bg-rose-950",
-  PEN_MOVE:          "bg-blue-100 dark:bg-blue-950",
-  PEN_REMOVED:       "bg-slate-100 dark:bg-slate-800",
-  WEIGHT_RECORDED:   "bg-emerald-100 dark:bg-emerald-950",
-  WEIGHT_DELETED:    "bg-slate-100 dark:bg-slate-800",
-  FOOD_GIVEN:        "bg-orange-100 dark:bg-orange-950",
-  OBSERVATION_ADDED: "bg-amber-100 dark:bg-amber-950",
-  TREATMENT_APPLIED: "bg-rose-100 dark:bg-rose-950",
-  UPDATED:           "bg-slate-100 dark:bg-slate-800",
+  REGISTERED:        "bg-info-soft",
+  STATUS_CHANGE:     "bg-danger-soft",
+  PEN_MOVE:          "bg-info-soft",
+  PEN_REMOVED:       "bg-muted",
+  WEIGHT_RECORDED:   "bg-success-soft",
+  WEIGHT_DELETED:    "bg-muted",
+  FOOD_GIVEN:        "bg-warning-soft",
+  OBSERVATION_ADDED: "bg-warning-soft",
+  TREATMENT_APPLIED: "bg-danger-soft",
+  UPDATED:           "bg-muted",
 };
 
 function actionTitle(action: AnimalActivityAction, details: Record<string, unknown> | null): string {
@@ -508,14 +508,14 @@ export function MotherDetailDialog({
       <DialogContent className="max-w-4xl sm:max-w-4xl w-full h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
 
         {/* ── Header ─────────────────────────────────────────────────────── */}
-        <DialogHeader className="px-6 pt-5 pb-4 border-b shrink-0 space-y-0">
-          <div className="flex items-start gap-4">
-            <div className="size-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <Baby className="size-6 text-primary" />
+        <DialogHeader className="px-3 pt-2.5 pb-2 border-b shrink-0 space-y-0">
+          <div className="flex items-start gap-3">
+            <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <Baby className="size-4 text-primary" />
             </div>
             <div className="flex-1 min-w-0">
-              <DialogTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight">
-                <span className="font-mono">{animal.earTag}</span>
+              <DialogTitle className="flex flex-wrap items-center gap-2 text-base leading-tight">
+                <span className="tabular-nums">{animal.earTag}</span>
                 <Badge variant="default" className="text-xs">Madre</Badge>
                 <Badge variant={statusVariant} className="text-xs">
                   {ANIMAL_STATUS_LABELS[animal.status]}
@@ -528,20 +528,20 @@ export function MotherDetailDialog({
           </div>
 
           {/* Quick stats */}
-          <div className="grid grid-cols-3 gap-2 mt-4">
-            <div className="rounded-lg bg-muted/50 px-3 py-2 text-center">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">Jaula actual</p>
-              <p className="text-sm font-bold font-mono">{animal.pen?.code ?? "—"}</p>
+          <div className="grid grid-cols-3 gap-1.5 mt-2">
+            <div className="rounded-md bg-muted/50 px-2 py-1 text-center">
+              <p className="text-[11px] text-muted-foreground">Jaula actual</p>
+              <p className="text-[13px] font-semibold tabular-nums">{animal.pen?.code ?? "—"}</p>
             </div>
-            <div className="rounded-lg bg-muted/50 px-3 py-2 text-center">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">Peso actual</p>
-              <p className="text-sm font-bold">
+            <div className="rounded-md bg-muted/50 px-2 py-1 text-center">
+              <p className="text-[11px] text-muted-foreground">Peso actual</p>
+              <p className="text-[13px] font-semibold">
                 {animal.weight != null ? `${animal.weight} kg` : "—"}
               </p>
             </div>
-            <div className="rounded-lg bg-muted/50 px-3 py-2 text-center">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">Edad</p>
-              <p className="text-sm font-bold">{age ?? "—"}</p>
+            <div className="rounded-md bg-muted/50 px-2 py-1 text-center">
+              <p className="text-[11px] text-muted-foreground">Edad</p>
+              <p className="text-[13px] font-semibold">{age ?? "—"}</p>
             </div>
           </div>
           <DialogDescription className="sr-only">Detalle de la madre {animal.earTag}</DialogDescription>
@@ -555,7 +555,7 @@ export function MotherDetailDialog({
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="flex items-center gap-1.5 text-xs px-3 py-3 rounded-none border-b-2 border-transparent
+                  className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-none border-b-2 border-transparent
                     data-[state=active]:border-primary data-[state=active]:bg-transparent
                     data-[state=active]:shadow-none data-[state=active]:font-semibold
                     whitespace-nowrap text-muted-foreground data-[state=active]:text-foreground"
@@ -567,7 +567,7 @@ export function MotherDetailDialog({
             </TabsList>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 py-4 min-h-0">
+          <div className="flex-1 overflow-y-auto px-3 py-2 min-h-0">
             <TabsContent value="cycles" className="mt-0 focus-visible:outline-none">
               <CyclesTab farmId={farmId} animalId={animal.id} />
             </TabsContent>

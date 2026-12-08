@@ -1,16 +1,17 @@
 ﻿"use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { Callout, PageHeader } from "@/components/ds";
 import { Fragment, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
-  flexRender, type SortingState, type PaginationState, type ColumnDef,
+  flexRender, type SortingState, type PaginationState, type ColumnDef, type Column, type Row,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive, ChevronDown, ChevronRight, LayoutGrid, List,
   Loader2, PackageCheck, Search, SlidersHorizontal, X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,10 @@ import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { BAG_STATUS_LABELS } from "../types";
 import type { FoodBag, FoodBagStatus, StockProjectionEntry } from "../types";
 import { addConsumption, getBag, getStockProjection, listBags, updateBag } from "../lib/api";
+import { canMe } from "@/features/access/lib/can";
+import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
+import { ALL_WAREHOUSES, WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
+import type { Warehouse } from "@/features/warehouses/types";
 
 // ���� Constants + helpers ��������������������������������������������������������������������������������������������������������������
 
@@ -50,8 +55,8 @@ function formatDate(iso: string) {
 function DaysRemainingBadge({ days }: { days: number | null }) {
   if (days === null) return <span className="text-xs text-muted-foreground">Sin datos</span>;
   if (days <= 3) return <Badge variant="destructive">{days}d</Badge>;
-  if (days <= 7) return <span className="rounded border border-amber-300 bg-amber-50 dark:bg-amber-950/30 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">{days}d</span>;
-  return <span className="rounded border border-green-300 bg-green-50 dark:bg-green-950/30 px-1.5 py-0.5 text-xs font-medium text-green-700 dark:text-green-300">{days}d</span>;
+  if (days <= 7) return <span className="rounded border border-border bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning-soft-foreground">{days}d</span>;
+  return <span className="rounded border border-border bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success-soft-foreground">{days}d</span>;
 }
 
 function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag }) {
@@ -101,6 +106,46 @@ function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag })
   );
 }
 
+function MoveBagButton({ farmId, bag, warehouses }: { farmId: string; bag: FoodBag; warehouses: Warehouse[] }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState("");
+  const move = useMutation({
+    mutationFn: () => updateBag(farmId, bag.id, { warehouseId: target }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["food-bags", farmId] });
+      await qc.invalidateQueries({ queryKey: ["inventory", farmId] });
+      await qc.invalidateQueries({ queryKey: ["warehouses", farmId] });
+      await qc.invalidateQueries({ queryKey: ["kardex", farmId] });
+      toast.success("Bolsa trasladada");
+      setOpen(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (bag.status === "EMPTY" || warehouses.filter((w) => w.isActive).length < 2) return null;
+  return (
+    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setTarget(""); }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost">Mover</Button>
+      </DialogTrigger>
+      <DialogContent showCloseButton={false} className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Mover bolsa #{bag.bagNumber}</DialogTitle>
+          <DialogDescription>
+            {bag.item.name} · ahora en {bag.warehouse?.name ?? "sin almacén"}
+            {bag.status === "SEALED" ? ". El stock del insumo se traslada con la bolsa." : "."}
+          </DialogDescription>
+        </DialogHeader>
+        <WarehouseSelect warehouses={warehouses} value={target} onChange={setTarget} exclude={bag.warehouseId ?? undefined} placeholder="Almacén de destino" />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+          <Button type="button" disabled={!target || move.isPending} onClick={() => move.mutate()}>Mover</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function MarkEmptyButton({ farmId, bag, size = "sm" }: { farmId: string; bag: FoodBag; size?: "sm" | "xs" }) {
   const qc = useQueryClient();
   const mark = useMutation({
@@ -125,7 +170,7 @@ function BagConsumptions({ farmId, bagId }: { farmId: string; bagId: string }) {
   if (isLoading) return <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Cargando⬦</div>;
   if (!bag?.consumptions?.length) return <p className="text-xs text-muted-foreground">Sin consumos registrados.</p>;
   return (
-    <div className="divide-y rounded-md border text-sm">
+    <div className="divide-y rounded-lg border text-sm">
       {bag.consumptions.map((c) => (
         <div key={c.id} className="flex items-center justify-between gap-4 px-3 py-1.5">
           <span className="font-mono font-medium">{c.quantityKg} kg</span>
@@ -164,10 +209,10 @@ function GridSkeleton() {
   );
 }
 
-function BagCard({ bag, farmId }: { bag: FoodBag; farmId: string }) {
+function BagCard({ bag, farmId, warehouses, canMove }: { bag: FoodBag; farmId: string; warehouses: Warehouse[]; canMove: boolean }) {
   const statusBorder: Record<FoodBagStatus, string> = {
     SEALED: "",
-    OPEN: "border-green-300 dark:border-green-800",
+    OPEN: "border-border",
     EMPTY: "border-muted opacity-60",
   };
 
@@ -180,6 +225,9 @@ function BagCard({ bag, farmId }: { bag: FoodBag; farmId: string }) {
               #{bag.bagNumber}
             </CardTitle>
             <CardDescription className="text-xs truncate mt-0.5">{bag.item.name}</CardDescription>
+            {warehouses.length > 1 && bag.warehouse && (
+              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{bag.warehouse.name}</p>
+            )}
             <div className="mt-1">
               <Badge variant={STATUS_VARIANT[bag.status]} className="text-[10px] px-1.5 py-0">
                 {BAG_STATUS_LABELS[bag.status]}
@@ -203,6 +251,7 @@ function BagCard({ bag, farmId }: { bag: FoodBag; farmId: string }) {
         )}
         <div className="flex items-center gap-1.5 pt-0.5 border-t flex-wrap">
           <AddConsumptionDialog farmId={farmId} bag={bag} />
+          {canMove && <MoveBagButton farmId={farmId} bag={bag} warehouses={warehouses} />}
           <MarkEmptyButton farmId={farmId} bag={bag} />
         </div>
       </CardContent>
@@ -236,11 +285,11 @@ function ProjectionTable({ farmId }: { farmId: string }) {
   return (
     <div className="space-y-3">
       {critical.length > 0 && (
-        <div className="rounded-md border border-red-300 bg-red-50 dark:bg-red-950/30 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-300">
+        <Callout tone="danger">
           <strong>Alerta:</strong> {critical.map((e) => `Bolsa #${e.bagNumber} ${e.item.name} (${e.estimatedDaysRemaining}d)`).join(", ")}
-        </div>
+        </Callout>
       )}
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-lg border">
         <Table>
           <TableHeader>{table.getHeaderGroups().map((hg) => <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>)}</TableHeader>
           <TableBody>{table.getRowModel().rows.map((row) => <TableRow key={row.id}>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>)}</TableBody>
@@ -253,7 +302,6 @@ function ProjectionTable({ farmId }: { farmId: string }) {
 // ���� Main page ����������������������������������������������������������������������������������������������������������������������������������
 
 export function FoodPage() {
-  const router = useRouter();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
 
@@ -265,6 +313,10 @@ export function FoodPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [tab, setTab] = useState<"bags" | "projection">("bags");
+  const [warehouseFilter, setWarehouseFilter] = useState(ALL_WAREHOUSES);
+  const { warehouses } = useWarehouses(farmId);
+  const multiWarehouse = warehouses.filter((w) => w.isActive).length > 1;
+  const canMove = canMe(me, "warehouse.manage");
 
   const { data: bags = [], isLoading } = useQuery({
     enabled: !!farmId,
@@ -279,8 +331,9 @@ export function FoodPage() {
       rows = rows.filter((b) => b.item.name.toLowerCase().includes(q) || String(b.bagNumber).includes(q));
     }
     if (filterStatuses.length > 0) rows = rows.filter((b) => filterStatuses.includes(b.status));
+    if (warehouseFilter !== ALL_WAREHOUSES) rows = rows.filter((b) => b.warehouseId === warehouseFilter);
     return rows;
-  }, [bags, search, filterStatuses]);
+  }, [bags, search, filterStatuses, warehouseFilter]);
 
   const bagColumns = useMemo<ColumnDef<FoodBag>[]>(() => [
     {
@@ -293,19 +346,23 @@ export function FoodPage() {
     },
     { accessorKey: "bagNumber", header: ({ column }) => <SortableHeader column={column} title="#" />, cell: ({ row }) => <span className="font-mono font-medium">#{row.original.bagNumber}</span> },
     { id: "item", accessorFn: (r) => r.item.name, header: ({ column }) => <SortableHeader column={column} title="Alimento" />, cell: ({ row }) => <span>{row.original.item.name}</span> },
+    ...(multiWarehouse
+      ? [{ id: "warehouse", accessorFn: (r: FoodBag) => r.warehouse?.name ?? "", header: ({ column }: { column: Column<FoodBag> }) => <SortableHeader column={column} title="Almacén" />, cell: ({ row }: { row: Row<FoodBag> }) => <span className="text-muted-foreground">{row.original.warehouse?.name ?? "—"}</span> } as ColumnDef<FoodBag>]
+      : []),
     { accessorKey: "status", header: ({ column }) => <SortableHeader column={column} title="Estado" />, cell: ({ row }) => <Badge variant={STATUS_VARIANT[row.original.status]}>{BAG_STATUS_LABELS[row.original.status]}</Badge> },
     { accessorKey: "weightKg", header: ({ column }) => <SortableHeader column={column} title="Peso (kg)" />, cell: ({ row }) => <span>{row.original.weightKg} kg</span> },
-    { accessorKey: "openedAt", header: ({ column }) => <SortableHeader column={column} title="Abierta" />, cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.openedAt ? formatDate(row.original.openedAt) : "�"}</span> },
+    { accessorKey: "openedAt", header: ({ column }) => <SortableHeader column={column} title="Abierta" />, cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.openedAt ? formatDate(row.original.openedAt) : "—"}</span> },
     {
       id: "actions", header: "", enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center justify-end gap-1">
           {farmId && <AddConsumptionDialog farmId={farmId} bag={row.original} />}
+          {farmId && canMove && <MoveBagButton farmId={farmId} bag={row.original} warehouses={warehouses} />}
           {farmId && <MarkEmptyButton farmId={farmId} bag={row.original} />}
         </div>
       ),
     },
-  ], [expandedId, farmId]);
+  ], [expandedId, farmId, multiWarehouse, canMove, warehouses]);
 
   const bagTable = useReactTable({
     data: filtered, columns: bagColumns,
@@ -319,23 +376,21 @@ export function FoodPage() {
 
   const sortedRows = bagTable.getRowModel().rows;
   const activeFilterCount = filterStatuses.length;
-  const hasFilters = !!search.trim() || activeFilterCount > 0;
+  const hasFilters = !!search.trim() || activeFilterCount > 0 || warehouseFilter !== ALL_WAREHOUSES;
   const activeCount = bags.filter((b) => b.status !== "EMPTY").length;
-  function clearAll() { setSearch(""); setFilterStatuses([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  function clearAll() { setSearch(""); setFilterStatuses([]); setWarehouseFilter(ALL_WAREHOUSES); setPagination((p) => ({ ...p, pageIndex: 0 })); }
 
   if (meLoading) return null;
-  if (!me) { router.push("/login"); return null; }
+  if (!me) return <LoginRedirect />;
   if (!farmId) return <p className="py-12 text-center text-sm text-muted-foreground">Sin granja activa.</p>;
 
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Almacén</h1>
-          <p className="text-sm text-muted-foreground">{activeCount} bolsas activas · {bags.length} total</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Alimento"
+        description={<>Bolsas de alimento, consumo diario y proyección · {activeCount} activas</>}
+      />
 
       {/* Tabs */}
       <div className="flex gap-1 border-b">
@@ -363,6 +418,15 @@ export function FoodPage() {
               <SlidersHorizontal className="mr-1.5 size-4" />Filtros
               {activeFilterCount > 0 && <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{activeFilterCount}</span>}
             </Button>
+            {multiWarehouse && (
+              <WarehouseSelect
+                warehouses={warehouses}
+                value={warehouseFilter}
+                onChange={(v) => { setWarehouseFilter(v); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
+                allowAll
+                className="hidden w-48 shrink-0 sm:flex"
+              />
+            )}
             {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground shrink-0"><X className="mr-1 size-3.5" /> Limpiar</Button>}
             <div className="flex-1" />
             <div className="flex items-center rounded-md border p-0.5 gap-0.5">
@@ -389,7 +453,7 @@ export function FoodPage() {
               onClear={clearAll}
             />
           ) : viewMode === "table" ? (
-            <div className="rounded-md border">
+            <div className="overflow-hidden rounded-lg border">
               <Table>
                 <TableHeader>{bagTable.getHeaderGroups().map((hg) => <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>)}</TableHeader>
                 <TableBody>
@@ -410,7 +474,7 @@ export function FoodPage() {
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {sortedRows.map((row) => (
-                <BagCard key={row.original.id} bag={row.original} farmId={farmId!} />
+                <BagCard key={row.original.id} bag={row.original} farmId={farmId!} warehouses={warehouses} canMove={canMove} />
               ))}
             </div>
           )}

@@ -6,15 +6,27 @@ export const createItemSchema = z.object({
   category: z.nativeEnum(InventoryCategory),
   unit:     z.string().min(1).max(50),
   minStock: z.number().nonnegative().optional(),
+  withdrawalDays: z.number().int().min(0).max(365).nullable().optional(),
   notes:    z.string().max(500).optional(),
   specs:    z.record(z.unknown()).optional(),
+  /** Stock inicial por almacén (se registra como entrada). */
+  initialStock: z.array(z.object({
+    warehouseId: z.string().min(1),
+    quantity:    z.number().positive(),
+    unitCostBob: z.number().nonnegative().optional(),
+  })).max(50).optional(),
 });
 
-export const updateItemSchema = createItemSchema.partial();
+export const updateItemSchema = createItemSchema.omit({ initialStock: true }).partial();
 
 export const createMovementSchema = z.object({
-  type:         z.nativeEnum(MovementType),
-  quantity:     z.number().positive(),
+  // Las transferencias se registran con POST /warehouses/transfers (necesitan origen y destino).
+  type:         z.nativeEnum(MovementType).refine(
+    (t) => t !== MovementType.TRANSFER_OUT && t !== MovementType.TRANSFER_IN,
+    "Usa /warehouses/transfers",
+  ),
+  warehouseId:  z.string().optional(), // sin valor: almacén por defecto
+  quantity:     z.number().nonnegative(), // ADJUSTMENT admite 0 (conteo en cero)
   animalId:     z.string().optional(),
   batchId:      z.string().optional(),
   unitCostBob:  z.number().nonnegative().optional(),

@@ -1,6 +1,6 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { assertTenant, assertAdmin } from "../../../core/route-authz.js";
-import { createAnimalSchema, patchAnimalSchema, statusTransitionSchema, moveAnimalSchema } from "../schemas/animals.schema.js";
+import { createAnimalSchema, patchAnimalSchema, statusTransitionSchema, moveAnimalSchema, sellAnimalSchema } from "../schemas/animals.schema.js";
 import * as animalsService from "../services/animals.service.js";
 
 export async function listAnimalsHandler(request: FastifyRequest, reply: FastifyReply) {
@@ -87,4 +87,23 @@ export async function getActivityLogHandler(request: FastifyRequest, reply: Fast
   const log = await animalsService.getActivityLog(farmId, id);
   if (!log) return reply.code(404).send({ error: "Not found" });
   return log;
+}
+
+export async function sellAnimalHandler(request: FastifyRequest, reply: FastifyReply) {
+  const { farmId, id } = request.params as { farmId: string; id: string };
+  if (!(await assertTenant(reply, request.claims!, farmId))) return;
+  const parsed = sellAnimalSchema.safeParse(request.body);
+  if (!parsed.success) return reply.code(400).send({ error: parsed.error.errors[0]?.message ?? "Datos inválidos", details: parsed.error.flatten() });
+  const result = await animalsService.sellAnimal(farmId, id, parsed.data, request.claims!.sub);
+  if (!result) return reply.code(404).send({ error: "Animal no encontrado" });
+  return reply.code(201).send(result);
+}
+
+export async function listAnimalSalesHandler(request: FastifyRequest, reply: FastifyReply) {
+  const { farmId } = request.params as { farmId: string };
+  if (!(await assertTenant(reply, request.claims!, farmId))) return;
+  const q = request.query as { from?: string; to?: string };
+  const from = q.from && !isNaN(Date.parse(q.from)) ? new Date(q.from) : undefined;
+  const to = q.to && !isNaN(Date.parse(q.to)) ? new Date(q.to) : undefined;
+  return animalsService.listAnimalSales(farmId, from, to);
 }

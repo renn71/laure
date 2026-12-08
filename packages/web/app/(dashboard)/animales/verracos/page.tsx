@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader, StatusBadge, type Tone } from "@/components/ds";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Heart, Plus } from "lucide-react";
 import { useState } from "react";
@@ -17,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/api";
 import type { MeResponse } from "@/features/auth/types";
 import { listAnimals, createAnimal } from "@/features/animals/lib/api";
-import { ANIMAL_STATUS_LABELS, ANIMAL_STATUS_STYLES } from "@/features/animals/types";
+import { ANIMAL_STATUS_LABELS, type AnimalStatus } from "@/features/animals/types";
 import type { AnimalRow } from "@/features/animals/types";
 
 // ── API ───────────────────────────────────────────────────────────────────────
@@ -97,6 +98,8 @@ function CreateBoarDialog({ farmId, onClose }: { farmId: string; onClose: () => 
   );
 }
 
+const BOAR_TONE: Record<AnimalStatus, Tone> = { ALIVE: "success", DEAD: "danger", SOLD: "info", DISCARDED: "neutral" };
+
 // ── Boar detail card ──────────────────────────────────────────────────────────
 
 function BoarCard({ boar }: { boar: AnimalRow }) {
@@ -106,20 +109,18 @@ function BoarCard({ boar }: { boar: AnimalRow }) {
 
   return (
     <Card>
-      <CardHeader className="pb-2 pt-4 px-4">
+      <CardHeader className="px-4 pb-1 pt-3.5">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base font-mono">{boar.earTag}</CardTitle>
-          <span className={`text-xs px-2 py-0.5 rounded-full border ${ANIMAL_STATUS_STYLES[boar.status]}`}>
-            {ANIMAL_STATUS_LABELS[boar.status]}
-          </span>
+          <CardTitle className="text-sm tabular-nums">{boar.earTag}</CardTitle>
+          <StatusBadge tone={BOAR_TONE[boar.status]}>{ANIMAL_STATUS_LABELS[boar.status]}</StatusBadge>
         </div>
       </CardHeader>
-      <CardContent className="px-4 pb-4 space-y-1 text-sm">
+      <CardContent className="space-y-1 px-4 pb-3.5 text-[13px]">
         {boar.breed && <p className="text-muted-foreground">{boar.breed}</p>}
         <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
           {age !== null && <span>{age} años</span>}
           {boar.weight != null && <span>{boar.weight} kg</span>}
-          {boar.pen && <span>Jaula: <span className="font-mono">{boar.pen.code}</span></span>}
+          {boar.pen && <span>Jaula: <span className="tabular-nums">{boar.pen.code}</span></span>}
         </div>
         {boar.notes && <p className="text-xs text-muted-foreground mt-1 italic">{boar.notes}</p>}
       </CardContent>
@@ -145,19 +146,15 @@ export default function VerracosPage() {
   const inactive = boars.filter((b) => b.status !== "ALIVE");
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Verracos</h1>
-          <p className="text-muted-foreground text-sm">
-            {alive.length} activo{alive.length !== 1 ? "s" : ""} · {boars.length} total
-          </p>
-        </div>
-        <Button onClick={() => setShowCreate(true)}>
-          <Plus className="h-4 w-4 mr-2" />
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Verracos"
+        description="Reproductores de la granja: registro, estado y ubicación"
+        actions={<><Button onClick={() => setShowCreate(true)}>
+          <Plus className="size-3.5" />
           Registrar verraco
-        </Button>
-      </div>
+        </Button></>}
+      />
 
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -170,23 +167,23 @@ export default function VerracosPage() {
           <Button variant="outline" size="sm" onClick={() => setShowCreate(true)}>Registrar primero</Button>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {alive.length > 0 && (
             <section>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                Activos
+              <h2 className="mb-2 text-xs font-medium text-muted-foreground">
+                Activos <span className="tabular-nums">({alive.length})</span>
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                 {alive.map((b) => <BoarCard key={b.id} boar={b} />)}
               </div>
             </section>
           )}
           {inactive.length > 0 && (
             <section>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                Inactivos / Histórico
+              <h2 className="mb-2 text-xs font-medium text-muted-foreground">
+                Inactivos / histórico <span className="tabular-nums">({inactive.length})</span>
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                 {inactive.map((b) => <BoarCard key={b.id} boar={b} />)}
               </div>
             </section>

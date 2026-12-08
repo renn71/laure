@@ -20,6 +20,7 @@ import {
   createSettlementHandler,
   confirmSettlementHandler,
   recordPaymentHandler,
+  voidExecutionHandler,
   listReceivablesHandler,
   batchEconomicsHandler,
   batchMarginReportHandler,
@@ -48,6 +49,7 @@ export const salesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/sale-executions/:executionId/settlement", createSettlementHandler);
   fastify.post("/sale-executions/:executionId/settlement/confirm", confirmSettlementHandler);
   fastify.post("/sale-executions/:executionId/payments", recordPaymentHandler);
+  fastify.post("/sale-executions/:executionId/void", voidExecutionHandler);
 
   fastify.get("/sales/receivables", listReceivablesHandler);
   fastify.get("/batches/:batchId/economics", batchEconomicsHandler);

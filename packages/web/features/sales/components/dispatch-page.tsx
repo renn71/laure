@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { Can } from "@/components/can";
+import { PageHeader } from "@/components/ds";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -136,11 +138,11 @@ export function DispatchPage() {
   }, [preselect]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Despachos</h1>
-        <p className="text-sm text-muted-foreground">Peso promedio del grupo, GMA y salida de camión</p>
-      </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Despachos"
+        description="Peso promedio del grupo, GMA y salida de camión"
+      />
 
       {ready.length > 0 && (
         <div className="relative max-w-sm">
@@ -177,7 +179,7 @@ export function DispatchPage() {
                   {o.plannedHeadCount} cab · {o.environment.name ?? o.environment.code} · Bs {o.pricePerKgBob}/kg
                 </p>
               </div>
-              <Button onClick={() => setDispatchOrderId(o.id)}>Registrar despacho</Button>
+              <Can permission="sales.edit"><Button onClick={() => setDispatchOrderId(o.id)}>Registrar despacho</Button></Can>
             </div>
           ))}
         </div>

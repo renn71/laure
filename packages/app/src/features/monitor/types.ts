@@ -177,6 +177,15 @@ export type MedicineItem = {
   currentStock: number;
 };
 
+/** GET /farms/:farmId/warehouses/context */
+export type InventoryContext = {
+  settings: { mobileWarehouseMode: 'DEFAULT' | 'ASSIGNED' | 'CHOOSE'; restrictToAssignedWarehouses: boolean };
+  warehouses: { id: string; name: string; code: string | null; isDefault: boolean }[];
+  preferredWarehouseId: string | null;
+  restricted: boolean;
+  canChooseWarehouse: boolean;
+};
+
 export type FoodBagStatus = 'SEALED' | 'OPEN' | 'EMPTY';
 
 export type FoodBag = {
@@ -202,6 +211,17 @@ export const BAJA_REASON_LABELS: Record<BajaReason, string> = {
   DISCARDED: 'Descarte',
 };
 
+export type MortalityCause = 'DISEASE' | 'CRUSHING' | 'LOW_WEIGHT' | 'ACCIDENT' | 'BIRTH' | 'UNKNOWN' | 'OTHER';
+export const MORTALITY_CAUSE_LABELS: Record<MortalityCause, string> = {
+  DISEASE: 'Enfermedad',
+  CRUSHING: 'Aplastamiento',
+  LOW_WEIGHT: 'Bajo peso',
+  ACCIDENT: 'Accidente',
+  BIRTH: 'Parto',
+  UNKNOWN: 'Desconocida',
+  OTHER: 'Otra',
+};
+
 // ── Ciclo reproductivo ────────────────────────────────────────────────────────
 
 export type CycleStatus = 'OPEN' | 'GESTATING' | 'LACTATING' | 'WEANED' | 'FAILED';
@@ -220,10 +240,25 @@ export type ReproductiveCycle = {
   bornAlive: number | null;
   bornDead: number | null;
   avgBirthWeightKg: number | null;
+  failureType?: ReproLossType | null;
+  bornMummified: number | null;
+  fosteredIn: number | null;
+  fosteredOut: number | null;
+  preWeaningDeaths: number | null;
   weaningDate: string | null;
   weanedCount: number | null;
   avgWeaningWeightKg: number | null;
   notes: string | null;
+  pregnancyCheckDate?: string | null;
+  pregnancyConfirmed?: boolean | null;
+  services?: { id: string; serviceDate: string; serviceType: ServiceType; boar: { id: string; earTag: string } | null }[];
+};
+
+export type PregnancyCheckMethod = 'ULTRASOUND' | 'NO_RETURN' | 'VISUAL';
+export const PREGNANCY_CHECK_LABELS: Record<PregnancyCheckMethod, string> = {
+  ULTRASOUND: 'Ecografía',
+  NO_RETURN: 'No retornó a celo',
+  VISUAL: 'Visual',
 };
 
 export const CYCLE_STATUS_LABELS: Record<CycleStatus, string> = {
@@ -251,6 +286,10 @@ export type PendingWeaning = {
   bornAlive: number | null;
   bornDead: number | null;
   avgBirthWeightKg: number | null;
+  bornMummified: number | null;
+  fosteredIn: number | null;
+  fosteredOut: number | null;
+  preWeaningDeaths: number | null;
   avgWeaningWeightKg: number | null;
   actualFarrowDate: string | null;
   notes: string | null;
@@ -273,7 +312,15 @@ export type AlertType =
   | 'DISEASE'
   | 'STOCK_LOW'
   | 'PARTO_INMINENTE'
-  | 'DESTETE_URGENTE';
+  | 'DESTETE_URGENTE'
+  | 'LOTE_LISTO'
+  | 'MADRE_VACIA'
+  | 'LOTE_ESTANCIA'
+  | 'LOT_EXPIRING'
+  | 'HEALTH_DUE'
+  | 'TASK_OVERDUE'
+  | 'WITHDRAWAL_ACTIVE'
+  | 'HEAT_EXPECTED';
 
 export type AlertSeverity = 'LOW' | 'MEDIUM' | 'HIGH';
 
@@ -301,6 +348,14 @@ export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
   STOCK_LOW:       'Stock bajo',
   PARTO_INMINENTE: 'Parto inminente',
   DESTETE_URGENTE: 'Destete urgente',
+  LOTE_LISTO:      'Lote listo para venta',
+  MADRE_VACIA:     'Madre sin servicio',
+  LOTE_ESTANCIA:   'Lote con estancia excedida',
+  LOT_EXPIRING:    'Lote de almacén por vencer',
+  HEALTH_DUE:      'Sanidad pendiente',
+  TASK_OVERDUE:    'Tarea vencida',
+  WITHDRAWAL_ACTIVE: 'Retiro de medicamento activo',
+  HEAT_EXPECTED:   'Celo esperado',
 };
 
 export const ALERT_TYPES: AlertType[] = [
@@ -309,6 +364,14 @@ export const ALERT_TYPES: AlertType[] = [
   'STOCK_LOW',
   'PARTO_INMINENTE',
   'DESTETE_URGENTE',
+  'LOTE_LISTO',
+  'MADRE_VACIA',
+  'LOTE_ESTANCIA',
+  'LOT_EXPIRING',
+  'HEALTH_DUE',
+  'TASK_OVERDUE',
+  'WITHDRAWAL_ACTIVE',
+  'HEAT_EXPECTED',
 ];
 
 export const ALERT_SEVERITY_ORDER: AlertSeverity[] = ['HIGH', 'MEDIUM', 'LOW'];
@@ -316,3 +379,15 @@ export const ALERT_SEVERITY_ORDER: AlertSeverity[] = ['HIGH', 'MEDIUM', 'LOW'];
 export function alertPenLocation(alert: AlertRow): AlertPenLocation | null {
   return alert.pen ?? alert.animal?.pen ?? null;
 }
+
+export type ReproLossType = 'RETURN_TO_HEAT' | 'ABORTION' | 'NOT_PREGNANT' | 'MOTHER_DEATH' | 'OTHER';
+
+export const REPRO_LOSS_TYPES: ReproLossType[] = ['RETURN_TO_HEAT', 'ABORTION', 'NOT_PREGNANT', 'OTHER'];
+
+export const REPRO_LOSS_LABELS: Record<ReproLossType, string> = {
+  RETURN_TO_HEAT: 'Repitió celo',
+  ABORTION: 'Aborto',
+  NOT_PREGNANT: 'No quedó preñada',
+  MOTHER_DEATH: 'Muerte de la madre',
+  OTHER: 'Otra causa',
+};

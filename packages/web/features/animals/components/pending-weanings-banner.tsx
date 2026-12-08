@@ -23,11 +23,11 @@ function PendingWeaningItem({ item }: { item: PendingWeaning }) {
     weaningDays === null ? "—" : weaningDays === 0 ? "hoy" : `hace ${weaningDays}d`;
 
   return (
-    <div className="border-b border-green-100 last:border-b-0 px-4 py-3 space-y-2">
+    <div className="border-b border-border last:border-b-0 px-4 py-3 space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-mono font-semibold">{item.mother.earTag}</span>
         <span className="text-muted-foreground text-xs">Ciclo #{item.cycleNumber}</span>
-        <span className="rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-medium text-green-800">
+        <span className="rounded bg-success-soft px-1.5 py-0.5 text-[10px] font-medium text-success-soft-foreground">
           {item.remainingCount} sin lote
         </span>
       </div>
@@ -61,15 +61,15 @@ export function PendingWeaningsBanner({ items }: { items: PendingWeaning[] }) {
   const camadasLabel = items.length === 1 ? "1 camada" : `${items.length} camadas`;
 
   return (
-    <div className="rounded-lg border border-green-300 bg-green-50 overflow-hidden dark:bg-green-950/30 dark:border-green-700">
+    <div className="rounded-lg border border-border bg-success-soft overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-green-100/60 dark:hover:bg-green-900/30 transition-colors"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:brightness-95 transition-colors"
       >
-        <span className="size-2 shrink-0 rounded-full bg-green-600" />
+        <span className="size-2 shrink-0 rounded-full bg-success-soft-foreground" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-green-800 dark:text-green-300">
+          <p className="text-sm font-semibold text-success-soft-foreground">
             {total} lechones sin lote
           </p>
           <p className="text-xs text-muted-foreground truncate">
@@ -77,18 +77,18 @@ export function PendingWeaningsBanner({ items }: { items: PendingWeaning[] }) {
           </p>
         </div>
         {expanded ? (
-          <ChevronUp className="size-4 shrink-0 text-green-700" />
+          <ChevronUp className="size-4 shrink-0 text-success-soft-foreground" />
         ) : (
-          <ChevronDown className="size-4 shrink-0 text-green-700" />
+          <ChevronDown className="size-4 shrink-0 text-success-soft-foreground" />
         )}
       </button>
 
       {expanded && (
-        <div className="border-t border-green-200 bg-background dark:border-green-800">
+        <div className="border-t border-border bg-background">
           {items.map((w) => (
             <PendingWeaningItem key={w.id} item={w} />
           ))}
-          <p className="border-t border-green-100 bg-green-50/80 px-4 py-2 text-xs text-green-800 dark:bg-green-950/20 dark:text-green-300">
+          <p className="border-t border-border bg-success-soft px-4 py-2 text-xs text-success-soft-foreground">
             Haz clic en una jaula vacía para clasificar y crear el lote.
           </p>
         </div>

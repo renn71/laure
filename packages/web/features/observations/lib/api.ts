@@ -1,16 +1,9 @@
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readJson as json } from "@/lib/api";
 import type { AlertRow, ObservationRow, ObservationType } from "../types";
 
 function obs(farmId: string, path = "") { return `/farms/${farmId}/observations${path}`; }
 function alrt(farmId: string, path = "") { return `/farms/${farmId}/alerts${path}`; }
 
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const j = await res.json().catch(() => ({}));
-    throw new Error((j as { error?: string }).error ?? `HTTP ${res.status}`);
-  }
-  return res.json() as Promise<T>;
-}
 
 export type ListObservationsParams = {
   penId?: string;

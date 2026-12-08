@@ -1,6 +1,7 @@
 import { prisma, AnimalType } from "@greeet/database";
 import { logActivity } from "../../../lib/activity-logger.js";
 import { getActiveCycleId } from "../../reproductive-cycles/services/reproductive-cycles.service.js";
+import { LIMITS, assertInRange, assertNotFuture, assertRetroactiveAllowed } from "../../../lib/data-quality.js";
 import type { z } from "zod";
 import type { createWeightSchema } from "../schemas/weights.schema.js";
 
@@ -17,6 +18,10 @@ export async function listWeights(farmId: string, animalId: string) {
 export async function addWeight(farmId: string, animalId: string, userId: string, data: z.infer<typeof createWeightSchema>) {
   const animal = await prisma.animal.findFirst({ where: { id: animalId, farmId } });
   if (!animal) return null;
+
+  assertInRange("Peso (kg)", data.weight, LIMITS.animalWeightKg);
+  assertNotFuture("Pesaje", data.recordedAt);
+  await assertRetroactiveAllowed(farmId, data.recordedAt, userId);
 
   const cycleId = animal.type === AnimalType.MOTHER ? await getActiveCycleId(farmId, animalId) : null;
 

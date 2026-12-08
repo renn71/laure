@@ -1,5 +1,11 @@
 ﻿"use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import {
+  Callout, ClearFiltersButton, DataSurface, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField,
+  StatusBadge, Toolbar, ViewToggle, type Tone, type ViewMode,
+} from "@/components/ds";
+import { canMe } from "@/features/access/lib/can";
 import { Fragment, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -10,7 +16,6 @@ import {
   Archive, ChevronDown, ChevronRight, LayoutGrid, List,
   Loader2, Plus, Search, SlidersHorizontal, Trash2, X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -33,32 +38,30 @@ import { deleteInventoryItem, listInventory, listMovements } from "../lib/api";
 import { AddMovementDialog } from "./add-movement-dialog";
 import { CreateItemDialog } from "./create-item-dialog";
 
-// ���� Variants + helpers ����������������������������������������������������������������������������������������������������������������
+//  Variants + helpers 
 
-const CATEGORY_VARIANT: Record<InventoryCategory, "default" | "secondary" | "destructive" | "outline" | "success"> = {
-  MEDICINE: "destructive", FOOD: "secondary", TOOL: "outline", OTHER: "outline",
+const CATEGORY_TONE: Record<InventoryCategory, Tone> = {
+  MEDICINE: "danger", FOOD: "warning", TOOL: "neutral", OTHER: "neutral",
 };
-
-type ViewMode = "table" | "grid";
 
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat("es", { dateStyle: "medium" }).format(new Date(iso));
 }
 
-// ���� Sub-components ������������������������������������������������������������������������������������������������������������������������
+//  Sub-components 
 
 function StockIndicator({ item }: { item: InventoryItem }) {
   if (item.minStock == null) return <span>{item.stock} {item.unit}</span>;
-  if (item.stock === 0) return <span className="font-medium text-red-600">{item.stock} {item.unit} <span className="text-xs">(agotado)</span></span>;
-  if (item.stock <= item.minStock) return <span className="font-medium text-amber-600">{item.stock} {item.unit} <span className="text-xs">(bajo mín.)</span></span>;
-  return <span className="text-green-700">{item.stock} {item.unit}</span>;
+  if (item.stock === 0) return <span className="font-medium text-danger-soft-foreground">{item.stock} {item.unit} <span className="text-xs">(agotado)</span></span>;
+  if (item.stock <= item.minStock) return <span className="font-medium text-warning-soft-foreground">{item.stock} {item.unit} <span className="text-xs">(bajo mín.)</span></span>;
+  return <span className="text-success-soft-foreground">{item.stock} {item.unit}</span>;
 }
 
 function StockBadge({ item }: { item: InventoryItem }) {
   if (item.minStock == null) return <span className="text-sm font-semibold">{item.stock} {item.unit}</span>;
-  if (item.stock === 0) return <span className="text-sm font-semibold text-red-600">{item.stock} {item.unit}</span>;
-  if (item.stock <= item.minStock) return <span className="text-sm font-semibold text-amber-600">{item.stock} {item.unit}</span>;
-  return <span className="text-sm font-semibold text-green-700">{item.stock} {item.unit}</span>;
+  if (item.stock === 0) return <span className="text-sm font-semibold text-danger-soft-foreground">{item.stock} {item.unit}</span>;
+  if (item.stock <= item.minStock) return <span className="text-sm font-semibold text-warning-soft-foreground">{item.stock} {item.unit}</span>;
+  return <span className="text-sm font-semibold text-success-soft-foreground">{item.stock} {item.unit}</span>;
 }
 
 function MovementHistory({ farmId, item }: { farmId: string; item: InventoryItem }) {
@@ -66,14 +69,19 @@ function MovementHistory({ farmId, item }: { farmId: string; item: InventoryItem
     queryKey: ["movements", farmId, item.id],
     queryFn: () => listMovements(farmId, item.id),
   });
-  if (isLoading) return <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Cargando⬦</div>;
+  if (isLoading) return <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Cargando…</div>;
   if (movements.length === 0) return <p className="text-xs text-muted-foreground">Sin movimientos.</p>;
   return (
-    <div className="divide-y rounded-md border text-sm">
+    <div className="divide-y rounded-lg border text-sm">
       {movements.map((m) => (
         <div key={m.id} className="flex items-center justify-between gap-4 px-3 py-1.5">
           <span className={`rounded border px-1.5 py-0.5 text-xs font-medium ${MOVEMENT_TYPE_STYLES[m.type]}`}>{MOVEMENT_TYPE_LABELS[m.type]}</span>
           <span className="font-mono font-medium">{m.quantity} {item.unit}</span>
+          {m.warehouse && (
+            <span className="text-xs text-muted-foreground">
+              {m.type === "TRANSFER_IN" && m.targetWarehouse ? `${m.targetWarehouse.name} → ` : ""}{m.warehouse.name}{m.type === "TRANSFER_OUT" && m.targetWarehouse ? ` → ${m.targetWarehouse.name}` : ""}
+            </span>
+          )}
           {m.animal && <span className="text-xs text-muted-foreground">{m.animal.earTag}</span>}
           {m.diagnosis && <span className="text-xs text-muted-foreground">{m.diagnosis}</span>}
           {m.notes && <span className="text-xs text-muted-foreground">{m.notes}</span>}
@@ -109,7 +117,7 @@ function DeleteItemDialog({ item, farmId, onClose }: { item: InventoryItem; farm
   );
 }
 
-// ���� Grid components ����������������������������������������������������������������������������������������������������������������������
+//  Grid components 
 
 function GridSkeleton() {
   return (
@@ -145,9 +153,9 @@ function InventoryCard({
 }) {
   const stockColor =
     item.minStock == null ? "" :
-    item.stock === 0 ? "border-red-300 dark:border-red-800" :
-    item.stock <= item.minStock ? "border-amber-300 dark:border-amber-800" :
-    "border-green-300 dark:border-green-800";
+    item.stock === 0 ? "border-border" :
+    item.stock <= item.minStock ? "border-border" :
+    "border-border";
 
   return (
     <Card className={`flex flex-col ${stockColor}`}>
@@ -156,9 +164,7 @@ function InventoryCard({
           <div className="min-w-0">
             <CardTitle className="text-sm font-semibold truncate leading-tight">{item.name}</CardTitle>
             <CardDescription className="mt-1">
-              <Badge variant={CATEGORY_VARIANT[item.category]} className="text-[10px] px-1.5 py-0">
-                {INVENTORY_CATEGORY_LABELS[item.category]}
-              </Badge>
+<StatusBadge tone={CATEGORY_TONE[item.category]}>{INVENTORY_CATEGORY_LABELS[item.category]}</StatusBadge>
             </CardDescription>
           </div>
           {isAdmin && (
@@ -187,13 +193,12 @@ function InventoryCard({
   );
 }
 
-// ���� Main page ����������������������������������������������������������������������������������������������������������������������������������
+//  Main page 
 
 export function InventoryPage() {
-  const router = useRouter();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const isAdmin = !!me && (me.platformLevel === "superadmin" || (!!farmId && me.memberships.some((m) => m.farmId === farmId && m.role === "FARM_ADMIN")));
+  const isAdmin = canMe(me, "warehouse.manage");
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -240,7 +245,7 @@ export function InventoryPage() {
     {
       accessorKey: "category",
       header: ({ column }) => <SortableHeader column={column} title="Categoría" />,
-      cell: ({ row }) => <Badge variant={CATEGORY_VARIANT[row.original.category]}>{INVENTORY_CATEGORY_LABELS[row.original.category]}</Badge>,
+      cell: ({ row }) => <StatusBadge tone={CATEGORY_TONE[row.original.category]}>{INVENTORY_CATEGORY_LABELS[row.original.category]}</StatusBadge>,
     },
     {
       accessorKey: "stock",
@@ -249,7 +254,7 @@ export function InventoryPage() {
     },
     {
       id: "minStock", header: "Mínimo", enableSorting: false,
-      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.minStock != null ? `${row.original.minStock} ${row.original.unit}` : "�"}</span>,
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.minStock != null ? `${row.original.minStock} ${row.original.unit}` : ""}</span>,
     },
     {
       accessorKey: "updatedAt",
@@ -283,53 +288,40 @@ export function InventoryPage() {
 
   const activeFilterCount = filterCategories.length;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
+  const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterCategories([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
 
   const sortedRows = table.getRowModel().rows;
 
   if (meLoading) return null;
-  if (!me) { router.push("/login"); return null; }
+  if (!me) return <LoginRedirect />;
   if (!farmId) return <p className="py-12 text-center text-sm text-muted-foreground">Sin granja activa.</p>;
 
   return (
     <div className="flex flex-col gap-4">
       {lowStock.length > 0 && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-3 text-sm text-amber-800 dark:text-amber-300">
+        <Callout tone="warning">
           <strong>Stock bajo:</strong> {lowStock.map((i) => `${i.name} (${i.stock} ${i.unit})`).join(", ")}
-        </div>
+        </Callout>
       )}
 
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Inventario</h1>
-          <p className="text-sm text-muted-foreground">{items.length} ítems en inventario</p>
-        </div>
-        {isAdmin && <CreateItemDialog farmId={farmId} />}
-      </div>
+      <PageHeader
+        title="Inventario"
+        description="Medicamentos, alimento y herramientas de la granja: stock, mínimos y movimientos"
+        actions={<>{isAdmin && <CreateItemDialog farmId={farmId} />}</>}
+      />
 
-      {/* Toolbar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <Input placeholder="Buscar por nombre o notas⬦" value={search} onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="pl-8" />
-          {search && <button type="button" onClick={() => { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">
-          <SlidersHorizontal className="mr-1.5 size-4" />Filtros
-          {activeFilterCount > 0 && <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{activeFilterCount}</span>}
-        </Button>
-        {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground shrink-0"><X className="mr-1 size-3.5" /> Limpiar</Button>}
+      <Toolbar>
+        <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por nombre o notas…" />
+        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
         <div className="flex-1" />
-        <div className="flex items-center rounded-md border p-0.5 gap-0.5">
-          <Button type="button" variant={viewMode === "table" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => { setViewMode("table"); setExpandedId(null); }} title="Vista tabla">
-            <List className="size-4" />
-          </Button>
-          <Button type="button" variant={viewMode === "grid" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => { setViewMode("grid"); setExpandedId(null); }} title="Vista grilla">
-            <LayoutGrid className="size-4" />
-          </Button>
-        </div>
-      </div>
+        <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
+          {items.length} ítem{items.length !== 1 ? "s" : ""}
+        </span>
+        <ViewToggle value={viewMode} onChange={(v) => { setViewMode(v); setExpandedId(null); }} />
+      </Toolbar>
 
       {/* Content */}
       {isLoading ? (
@@ -344,7 +336,7 @@ export function InventoryPage() {
           action={isAdmin && <CreateItemDialog farmId={farmId} />}
         />
       ) : viewMode === "table" ? (
-        <div className="rounded-md border">
+        <DataSurface>
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (
@@ -365,7 +357,7 @@ export function InventoryPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </DataSurface>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {sortedRows.map((row) => (
@@ -390,30 +382,19 @@ export function InventoryPage() {
         />
       )}
 
-      {/* Filter drawer */}
-      <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">
-        <DrawerContent className="flex flex-col gap-0 p-0">
-          <DrawerHeader className="border-b px-4 py-3"><DrawerTitle>Filtros</DrawerTitle></DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Categoría</Label>
-              <div className="space-y-1">
-                {INVENTORY_CATEGORIES.map((cat) => (
-                  <div key={cat} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => { setFilterCategories((p) => p.includes(cat) ? p.filter((c) => c !== cat) : [...p, cat]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-                    <Checkbox id={`ic-${cat}`} checked={filterCategories.includes(cat)} onCheckedChange={() => { setFilterCategories((p) => p.includes(cat) ? p.filter((c) => c !== cat) : [...p, cat]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} />
-                    <Label htmlFor={`ic-${cat}`} className="cursor-pointer"><Badge variant={CATEGORY_VARIANT[cat]}>{INVENTORY_CATEGORY_LABELS[cat]}</Badge></Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <DrawerFooter className="border-t">
-            <Button variant="outline" onClick={() => { setFilterCategories([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="w-full">Limpiar filtros</Button>
-            <DrawerClose asChild><Button className="w-full" onClick={() => setDrawerOpen(false)}>Aplicar</Button></DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+      <FilterDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        onClear={() => { setFilterCategories([]); resetPage(); }}
+      >
+        <FilterGroup
+          title="Categoría"
+          options={INVENTORY_CATEGORIES}
+          selected={filterCategories}
+          onChange={(v) => { setFilterCategories(v); resetPage(); }}
+          renderLabel={(c) => <StatusBadge tone={CATEGORY_TONE[c]}>{INVENTORY_CATEGORY_LABELS[c]}</StatusBadge>}
+        />
+      </FilterDrawer>
 
       {deleteTarget && <DeleteItemDialog item={deleteTarget} farmId={farmId!} onClose={() => setDeleteTarget(null)} />}
     </div>

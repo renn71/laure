@@ -1,54 +1,11 @@
-import { getApiUrl } from '@/common/lib/api-url';
-import { notifySessionExpired } from '@/features/auth/lib/session-events';
-import type {
-  AlertRow,
-  AnimalRow,
-  AnimalStatus,
-  AnimalWeightRecord,
-  BajaReason,
-  BarnDetail,
-  BarnSummary,
-  BatchRow,
-  BatchWeightRecord,
-  BatchWeightTier,
-  BoarRow,
-  CycleStatus,
-  EnvironmentSummary,
-  FoodBag,
-  FoodConsumptionRecord,
-  FullAnimalRow,
-  FullBatchRow,
-  MedicineItem,
-  PendingWeaning,
-  ReproductiveCycle,
-  ServiceType,
-} from '../types';
+import { apiGet, apiPatch, apiPost } from '@/common/lib/api-client';
+import type { InventoryContext, AlertRow, AnimalRow, AnimalStatus, AnimalWeightRecord, BajaReason, MortalityCause, BarnDetail, BarnSummary, BatchRow, BatchWeightRecord, BatchWeightTier, BoarRow, CycleStatus, EnvironmentSummary, FoodBag, FoodConsumptionRecord, FullAnimalRow, FullBatchRow, MedicineItem, PendingWeaning, ReproLossType, ReproductiveCycle, ServiceType, PregnancyCheckMethod } from '../types';
 
-async function request<T>(token: string, path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getApiUrl()}${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...init?.headers },
-  });
-  if (!res.ok) {
-    if (res.status === 401) notifySessionExpired();
-    const j = await res.json().catch(() => ({})) as { error?: string };
-    throw new Error(j.error ?? `HTTP ${res.status}`);
-  }
-  if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
-  return res.json() as Promise<T>;
-}
-
-function get<T>(token: string, path: string): Promise<T> {
-  return request<T>(token, path);
-}
-
-function post<T>(token: string, path: string, body: unknown): Promise<T> {
-  return request<T>(token, path, { method: 'POST', body: JSON.stringify(body) });
-}
-
-function patch<T>(token: string, path: string, body: unknown): Promise<T> {
-  return request<T>(token, path, { method: 'PATCH', body: JSON.stringify(body) });
-}
+// Todas las llamadas del monitor pasan por el cliente común (`api-client.ts`): cola sin red,
+// copia local de lecturas e Idempotency-Key.
+const get = apiGet;
+const post = apiPost;
+const patch = apiPatch;
 
 export async function listEnvironments(token: string, farmId: string): Promise<EnvironmentSummary[]> {
   return get(token, `/farms/${farmId}/environments`);
@@ -132,7 +89,7 @@ export async function transitionAnimalStatus(
   token: string,
   farmId: string,
   animalId: string,
-  payload: { status: BajaReason; notes?: string },
+  payload: { status: Exclude<BajaReason, 'SOLD'>; cause?: MortalityCause; notes?: string },
 ): Promise<void> {
   return post(token, `/farms/${farmId}/animals/${animalId}/status`, payload);
 }
@@ -146,11 +103,22 @@ export async function moveAnimal(
   return post(token, `/farms/${farmId}/animals/${animalId}/move`, payload);
 }
 
+/**
+ * Medicamentos con su stock. Con `warehouseId` el stock mostrado es el de ese almacén (si no, el total de la granja).
+ */
 export async function listMedicineInventory(
   token: string,
   farmId: string,
+  warehouseId?: string | null,
 ): Promise<MedicineItem[]> {
-  return get(token, `/farms/${farmId}/inventory?category=MEDICINE`);
+  const qs = warehouseId ? `&warehouseId=${encodeURIComponent(warehouseId)}` : '';
+  const rows = await get<Array<MedicineItem & { stock?: number; warehouseStock?: number }>>(token, `/farms/${farmId}/inventory?category=MEDICINE${qs}`);
+  return rows.map((m) => ({ ...m, currentStock: m.warehouseStock ?? m.stock ?? m.currentStock ?? 0 }));
+}
+
+/** Configuración de inventario del usuario: de qué almacén descuenta la app y si puede elegirlo. */
+export async function getInventoryContext(token: string, farmId: string): Promise<InventoryContext> {
+  return get(token, `/farms/${farmId}/warehouses/context`);
 }
 
 export async function applyTreatment(
@@ -164,6 +132,7 @@ export async function applyTreatment(
     diagnosis?: string;
     notes?: string;
     recordedAt?: string;
+    warehouseId?: string;
   },
 ): Promise<void> {
   return post(token, `/farms/${farmId}/inventory/${inventoryItemId}/movements`, payload);
@@ -207,10 +176,17 @@ export async function patchCycle(
     bornAlive: number | null;
     bornDead: number | null;
     avgBirthWeightKg: number | null;
+    bornMummified: number | null;
+    fosteredIn: number | null;
+    fosteredOut: number | null;
+    preWeaningDeaths: number | null;
+    penId: string | null;
     weaningDate: string | null;
     weanedCount: number | null;
     avgWeaningWeightKg: number | null;
     notes: string | null;
+    failureType: ReproLossType | null;
+    failureDate: string | null;
   }>,
 ): Promise<ReproductiveCycle> {
   return patch(token, `/farms/${farmId}/animals/${animalId}/cycles/${cycleId}`, payload);
@@ -255,7 +231,7 @@ export async function recordBatchMortality(
   token: string,
   farmId: string,
   batchId: string,
-  payload: { count: number; notes?: string; recordedAt?: string },
+  payload: { count: number; cause?: MortalityCause; notes?: string; recordedAt?: string },
 ): Promise<void> {
   return post(token, `/farms/${farmId}/batches/${batchId}/events`, { type: 'MORTALITY', ...payload });
 }
@@ -284,6 +260,7 @@ export async function applyBatchTreatment(
     diagnosis?: string;
     notes?: string;
     recordedAt?: string;
+    warehouseId?: string;
   },
 ): Promise<void> {
   return post(token, `/farms/${farmId}/inventory/${inventoryItemId}/movements`, {
@@ -372,4 +349,73 @@ export async function createWeaningBatch(
   },
 ): Promise<void> {
   return post(token, `/farms/${farmId}/batches/weaning`, payload);
+}
+
+// ── Lotes: dividir, cerrar y alta externa ─────────────────────────────────────
+
+export async function splitBatch(
+  token: string,
+  farmId: string,
+  batchId: string,
+  payload: { quantity: number; avgWeightKg?: number; notes?: string },
+): Promise<BatchRow> {
+  return post(token, `/farms/${farmId}/batches/${batchId}/split`, payload);
+}
+
+export async function closeBatch(
+  token: string,
+  farmId: string,
+  batchId: string,
+  payload: { status: 'CLOSED'; notes?: string },
+): Promise<void> {
+  return post(token, `/farms/${farmId}/batches/${batchId}/close`, payload);
+}
+
+export async function createExternalBatch(
+  token: string,
+  farmId: string,
+  payload: {
+    code: string;
+    environmentId: string;
+    penId?: string;
+    initialQuantity: number;
+    avgEntryWeightKg?: number;
+    notes?: string;
+  },
+): Promise<BatchRow> {
+  return post(token, `/farms/${farmId}/batches`, { ...payload, origin: 'EXTERNAL' });
+}
+
+// ── Nodrizas ──────────────────────────────────────────────────────────────────
+
+export async function fosterPiglets(
+  token: string,
+  farmId: string,
+  animalId: string,
+  cycleId: string,
+  payload: { toAnimalId: string; count: number; notes?: string },
+): Promise<void> {
+  return post(token, `/farms/${farmId}/animals/${animalId}/cycles/${cycleId}/foster`, payload);
+}
+
+/** Servicio o inseminación. En un ciclo abierto es el primero (pasa a gestación); luego, repeticiones del mismo celo. */
+export async function addCycleService(
+  token: string,
+  farmId: string,
+  animalId: string,
+  cycleId: string,
+  payload: { serviceDate: string; serviceType: ServiceType; boarAnimalId?: string | null; notes?: string; penId?: string | null },
+): Promise<ReproductiveCycle> {
+  return post(token, `/farms/${farmId}/animals/${animalId}/cycles/${cycleId}/services`, payload);
+}
+
+/** Diagnóstico de preñez; si es negativo el ciclo queda fallido (no preñada). */
+export async function recordPregnancyCheck(
+  token: string,
+  farmId: string,
+  animalId: string,
+  cycleId: string,
+  payload: { checkDate: string; method: PregnancyCheckMethod; confirmed: boolean; notes?: string },
+): Promise<ReproductiveCycle> {
+  return post(token, `/farms/${farmId}/animals/${animalId}/cycles/${cycleId}/pregnancy-check`, payload);
 }

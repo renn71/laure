@@ -9,7 +9,8 @@ export function persistAccessToken(token: string): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(ACCESS_TOKEN_LS, token);
   const age = 60 * 60 * 24 * 7;
-  document.cookie = `${ACCESS_TOKEN_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${age}; SameSite=Lax`;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${ACCESS_TOKEN_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${age}; SameSite=Lax${secure}`;
 }
 
 export function clearAccessToken(): void {

@@ -16,15 +16,15 @@ const ContentPanel = React.forwardRef<HTMLDivElement, ContentPanelProps>(
     <div
       ref={ref}
       className={cn(
-        "md:rounded-lg md:border md:bg-card md:text-card-foreground md:p-6",
+        "md:rounded-lg md:border md:bg-card md:text-card-foreground md:p-4",
         className
       )}
       {...props}
     >
       {(title || description) && (
         <div className="mb-4 space-y-1">
-          {title && <h3 className="text-lg font-semibold">{title}</h3>}
-          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          {title && <h3 className="text-sm font-semibold">{title}</h3>}
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
       )}
       {children}

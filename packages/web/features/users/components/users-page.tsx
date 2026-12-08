@@ -1,11 +1,12 @@
 ﻿"use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { Callout, PageHeader } from "@/components/ds";
 import type { ColumnDef } from "@tanstack/react-table";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { Filter, Loader2, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { FarmMembershipRowDto, FarmRole, MeResponse } from "@/features/auth/types";
+import type { FarmMembershipRowDto, MeResponse } from "@/features/auth/types";
+import { Badge } from "@/components/ui/badge";
+import { EditRolesDialog } from "@/features/users/components/edit-roles-dialog";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { CreateUserDialog } from "@/features/users/components/create-user-dialog";
 import {
@@ -32,14 +35,14 @@ import {
   usersCollectionPath,
   type UsersCrudScope,
 } from "@/features/users/lib/paths";
-import { FARM_ROLES } from "@/features/users/lib/roles";
 import { apiFetch } from "@/lib/api";
 import { persistAccessToken } from "@/lib/auth-storage";
 
 type FarmSummary = { id: string; name: string; city: string; country: string; createdAt: string };
 
 function canTenantManageFarm(me: MeResponse, farmId: string) {
-  return me.memberships.some((m) => m.farmId === farmId && m.isActive && m.role === "FARM_ADMIN");
+  // Gestionar usuarios lo concede el permiso settings.users (de cualquiera de sus roles).
+  return me.activeFarmId === farmId && !!me.access?.permissions.includes("settings.users");
 }
 
 function defaultFarmId(me: MeResponse, farms?: FarmSummary[]): string | undefined {
@@ -51,7 +54,6 @@ function defaultFarmId(me: MeResponse, farms?: FarmSummary[]): string | undefine
 
 /** Farm membership table — SuperAdmin uses `/admin/...`; farm admin uses active farm JWT. */
 export function UsersPage() {
-  const router = useRouter();
   const qc = useQueryClient();
   const { data: me, error, isLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
 
@@ -117,21 +119,19 @@ export function UsersPage() {
   const patchMembership = useMutation({
     mutationFn: async ({
       membershipId,
-      role,
       isActive,
     }: {
       membershipId: string;
-      role?: FarmRole;
       isActive?: boolean;
     }) => {
       if (!farmId || !scope) throw new Error("No farm selected");
       const res = await apiFetch(farmMembershipPath(scope, farmId, membershipId), {
         method: "PATCH",
-        json: { role, isActive },
+        json: { isActive },
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j.error ?? "Update rejected");
+        throw new Error(j.message ?? j.error ?? "Update rejected");
       }
       return res.json();
     },
@@ -143,8 +143,11 @@ export function UsersPage() {
   });
 
   const [searchText, setSearchText] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"" | FarmRole>("");
+  const [roleFilter, setRoleFilter] = useState<string>("");
+  const [editing, setEditing] = useState<FarmMembershipRowDto | null>(null);
   const [activeFilter, setActiveFilter] = useState<"all" | "true" | "false">("all");
+
+  const roleNames = useMemo(() => [...new Set((membersRaw ?? []).flatMap((m) => m.roles.map((r) => r.name)))].sort(), [membersRaw]);
 
   const filteredMembers = useMemo(() => {
     let rows = membersRaw ?? [];
@@ -154,7 +157,7 @@ export function UsersPage() {
         [m.email, m.firstName, m.lastName].some((field) => field.toLowerCase().includes(q)),
       );
     }
-    if (roleFilter) rows = rows.filter((m) => m.role === roleFilter);
+    if (roleFilter) rows = rows.filter((m) => m.roles.some((r) => r.name === roleFilter));
     if (activeFilter === "true") rows = rows.filter((m) => m.isActive);
     if (activeFilter === "false") rows = rows.filter((m) => !m.isActive);
     return rows;
@@ -174,27 +177,19 @@ export function UsersPage() {
         header: "Email",
       },
       {
-        id: "role",
-        header: "Rol",
+        id: "roles",
+        header: "Roles",
         cell: ({ row }) => (
-          <Select
-            value={row.original.role}
-            disabled={patchMembership.isPending}
-            onValueChange={(nextRole) =>
-              patchMembership.mutate({ membershipId: row.original.membershipId, role: nextRole as FarmRole })
-            }
-          >
-            <SelectTrigger className="max-w-[12rem] md:h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {FARM_ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {r}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap items-center gap-1">
+            {row.original.roles.map((r) => (
+              <Badge key={r.id} variant="secondary">
+                {r.name}
+              </Badge>
+            ))}
+            <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setEditing(row.original)}>
+              Editar
+            </Button>
+          </div>
         ),
       },
       {
@@ -235,28 +230,21 @@ export function UsersPage() {
     );
   }
 
-  if (error || !me || !scope) {
-    router.replace("/login");
-    return null;
-  }
+  if (error || !me || !scope) return <LoginRedirect />;
 
   const showManage = !!(farmId && canManage);
   const noFarmSelected = !farmId;
   const tenantLacksAdminRole = !isSuperAdmin && !!farmId && !canTenantManageFarm(me, farmId);
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-48">
-          <h1 className="text-2xl font-bold tracking-tight">Usuarios</h1>
-          <p className="text-muted-foreground text-sm">Alta de usuarios, rol y alta/baja sólo admins.</p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Drawer>
+    <div className="flex w-full flex-col gap-6">
+      <PageHeader
+        title="Usuarios"
+        description="Alta de usuarios, roles (uno o varios) y alta/baja."
+        actions={<><Drawer>
             <DrawerTrigger asChild>
               <Button type="button" variant="outline">
-                <Filter className="mr-2 size-4" />
+                <Filter className="size-3.5" />
                 Filtros
               </Button>
             </DrawerTrigger>
@@ -271,16 +259,13 @@ export function UsersPage() {
                 </div>
                 <div className="space-y-2">
                   <Label>Rol</Label>
-                  <Select
-                    value={roleFilter || "_all"}
-                    onValueChange={(v) => setRoleFilter((v === "_all" ? "" : v) as "" | FarmRole)}
-                  >
+                  <Select value={roleFilter || "_all"} onValueChange={(v) => setRoleFilter(v === "_all" ? "" : v)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Todos" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="_all">Todos</SelectItem>
-                      {FARM_ROLES.map((r) => (
+                      {roleNames.map((r) => (
                         <SelectItem key={r} value={r}>
                           {r}
                         </SelectItem>
@@ -315,12 +300,11 @@ export function UsersPage() {
           {farmId && scope && (
             <CreateUserDialog farmId={farmId} scope={scope}>
               <Button disabled={!showManage} type="button">
-                <Plus className="mr-2 size-4" /> Nuevo
+                <Plus className="size-3.5" /> Nuevo
               </Button>
             </CreateUserDialog>
-          )}
-        </div>
-      </div>
+          )}</>}
+      />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
@@ -338,7 +322,7 @@ export function UsersPage() {
                 onValueChange={(id) => setPickedFarmId(id)}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={farms?.length ? "Elegí granja" : "Sin granjas"} />
+                  <SelectValue placeholder={farms?.length ? "Elige granja" : "Sin granjas"} />
                 </SelectTrigger>
                 <SelectContent>
                   {(farms ?? []).map((farm) => (
@@ -376,9 +360,9 @@ export function UsersPage() {
         <Separator />
         <CardContent className="space-y-4 pt-6">
           {tenantLacksAdminRole && (
-            <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-950 text-sm dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-              Tu rol actual en esta granja no permite administrar usuarios (se requiere FARM_ADMIN).
-            </p>
+            <Callout tone="warning">
+              Tus roles actuales en esta granja no permiten administrar usuarios.
+            </Callout>
           )}
           {noFarmSelected && (
             <p className="text-muted-foreground text-sm">Selecciona o configura una granja para cargar usuarios.</p>
@@ -422,6 +406,17 @@ export function UsersPage() {
           )}
         </CardContent>
       </Card>
+
+      {editing && farmId && scope && (
+        <EditRolesDialog
+          farmId={farmId}
+          scope={scope}
+          membershipId={editing.membershipId}
+          userName={`${editing.firstName} ${editing.lastName}`}
+          initialRoleIds={editing.roles.map((r) => r.id)}
+          onClose={() => setEditing(null)}
+        />
+      )}
 
       {isSuperAdmin && (
         <p className="text-muted-foreground text-xs">

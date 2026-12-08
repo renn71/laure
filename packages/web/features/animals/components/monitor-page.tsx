@@ -1,11 +1,16 @@
 ﻿"use client";
 
+import { PageHeader } from "@/components/ds";
+import { canMe } from "@/features/access/lib/can";
+import { getSitePlan } from "@/features/site-plan/lib/api";
+import { SiteMapExplorer, type OpenBarnTarget } from "@/features/site-plan";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DoorOpen, MonitorIcon, Package } from "lucide-react";
+import { ArrowLeft, DoorOpen, LayoutGrid, Map as MapIcon, MonitorIcon, Package } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -24,65 +29,36 @@ import type { BatchRow } from "@/features/batches/types";
 import { listAnimals } from "../lib/api";
 import { ANIMAL_STATUS_LABELS } from "../types";
 import type { AnimalRow } from "../types";
+import { getMotherCycleLabel, getMotherStyleKey } from "../lib/pen-occupancy";
 import { MotherDetailDialog } from "./mother-detail-dialog";
 import { PendingWeaningsBanner } from "./pending-weanings-banner";
 import { MonitorNewBatchDialog } from "./monitor-new-batch-dialog";
+import { Barn3D } from "./barn-3d";
+import type { IsoKind, IsoPenInput } from "../lib/iso";
 
 const BATCH_SECTION_TYPES: EnvironmentType[] = ["NURSERY", "REARING", "FINISHING"];
 
 // ── Mother cycle styling ──────────────────────────────────────────────────────
 
 const PEN_CELL_STYLES: Record<string, string> = {
-  motherAlive:     "bg-green-50 border-green-300 hover:bg-green-100 cursor-pointer dark:bg-green-950/40 dark:border-green-700 dark:hover:bg-green-900/50",
-  motherGestating: "bg-amber-50 border-amber-300 hover:bg-amber-100 cursor-pointer dark:bg-amber-950/40 dark:border-amber-700 dark:hover:bg-amber-900/50",
-  motherLactating: "bg-blue-50 border-blue-300 hover:bg-blue-100 cursor-pointer dark:bg-blue-950/40 dark:border-blue-700 dark:hover:bg-blue-900/50",
-  motherWeanReady: "bg-violet-50 border-violet-300 hover:bg-violet-100 cursor-pointer dark:bg-violet-950/40 dark:border-violet-700 dark:hover:bg-violet-900/50",
-  motherOther:     "bg-rose-50 border-rose-300 hover:bg-rose-100 cursor-pointer dark:bg-rose-950/40 dark:border-rose-700 dark:hover:bg-rose-900/50",
-  occupied:        "bg-blue-50 border-blue-200 hover:bg-blue-100 cursor-pointer dark:bg-blue-950/30 dark:border-blue-800 dark:hover:bg-blue-900/40",
-  emptyClickable:  "bg-slate-50 border-slate-200 hover:bg-slate-100 cursor-pointer dark:bg-slate-900/40 dark:border-slate-700 dark:hover:bg-slate-800/60",
-  empty:           "bg-slate-50 border-slate-200 dark:bg-slate-900/40 dark:border-slate-700",
-  maintenance:     "bg-amber-50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-700",
+  motherAlive:     "bg-success-soft border-border hover:brightness-95 cursor-pointer",
+  motherGestating: "bg-warning-soft border-border hover:brightness-95 cursor-pointer",
+  motherLactating: "bg-info-soft border-border hover:brightness-95 cursor-pointer",
+  motherWeanReady: "bg-accent-soft border-border hover:brightness-95 cursor-pointer",
+  motherOther:     "bg-danger-soft border-border hover:brightness-95 cursor-pointer",
+  occupied:        "bg-info-soft border-border hover:brightness-95 cursor-pointer",
+  emptyClickable:  "bg-muted border-border hover:bg-accent cursor-pointer",
+  empty:           "bg-muted border-border",
+  maintenance:     "bg-warning-soft border-border",
 };
 
 const CYCLE_LABEL_COLORS: Record<string, string> = {
-  motherAlive:     "text-green-700 dark:text-green-400",
-  motherGestating: "text-amber-700 dark:text-amber-400",
-  motherLactating: "text-blue-700 dark:text-blue-400",
-  motherWeanReady: "text-violet-700 dark:text-violet-400",
-  motherOther:     "text-rose-700 dark:text-rose-400",
+  motherAlive:     "text-success-soft-foreground",
+  motherGestating: "text-warning-soft-foreground",
+  motherLactating: "text-info-soft-foreground",
+  motherWeanReady: "text-accent-soft-foreground",
+  motherOther:     "text-danger-soft-foreground",
 };
-
-function getMotherStyleKey(mother: AnimalRow): string {
-  if (mother.status !== "ALIVE") return "motherOther";
-  const cycle = mother.reproductiveCycles?.[0];
-  if (!cycle || cycle.status === "OPEN") return "motherAlive";
-  if (cycle.status === "GESTATING") return "motherGestating";
-  if (cycle.status === "LACTATING") {
-    const days = cycle.actualFarrowDate
-      ? Math.floor((Date.now() - new Date(cycle.actualFarrowDate).getTime()) / 86_400_000)
-      : 0;
-    return days >= 21 ? "motherWeanReady" : "motherLactating";
-  }
-  return "motherAlive";
-}
-
-function getMotherCycleLabel(mother: AnimalRow): string | null {
-  if (mother.status !== "ALIVE") return null;
-  const cycle = mother.reproductiveCycles?.[0];
-  if (!cycle || cycle.status === "OPEN") return null;
-  if (cycle.status === "GESTATING") {
-    if (cycle.expectedFarrowDate) {
-      const days = Math.ceil((new Date(cycle.expectedFarrowDate).getTime() - Date.now()) / 86_400_000);
-      return days > 0 ? `~${days}d` : "parto!";
-    }
-    return "gest.";
-  }
-  if (cycle.status === "LACTATING" && cycle.actualFarrowDate) {
-    const days = Math.floor((Date.now() - new Date(cycle.actualFarrowDate).getTime()) / 86_400_000);
-    return days >= 21 ? "DESTETAR" : `lact.${days}d`;
-  }
-  return null;
-}
 
 // ── Pen cell ──────────────────────────────────────────────────────────────────
 
@@ -132,17 +108,17 @@ function PenCell({
       onClick={isClickable ? onClick : undefined}
       title={pen.code}
       className={[
-        "flex flex-col items-start justify-between rounded-md border p-2 text-left transition-colors min-h-[88px] w-full",
+        "flex h-full min-h-[72px] w-full flex-col items-start justify-between rounded-md border p-2 text-left transition-colors",
         PEN_CELL_STYLES[styleKey],
         !isClickable && "cursor-default",
       ].join(" ")}
     >
-      <span className="font-mono text-xs font-semibold text-foreground/80">{pen.code}</span>
+      <span className="tabular-nums text-xs font-semibold text-foreground/80">{pen.code}</span>
 
       <div className="flex-1 flex flex-col justify-center w-full py-1">
         {showMotherData && mother ? (
           <>
-            <span className="font-mono text-sm font-bold leading-tight">{mother.earTag}</span>
+            <span className="tabular-nums text-sm font-bold leading-tight">{mother.earTag}</span>
             {cycleLabel ? (
               <span className={`text-[10px] font-semibold mt-0.5 ${CYCLE_LABEL_COLORS[styleKey] ?? ""}`}>
                 {cycleLabel}
@@ -158,7 +134,7 @@ function PenCell({
           </>
         ) : showBatchData && batch ? (
           <>
-            <span className="font-mono text-xs font-bold leading-tight truncate w-full">{batch.code}</span>
+            <span className="tabular-nums text-xs font-bold leading-tight truncate w-full">{batch.code}</span>
             <span className="text-xs text-foreground/70 leading-tight">{batch.currentQuantity} animales</span>
             {batch.avgCurrentWeightKg != null && (
               <span className="text-[10px] text-muted-foreground">{batch.avgCurrentWeightKg.toFixed(1)} kg prom.</span>
@@ -207,7 +183,7 @@ function UnassignedBatches({
             onClick={() => onBatchClick(b)}
           >
             <CardContent className="px-4 py-3 space-y-1">
-              <p className="font-mono font-semibold text-sm truncate">{b.code}</p>
+              <p className="tabular-nums font-semibold text-sm truncate">{b.code}</p>
               <p className="text-xs text-muted-foreground">{BATCH_ORIGIN_LABELS[b.origin]}</p>
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium">{b.currentQuantity} animales</span>
@@ -248,6 +224,7 @@ function BarnFloorPlan({
     queryKey: ["barn", farmId, barnId],
     queryFn: () => getBarn(farmId, barnId),
   });
+  const [view, setView] = useState<"plano" | "3d">("plano");
 
   if (isLoading) {
     return (
@@ -262,6 +239,20 @@ function BarnFloorPlan({
 
   const cols = barn.cols;
   const midRow = Math.ceil(barn.rows / 2);
+
+  const isoPens: IsoPenInput[] = barn.pens.map((pen) => {
+    const base = { id: pen.id, row: pen.row, col: pen.col, code: pen.code };
+    const mother = showMotherData ? penMotherMap.get(pen.id) ?? null : null;
+    const batch = showBatchData ? penBatchMap.get(pen.id) ?? null : null;
+    if (mother) {
+      return { ...base, kind: getMotherStyleKey(mother) as IsoKind, label: mother.earTag, sub: getMotherCycleLabel(mother) ?? pen.code, action: "Abrir ficha de la madre" };
+    }
+    if (batch) {
+      return { ...base, kind: "occupied", label: batch.code, sub: batch.currentQuantity + " anim.", action: "Abrir lote" };
+    }
+    const kind: IsoKind = pen.status === "maintenance" ? "maintenance" : pen.status === "occupied" ? "occupied" : "empty";
+    return { ...base, kind, label: pen.code, sub: null, action: allowEmptyBatchClick && pen.status === "empty" ? "Crear lote aquí" : null };
+  });
 
   const grid: (PenRow | null)[][] = Array.from({ length: barn.rows }, (_, r) =>
     Array.from({ length: cols }, (_, c) => {
@@ -287,70 +278,101 @@ function BarnFloorPlan({
     : 0;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-3 text-sm">
-        <span className="text-muted-foreground">
-          <span className="font-semibold text-foreground">{occupied}</span>/{total} jaulas ocupadas
-        </span>
-        {withMother !== null && (
-          <span className="text-muted-foreground">
-            <span className="font-semibold text-green-600">{withMother}</span> madres activas
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            <span className="font-semibold tabular-nums text-foreground">{occupied}/{total}</span> jaulas ocupadas
           </span>
-        )}
-        {weanReady > 0 && (
-          <span className="text-muted-foreground">
-            <span className="font-semibold text-violet-600">{weanReady}</span> destetar
-          </span>
-        )}
-        {withBatch !== null && (
-          <span className="text-muted-foreground">
-            <span className="font-semibold text-blue-600">{withBatch}</span> lotes en jaula
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+          {withMother !== null && (
+            <span>
+              <span className="font-semibold tabular-nums text-success-soft-foreground">{withMother}</span> madres
+            </span>
+          )}
+          {weanReady > 0 && (
+            <span>
+              <span className="font-semibold tabular-nums text-accent-soft-foreground">{weanReady}</span> por destetar
+            </span>
+          )}
+          {withBatch !== null && (
+            <span>
+              <span className="font-semibold tabular-nums text-info-soft-foreground">{withBatch}</span> lotes
+            </span>
+          )}
+        </div>
+        <span className="hidden h-4 w-px bg-border lg:block" />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
         {showMotherData && (
           <>
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-sm border bg-green-50 border-green-300 dark:bg-green-950/40 dark:border-green-700" />
+              <span className="size-3 rounded-sm border bg-success-soft border-border" />
               S/ciclo
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-sm border bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:border-amber-700" />
+              <span className="size-3 rounded-sm border bg-warning-soft border-border" />
               Gestando
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-sm border bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:border-blue-700" />
+              <span className="size-3 rounded-sm border bg-info-soft border-border" />
               Lactando
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-sm border bg-violet-50 border-violet-300 dark:bg-violet-950/40 dark:border-violet-700" />
+              <span className="size-3 rounded-sm border bg-accent-soft border-border" />
               Destetar
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-sm border bg-rose-50 border-rose-300 dark:bg-rose-950/40 dark:border-rose-700" />
+              <span className="size-3 rounded-sm border bg-danger-soft border-border" />
               Madre baja
             </span>
           </>
         )}
         {showBatchData && (
           <span className="flex items-center gap-1.5">
-            <span className="size-3 rounded-sm border bg-blue-50 border-blue-200 dark:bg-blue-950/30 dark:border-blue-800" />
+            <span className="size-3 rounded-sm border bg-info-soft border-border" />
             Con lote
           </span>
         )}
         <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded-sm border bg-slate-50 border-slate-200 dark:bg-slate-900/40 dark:border-slate-700" />
+          <span className="size-3 rounded-sm border bg-muted border-border" />
           Vacía
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded-sm border bg-amber-50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-700" />
+          <span className="size-3 rounded-sm border bg-warning-soft border-border" />
           Mantenimiento
         </span>
       </div>
 
-      <div className="rounded-lg border-2 border-muted bg-muted/20 p-4 overflow-x-auto">
+        <div className="ml-auto">
+      <div className="inline-flex w-fit rounded-md border p-0.5 text-xs">
+        {([["plano", "Plano"], ["3d", "Vista 3D"]] as const).map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setView(v)}
+            className={[
+              "cursor-pointer rounded px-3 py-1 font-medium transition-colors",
+              view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            ].join(" ")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+        </div>
+      </div>
+
+      {view === "3d" ? (
+        <Barn3D
+          rows={barn.rows}
+          cols={barn.cols}
+          pens={isoPens}
+          onPenClick={(id) => {
+            const pen = barn.pens.find((p) => p.id === id);
+            if (pen) onPenClick(pen);
+          }}
+        />
+      ) : (
+      <div className="flex min-h-[340px] flex-col overflow-x-auto rounded-lg border bg-muted/20 p-3 md:h-[calc(100svh-19rem)]">
         <div
           className="grid gap-2 mb-1 pl-8"
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(80px, 1fr))` }}
@@ -362,12 +384,12 @@ function BarnFloorPlan({
           ))}
         </div>
 
-        <div className="space-y-2">
+        <div className="flex flex-1 flex-col gap-2">
           {grid.map((rowPens, ri) => {
             const showAisle = ri === midRow - 1 && barn.rows > 1;
             return (
-              <div key={ri}>
-                <div className="flex items-center gap-2">
+              <div key={ri} className="flex flex-1 flex-col">
+                <div className="flex flex-1 items-stretch gap-2">
                   <div className="w-6 shrink-0 text-center text-[10px] text-muted-foreground font-medium">
                     F{ri + 1}
                   </div>
@@ -390,7 +412,7 @@ function BarnFloorPlan({
                       ) : (
                         <div
                           key={ci}
-                          className="min-h-[88px] rounded-md border border-dashed border-slate-200 dark:border-slate-700"
+                          className="min-h-[72px] rounded-md border border-dashed border-border"
                         />
                       ),
                     )}
@@ -416,6 +438,7 @@ function BarnFloorPlan({
           <span className="text-[10px] uppercase tracking-widest">Entrada</span>
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -426,8 +449,8 @@ type NewBatchTarget = { pen: PenRow; environmentId: string };
 
 export function MonitorPage() {
   const [selectedType, setSelectedType] = useState<EnvironmentType>("MATERNITY");
-  const [selectedEnvId, setSelectedEnvId] = useState<string | null>(null);
-  const [selectedBarnId, setSelectedBarnId] = useState<string | null>(null);
+  const [pickedEnvId, setSelectedEnvId] = useState<string | null>(null);
+  const [pickedBarnId, setSelectedBarnId] = useState<string | null>(null);
   const [motherTarget, setMotherTarget] = useState<AnimalRow | null>(null);
   const [batchTarget, setBatchTarget] = useState<BatchRow | null>(null);
   const [newBatchTarget, setNewBatchTarget] = useState<NewBatchTarget | null>(null);
@@ -435,17 +458,45 @@ export function MonitorPage() {
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
 
+  // Vista: plano de la granja (si ya se dibujó) o por ambiente. Al abrir un galpón desde el plano se pasa a "ambientes".
+  const [mode, setMode] = useState<"plano" | "ambientes" | null>(null);
+  const [cameFromMap, setCameFromMap] = useState(false);
+  const { data: sitePlan, isLoading: planLoading } = useQuery({
+    enabled: !!farmId,
+    queryKey: ["site-plan", farmId],
+    queryFn: () => getSitePlan(farmId!),
+  });
+  const hasPlan = (sitePlan?.items.length ?? 0) > 0;
+  const viewMode = mode ?? (hasPlan ? "plano" : "ambientes");
+
+  function openBarnFromMap(t: OpenBarnTarget) {
+    setSelectedType(t.environmentType);
+    setSelectedEnvId(t.environmentId);
+    setSelectedBarnId(t.barnId);
+    setCameFromMap(true);
+    setMode("ambientes");
+  }
+
   const { data: environments, isLoading: envsLoading } = useQuery({
     enabled: !!farmId,
     queryKey: ["environments", farmId],
     queryFn: () => listEnvironments(farmId!),
   });
 
+  const filteredEnvs = useMemo(
+    () => (environments ?? []).filter((e) => e.type === selectedType),
+    [environments, selectedType],
+  );
+  // Sin elección explícita se usa el primer ambiente del tipo (y el primer galpón): no hay que "volver a elegir".
+  const selectedEnvId = filteredEnvs.find((e) => e.id === pickedEnvId)?.id ?? filteredEnvs[0]?.id ?? null;
+
   const { data: barns, isLoading: barnsLoading } = useQuery({
     enabled: !!farmId && !!selectedEnvId,
     queryKey: ["barns", farmId, selectedEnvId],
     queryFn: () => listBarns(farmId!, selectedEnvId!),
   });
+
+  const selectedBarnId = barns?.find((b) => b.id === pickedBarnId)?.id ?? barns?.[0]?.id ?? null;
 
   const { data: mothers } = useQuery({
     enabled: !!farmId,
@@ -466,11 +517,6 @@ export function MonitorPage() {
     queryKey: ["pending-weanings", farmId],
     queryFn: () => listPendingWeanings(farmId!),
   });
-
-  const filteredEnvs = useMemo(
-    () => (environments ?? []).filter((e) => e.type === selectedType),
-    [environments, selectedType],
-  );
 
   const penMotherMap = useMemo(() => {
     const map = new Map<string, AnimalRow>();
@@ -521,15 +567,59 @@ export function MonitorPage() {
     }
   }
 
-  const showMotherData = selectedType === "MATERNITY";
+  // Las madres viven en reproducción, cuarentena y maternidad (todo lo que no es sección de lotes).
+  const showMotherData = !isBatchSection;
   const showBatchData = isBatchSection;
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight">Monitor</h1>
+    <div className="flex flex-col gap-3">
+      <PageHeader
+        title="Monitor"
+        description={viewMode === "plano" ? "Plano 3D de la granja: toca un ambiente o galpón para acercarte" : "Estado de las jaulas por ambiente"}
+        actions={
+          <div className="flex items-center gap-0.5 rounded-md border p-0.5">
+            {([["plano", "Plano", MapIcon], ["ambientes", "Por ambiente", LayoutGrid]] as const).map(([m, label, Icon]) => (
+              <Button
+                key={m}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={["h-7 px-3 text-xs", viewMode === m ? "bg-accent text-foreground" : ""].join(" ")}
+                onClick={() => { setMode(m); if (m === "plano") setCameFromMap(false); }}
+              >
+                <Icon className="size-3.5" />{label}
+              </Button>
+            ))}
+          </div>
+        }
+      />
+
+      {viewMode === "plano" ? (
+        planLoading || !farmId ? (
+          <Skeleton className="h-[60vh] w-full" />
+        ) : (
+          <SiteMapExplorer
+            farmId={farmId}
+            canEdit={canMe(me, "infrastructure.manage")}
+            onOpenBarn={openBarnFromMap}
+            onOpenMother={setMotherTarget}
+            onOpenBatch={setBatchTarget}
+          />
+        )
+      ) : (
+      <>
+      {cameFromMap && (
+        <button
+          type="button"
+          onClick={() => { setMode("plano"); setCameFromMap(false); }}
+          className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" /> Volver al plano de la granja
+        </button>
+      )}
 
       <Tabs value={selectedType} onValueChange={(v) => handleTypeChange(v as EnvironmentType)}>
-        <TabsList className="flex-wrap h-auto gap-1">
+        <TabsList className="h-8 flex-wrap gap-0.5">
           {ENV_TYPES.map((t) => (
             <TabsTrigger key={t} value={t} className="text-xs">
               {ENV_TYPE_LABELS[t]}
@@ -538,88 +628,77 @@ export function MonitorPage() {
         </TabsList>
       </Tabs>
 
-      <div>
-        <p className="text-xs text-muted-foreground mb-3 uppercase tracking-wider font-medium">
-          Ambientes · {ENV_TYPE_LABELS[selectedType]}
-        </p>
-
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {envsLoading ? (
-          <div className="flex gap-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-20 w-40 rounded-lg" />
-            ))}
-          </div>
+          <Skeleton className="h-7 w-48 rounded-md" />
         ) : filteredEnvs.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4">
+          <p className="text-xs text-muted-foreground">
             No hay ambientes de {ENV_TYPE_LABELS[selectedType].toLowerCase()} registrados.
           </p>
         ) : (
-          <div className="flex flex-wrap gap-3">
-            {filteredEnvs.map((env) => (
-              <Card
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">Ambiente</span>
+            {filteredEnvs.length === 1 && (
+              <span className="text-xs font-medium">{filteredEnvs[0].name ?? filteredEnvs[0].code}</span>
+            )}
+            {filteredEnvs.length > 1 && filteredEnvs.map((env) => (
+              <button
                 key={env.id}
+                type="button"
                 onClick={() => handleEnvSelect(env.id)}
                 className={[
-                  "w-44 cursor-pointer transition-all hover:shadow-md",
+                  "cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
                   selectedEnvId === env.id
-                    ? "border-primary ring-2 ring-primary/20"
-                    : "hover:border-primary/40",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "bg-background hover:bg-accent",
                 ].join(" ")}
               >
-                <CardContent className="px-4 py-3 space-y-1">
-                  <p className="font-semibold text-sm truncate">{env.name ?? env.code}</p>
-                  <p className="font-mono text-xs text-muted-foreground">{env.code}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {env.barns.length} {env.barns.length === 1 ? "galpón" : "galpones"}
-                  </p>
-                </CardContent>
-              </Card>
+                {env.name ?? env.code}
+              </button>
             ))}
           </div>
+        )}
+
+        {selectedEnvId && (
+          <>
+            <span className="hidden h-4 w-px bg-border sm:block" />
+            {barnsLoading ? (
+              <Skeleton className="h-7 w-32 rounded-md" />
+            ) : !barns?.length ? (
+              <p className="text-xs text-muted-foreground">Este ambiente no tiene galpones registrados.</p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">Galpón</span>
+                {barns.length === 1 && (
+                  <span className="text-xs font-medium">
+                    {barns[0].name ?? barns[0].code}
+                    <span className="ml-1 text-muted-foreground">({barns[0]._count.pens})</span>
+                  </span>
+                )}
+                {barns.length > 1 && barns.map((barn) => (
+                  <button
+                    key={barn.id}
+                    type="button"
+                    onClick={() => setSelectedBarnId(barn.id)}
+                    className={[
+                      "cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                      selectedBarnId === barn.id
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "bg-background hover:bg-accent",
+                    ].join(" ")}
+                  >
+                    {barn.name ?? barn.code}
+                    <span className="ml-1 opacity-60">({barn._count.pens})</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
 
       {selectedType === "NURSERY" && selectedEnvId && pendingWeanings.length > 0 && (
         <PendingWeaningsBanner items={pendingWeanings} />
-      )}
-
-      {selectedEnvId && (
-        <div>
-          <p className="text-xs text-muted-foreground mb-3 uppercase tracking-wider font-medium">
-            Galpones{selectedEnv ? ` · ${selectedEnv.name ?? selectedEnv.code}` : ""}
-          </p>
-
-          {barnsLoading ? (
-            <div className="flex gap-2">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-8 w-24 rounded-md" />
-              ))}
-            </div>
-          ) : !barns?.length ? (
-            <p className="text-sm text-muted-foreground py-2">
-              Este ambiente no tiene galpones registrados.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {barns.map((barn) => (
-                <button
-                  key={barn.id}
-                  type="button"
-                  onClick={() => setSelectedBarnId(barn.id)}
-                  className={[
-                    "rounded-md border px-4 py-1.5 text-sm font-medium transition-colors",
-                    selectedBarnId === barn.id
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-background border-input hover:bg-accent hover:text-accent-foreground",
-                  ].join(" ")}
-                >
-                  {barn.name ?? barn.code}
-                  <span className="ml-1.5 text-xs opacity-60">({barn._count.pens})</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
       )}
 
       {selectedBarnId && farmId && (
@@ -637,6 +716,9 @@ export function MonitorPage() {
 
       {selectedEnvId && showBatchData && (
         <UnassignedBatches batches={unassignedBatches} onBatchClick={setBatchTarget} />
+      )}
+
+      </>
       )}
 
       {motherTarget && farmId && (

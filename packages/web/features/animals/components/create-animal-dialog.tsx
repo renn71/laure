@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -34,6 +35,8 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
   const [birthDate, setBirthDate] = useState("");
   const [weight, setWeight] = useState("");
   const [notes, setNotes] = useState("");
+  const [purchased, setPurchased] = useState(false);
+  const [purchaseCost, setPurchaseCost] = useState("");
 
   const { data: pens = [] } = useQuery({
     enabled: open,
@@ -51,6 +54,9 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
         ...(birthDate ? { birthDate: new Date(birthDate).toISOString() } : {}),
         ...(weight ? { weight: parseFloat(weight) } : {}),
         ...(notes ? { notes } : {}),
+        ...(purchased
+          ? { origin: "PURCHASED" as const, ...(Number(purchaseCost) > 0 ? { purchaseCostBob: Number(purchaseCost) } : {}) }
+          : {}),
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["animals", farmId] });
@@ -73,7 +79,7 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
       <DialogTrigger asChild>
-        <Button size="sm"><Plus className="mr-1 size-4" />Nuevo animal</Button>
+        <Button size="sm"><Plus className="size-3.5" />Nuevo animal</Button>
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
@@ -84,8 +90,7 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Nº oreja *</Label>
-              <input
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <Input
                 value={earTag}
                 onChange={(e) => setEarTag(e.target.value)}
                 placeholder="Ej. M-001"
@@ -118,8 +123,7 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Raza</Label>
-              <input
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <Input
                 value={breed}
                 onChange={(e) => setBreed(e.target.value)}
                 placeholder="Ej. Landrace"
@@ -127,11 +131,10 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
             </div>
             <div className="space-y-1.5">
               <Label>Peso inicial (kg)</Label>
-              <input
+              <Input
                 type="number"
                 min="0"
                 step="0.1"
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={weight}
                 onChange={(e) => setWeight(e.target.value)}
                 placeholder="0.0"
@@ -140,17 +143,27 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
           </div>
           <div className="space-y-1.5">
             <Label>Fecha de nacimiento</Label>
-            <input
+            <Input
               type="date"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
             />
           </div>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={purchased} onChange={(e) => setPurchased(e.target.checked)} className="size-4 accent-primary" />
+              Comprado (no nació en la granja)
+            </label>
+            {purchased && (
+              <div className="space-y-1.5">
+                <Label>Costo de compra (Bs)</Label>
+                <Input type="number" min="0" step="0.01" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" />
+              </div>
+            )}
+          </div>
           <div className="space-y-1.5">
             <Label>Observaciones</Label>
-            <input
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Notas adicionales⬦"

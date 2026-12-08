@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { Can } from "@/components/can";
+import { PageHeader } from "@/components/ds";
 import { useEffect, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -247,15 +249,13 @@ export function CustomersPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Clientes</h1>
-          <p className="text-sm text-muted-foreground">{customers.length} compradores y mataderos registrados</p>
-        </div>
-        <Button onClick={() => { setEdit(null); setOpen(true); }}>
-          <Plus className="h-4 w-4 mr-1" /> Nuevo cliente
-        </Button>
-      </div>
+      <PageHeader
+        title="Clientes"
+        description={<>{customers.length} compradores y mataderos registrados</>}
+        actions={<Can permission={"sales.create"}><Button onClick={() => { setEdit(null); setOpen(true); }}>
+          <Plus className="size-3.5" /> Nuevo cliente
+        </Button></Can>}
+      />
 
       {/* Toolbar */}
       <div className="flex items-center gap-2">
@@ -299,10 +299,10 @@ export function CustomersPage() {
           description="Registra el primer comprador o matadero para empezar a generar pedidos."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={<Button onClick={() => { setEdit(null); setOpen(true); }}><Plus className="h-4 w-4 mr-1" /> Nuevo cliente</Button>}
+          action={<Button onClick={() => { setEdit(null); setOpen(true); }}><Plus className="size-3.5" /> Nuevo cliente</Button>}
         />
       ) : viewMode === "table" ? (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-lg border">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (

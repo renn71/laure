@@ -1,14 +1,14 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { MovementType } from "@greeet/database";
-import { assertTenant, assertAdmin } from "../../../core/route-authz.js";
+import { assertTenant, assertAdmin, assertCan } from "../../../core/route-authz.js";
 import { createItemSchema, updateItemSchema, createMovementSchema } from "../schemas/inventory.schema.js";
 import * as inventoryService from "../services/inventory.service.js";
 
 export async function listItemsHandler(request: FastifyRequest, reply: FastifyReply) {
   const { farmId } = request.params as { farmId: string };
   if (!(await assertTenant(reply, request.claims!, farmId))) return;
-  const { category } = request.query as { category?: string };
-  return inventoryService.listItems(farmId, category);
+  const { category, warehouseId } = request.query as { category?: string; warehouseId?: string };
+  return inventoryService.listItems(farmId, category, warehouseId);
 }
 
 export async function createItemHandler(request: FastifyRequest, reply: FastifyReply) {
@@ -16,7 +16,7 @@ export async function createItemHandler(request: FastifyRequest, reply: FastifyR
   if (!(await assertAdmin(reply, request.claims!, farmId))) return;
   const parsed = createItemSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  const item = await inventoryService.createItem(farmId, parsed.data);
+  const item = await inventoryService.createItem(farmId, parsed.data, request.claims!.sub);
   return reply.code(201).send(item);
 }
 
@@ -65,9 +65,9 @@ export async function addMovementHandler(request: FastifyRequest, reply: Fastify
   const parsed = createMovementSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
 
-  // Admin-only for ENTRY and ADJUSTMENT
+  // Altas y ajustes de inventario exigen gestionar el almacén; las salidas las pueden hacer quienes tratan o dan de comer.
   if (parsed.data.type === MovementType.ENTRY || parsed.data.type === MovementType.ADJUSTMENT) {
-    if (!(await assertAdmin(reply, request.claims!, farmId))) return;
+    if (!(await assertCan(reply, request.claims!, farmId, ["warehouse.manage"]))) return;
   }
 
   const movement = await inventoryService.addMovement(farmId, id, request.claims!.sub, parsed.data);

@@ -2,6 +2,7 @@
   "name": "greeet-monorepo",
   "private": true,
   "scripts": {
+    "dev": "pnpm dev:web+api",
     "dev:web": "pnpm --filter @greeet/web dev",
     "dev:api": "pnpm --filter @greeet/api dev",
     "dev:app": "pnpm --filter @greeet/app start",

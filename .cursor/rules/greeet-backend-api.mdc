@@ -1,0 +1,49 @@
+---
+description: packages/api — backend único; alinear endpoints con PRD/plan por fases
+globs: packages/api/**/*.{ts,js}
+alwaysApply: false
+---
+
+# Greeet packages/api — convenciones
+
+## Framework y Layout (`src/`)
+
+- **Servidor**: **Fastify** (desde la raíz del monorepo: `pnpm dev:api` ejecuta **`packages/api/src/server.ts`**; la composición está en **`app.ts`** con `buildApp()`).
+- **Estructura obligatoria bajo `src/`**:
+  - **`modules/`**: dominios HTTP (ej. `auth/`, `admin/`, `granjas/`, `health/`): archivos tipo `*.plugin.ts` registran rutas y hooks del módulo.
+  - **`core/`**: código compartido **no acoplado a HTTP** específico de un solo módulo (authz contra Prisma, JWT, DTO/mappers cuando sean globales).
+  - **`plugins/`**: integración Fastify (@fastify/cors, hooks globales tipo contexto Bearer opcional, `preHandler` reutilizable como `requireAuth`).
+  - **`config/`**: carga/env validado (**`env`** con zod).
+- **`packages/database`**: permanece **fuera** de `packages/api`; Prisma, migraciones y `@prisma/client` viven ahí.
+- Nueva funcionalidad: preferir **`modules/<dominio>/<dominio>.plugin.ts`** antes que esparcir rutas sueltas.
+
+## Autenticación e IAM (obligatorio)
+
+- **Aquí**: `POST /auth/login` (única ruta de auth típicamente **pública**), `POST /auth/logout`, `GET/PATCH /auth/me`, `PATCH /auth/me/granja-activa`.
+- **`/admin/*`**: crear **Granjas**, asignar **primer ADMIN_GRANJA**, operaciones de **SuperAdmin** (`nivel_plataforma`). **No** existe registro público.
+- Todas las demás rutas con datos de tenant validan **JWT** (o cookie httpOnly definida aquí) y **`granja_id`** vs **`GranjaMiembro`**.
+- **Next.js no valida contraseñas** ni duplica estas reglas: solo muestra `/login` y envía requests a esta API.
+
+## CORS (web + Expo)
+
+- `WEB_ORIGIN` = cliente Next en dev (**`http://localhost:3000`** típicamente).
+- `CORS_EXTRA_ORIGINS`: lista coma (p. ej. Expo web `:8081`). En desarrollo también se permite **`Origin` ausente** (fetch nativo), **`exp://`**, **`localhost`** / **`127.0.0.1`** en cualquier puerto para reducir fricción móvil; endurecer antes de producción si hace falta.
+
+## Rol
+
+- Este paquete expone la **API HTTP** consumida por `packages/web` y `packages/app`. Es la fuente de verdad tras la capa HTTP (servicios / ORM cuando existan).
+
+## Fases
+
+- Implementación **ordenada como en `PLAN_IMPLEMENTACION_POR_FASES.md`**. No exponer rutas públicas incompletas que contradigan seguridad tenant (usuario, `granjaId`, membresías) definidas en PRD v1.1 §4–9.
+- Cada nueva área debe incluir: **validación de entrada**, **respuestas coherentes**, **sanitización** de errores internos frente al cliente.
+
+## Contrato con el front
+
+- Listados pensados para **TanStack Query** (`GET`) y mutations (`POST`/`PATCH`/`DELETE`).
+- Diseñar contratos compatibles con **tablas modales**: payloads claros para create/update; filtros aplicables vía querystring en los `GET` list cuando corresponda.
+
+## Calidad
+
+- TypeScript estricto donde esté configurado; evitar `any`.
+- Una vez exista BD: todas las queries filtradas por **`granja_id`** salvo rutas **`/admin`** para SuperAdmin (según PRD).

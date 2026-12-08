@@ -1,14 +1,7 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
+import type { Palette } from '@/common/constants/theme';
+import { useThemeContext } from '@/common/theme/theme-provider';
 
-import { Colors } from '@/common/constants/theme';
-import { useColorScheme } from '@/common/hooks/use-color-scheme';
-
-export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'unspecified' ? 'light' : scheme;
-
-  return Colors[theme];
+/** Paleta del esquema activo. */
+export function useTheme(): Palette {
+  return useThemeContext().colors;
 }

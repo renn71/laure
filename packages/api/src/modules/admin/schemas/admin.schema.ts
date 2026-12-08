@@ -1,29 +1,22 @@
 import { z } from "zod";
-import { FarmRole } from "@greeet/database";
-
-const roleSchema = z.nativeEnum(FarmRole);
+import { MODULE_KEYS } from "../../../core/modules.js";
+import { createUserSchema, patchUserSchema } from "../../farms/schemas/farms.schema.js";
 
 export const createFarmSchema = z.object({
   name: z.string().min(1),
   city: z.string().optional(),
   country: z.string().optional(),
+  /** Módulos contratados. Si se omite se usan los del plan elegido o, sin plan, los habilitados por defecto del catálogo. */
+  modules: z.array(z.enum(MODULE_KEYS as [string, ...string[]])).optional(),
+  planId: z.string().optional(),
+  startTrial: z.boolean().optional(),
   admin: z.object({
     email: z.string().email(),
-    password: z.string().min(6),
+    password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(128),
     firstName: z.string().min(1),
     lastName: z.string().min(1),
   }),
 });
 
-export const createFarmUserSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
-  role: roleSchema,
-});
-
-export const patchFarmUserSchema = z.object({
-  role: roleSchema.optional(),
-  isActive: z.boolean().optional(),
-});
+export const createFarmUserSchema = createUserSchema;
+export const patchFarmUserSchema = patchUserSchema;

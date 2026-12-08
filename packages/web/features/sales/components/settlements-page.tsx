@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { Can } from "@/components/can";
+import { PageHeader } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Scale, Search, X } from "lucide-react";
@@ -12,12 +14,13 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/data-table-helpers";
 import { useAuth } from "@/hooks/use-auth";
-import { confirmSettlement, createSettlement, listExecutions } from "../lib/api";
+import { confirmSettlement, createSettlement, listExecutions, voidExecution } from "../lib/api";
 
 export function SettlementsPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [voidId, setVoidId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
   const { data: executions = [], isLoading } = useQuery({
@@ -34,11 +37,11 @@ export function SettlementsPage() {
   const filteredAwaiting = q ? awaitingConfirm.filter((e) => e.customer.name.toLowerCase().includes(q)) : awaitingConfirm;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Liquidación matadero</h1>
-        <p className="text-sm text-muted-foreground">Peso oficial y monto final de cobro</p>
-      </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Liquidación matadero"
+        description="Peso oficial y monto final de cobro"
+      />
 
       {(pending.length > 0 || awaitingConfirm.length > 0) && (
         <div className="relative max-w-sm">
@@ -75,7 +78,12 @@ export function SettlementsPage() {
                   Granja: {e.farmHeadCount} cab · {e.farmNetWeightKg.toFixed(0)} kg neto · est. {e.estimatedAmountBob.toFixed(2)} Bs
                 </p>
               </div>
-              <Button onClick={() => setActiveId(e.id)}>Registrar peso matadero</Button>
+              <Can permission="sales.settle">
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setVoidId(e.id)}>Anular</Button>
+                <Button onClick={() => setActiveId(e.id)}>Registrar peso matadero</Button>
+              </div>
+              </Can>
             </div>
           ))}
         </div>
@@ -89,6 +97,7 @@ export function SettlementsPage() {
           ))}
         </div>
       )}
+      {voidId && <VoidDialog farmId={farmId} executionId={voidId} onClose={() => setVoidId(null)} />}
       {activeId && (
         <SettlementDialog farmId={farmId} executionId={activeId} open onClose={() => setActiveId(null)} />
       )}
@@ -137,6 +146,41 @@ function SettlementDialog({ farmId, executionId, open, onClose }: { farmId: stri
   );
 }
 
+function VoidDialog({ farmId, executionId, onClose }: { farmId: string; executionId: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [reason, setReason] = useState("");
+  const mut = useMutation({
+    mutationFn: () => voidExecution(farmId, executionId, reason.trim()),
+    onSuccess: () => {
+      ["sale-executions", "sales-orders", "batches", "batch-detail"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      toast.success("Despacho anulado: las cabezas volvieron a sus lotes");
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Anular despacho</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          Las cabezas vuelven a sus lotes y el pedido queda listo para despachar de nuevo. Si un lote se había cerrado
+          por esta venta, vuelve a estar activo sin jaula asignada.
+        </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="void-reason">Motivo *</Label>
+          <Input id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej. cantidad mal cargada" maxLength={300} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button variant="destructive" disabled={reason.trim().length < 3 || mut.isPending} onClick={() => mut.mutate()}>
+            {mut.isPending ? "Anulando…" : "Anular despacho"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ConfirmSettlementRow({ farmId, executionId, amount }: { farmId: string; executionId: string; amount: number }) {
   const qc = useQueryClient();
   const mut = useMutation({
@@ -150,7 +194,9 @@ function ConfirmSettlementRow({ farmId, executionId, amount }: { farmId: string;
   return (
     <div className="flex justify-between items-center border rounded p-3 text-sm">
       <span>Monto: {amount.toFixed(2)} Bs</span>
-      <Button size="sm" disabled={mut.isPending} onClick={() => mut.mutate()}>Confirmar liquidación</Button>
+      <Can permission="sales.settle">
+        <Button size="sm" disabled={mut.isPending} onClick={() => mut.mutate()}>Confirmar liquidación</Button>
+      </Can>
     </div>
   );
 }

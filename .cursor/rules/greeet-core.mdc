@@ -1,0 +1,31 @@
+---
+description: Monorepo Greeet — backend en api, front en web, fases sin huecos, seguimiento de progreso
+alwaysApply: true
+---
+
+# Greeet — reglas núcleo
+
+## Arquitectura
+
+- **`packages/api`** = **único backend** HTTP (**Fastify**). La web y la app llaman solo a esta API (no duplicar lógica de negocio “real” solo en Next).
+- **Autenticación y autorización (login, JWT/sesión, roles, membresías, rutas `/admin/*` para SuperAdmin)** viven **`packages/api`**. **`packages/web` es solo cliente**: superficie pública de la app web = **`/login`** (sin registro público de usuarios ni granjas).
+- **`packages/web`** = cliente admin (Next.js).
+- **`packages/app`** = Expo / campo.
+
+## Ejecución por fases (sin huecos)
+
+- Seguir **`PLAN_IMPLEMENTACION_POR_FASES.md`** y el PRD vigente **en orden** (Fase 0 → 1 → …). No iniciar una fase nueva hasta cerrar los entregables y checklist de la anterior.
+- “Sin huecos”: cada fase debe dejar **API + modelo de datos + UI mínima** cuando el PRD exija pantalla; si algo se pospone, **documentarlo explícitamente** en **`IMPLEMENTATION_PROGRESS.md`** con motivo y nueva fecha/objetivo.
+
+## Progreso obligatorio
+
+- Tras cada cambio relevante (feature, endpoint, pantalla), **actualizar siempre** `IMPLEMENTATION_PROGRESS.md`: qué quedó hecho, qué sigue pendiente, y enlazar carpetas/archivos tocados si ayuda.
+
+## Organización del código
+
+- Seguir **`greeet-frontend-structure.mdc`**: cada feature con `components/`, `hooks/`, `lib/`, `types.ts`, `index.ts`; compartido en **`common/`** (web y app).
+- Mantener rutas (`app/`) **delgadas**: importan desde `@/features/<domain>` o `@/common/...`, sin lógica de negocio pesada.
+
+## Convenciones de código (inglés + estándares)
+
+- **Nombre de símbolos en código, comentarios técnicos, columnas/tablas Postgres y payloads JSON de API** (salvo texto visible al usuario gestionado por i18n): seguir **`greeet-code-standards.mdc`** (inglés, JSON camelCase, DB snake_case, enums tipo `SCREAMING_SNAKE`).

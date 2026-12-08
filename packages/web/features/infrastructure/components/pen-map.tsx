@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -20,9 +21,9 @@ import type { BarnDetail, PenRow, PenStatus } from "@/features/infrastructure/ty
 import { PEN_STATUS_LABELS } from "@/features/infrastructure/types";
 
 const STATUS_STYLES: Record<PenStatus, string> = {
-  empty: "bg-slate-100 border-slate-300 hover:bg-slate-200 text-slate-700",
-  occupied: "bg-green-100 border-green-400 hover:bg-green-200 text-green-900",
-  maintenance: "bg-amber-100 border-amber-400 hover:bg-amber-200 text-amber-900",
+  empty: "bg-muted border-border hover:bg-accent text-muted-foreground",
+  occupied: "bg-success-soft border-border hover:brightness-95 text-success-soft-foreground",
+  maintenance: "bg-warning-soft border-border hover:brightness-95 text-warning-soft-foreground",
 };
 
 type PenDialogProps = {
@@ -69,8 +70,7 @@ function PenDialog({ pen, farmId, onClose }: PenDialogProps) {
           </div>
           <div className="space-y-1.5">
             <Label>Notas</Label>
-            <input
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Observaciones⬦"
@@ -132,7 +132,7 @@ export function PenMap({ barn, farmId }: PenMapProps) {
                     <span>R{pen.row}C{pen.col}</span>
                   </button>
                 ) : (
-                  <div key={ci} className="h-12 w-16 rounded border border-dashed border-slate-200" />
+                  <div key={ci} className="h-12 w-16 rounded border border-dashed border-border" />
                 ),
               )}
             </div>

@@ -7,3 +7,9 @@ export function useActiveRole(): FarmRole | null {
   const membership = user.memberships.find((m) => m.farmId === user.activeFarmId);
   return membership?.role ?? null;
 }
+
+/** Nombres de los roles del usuario en la granja activa (puede tener varios). */
+export function useActiveRoleNames(): string[] {
+  const { user } = useAuth();
+  return user?.access?.roles.map((r) => r.name) ?? [];
+}

@@ -13,6 +13,7 @@ import {
   listBatchWeightsHandler,
   deleteBatchWeightHandler,
   getBatchActivityLogHandler,
+  getBatchPerformanceHandler,
   listPendingWeaningsHandler,
 } from "../controllers/batches.controller.js";
 
@@ -31,4 +32,5 @@ export const batchesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/:id/events",    recordBatchEventHandler);
   fastify.delete("/:id/weights/:wid", deleteBatchWeightHandler);
   fastify.get("/:id/activity",   getBatchActivityLogHandler);
+  fastify.get("/:id/performance", getBatchPerformanceHandler);
 };

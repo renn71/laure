@@ -1,0 +1,29 @@
+---
+description: Naming and language conventions — English in code/data layer; UX copy via i18n when needed
+globs:
+  - "**/*.{ts,tsx,js,jsx,prisma,sql}"
+  - "!**/node_modules/**"
+alwaysApply: true
+---
+
+# Greeet — code & data conventions (professional standards)
+
+## Language
+
+- **Source code** (identifiers, file names except framework conventions, comments, docs in repo): **English**.
+- **Database** (PostgreSQL table and column names): **English `snake_case`** (matches Prisma `@map`).
+- **API machine contracts**: JSON keys **camelCase** in English; error `code` values **SCREAMING_SNAKE_CASE** ASCII; HTTP reason phrases / `error` strings in **English**.
+- **End-user-facing UI strings** may stay **Spanish** only when routed through **`features/*/i18n`** or **`messages/`** namespaces (Bolivia UX). Until i18n exists, prefer **English** in UI literals to avoid mixed-language source.
+
+## Naming
+
+- **Prisma**: `PascalCase` models; **`camelCase` fields** with **`@@map`** / **`@map`** to **snake_case** columns where the physical DB uses underscores.
+- **REST paths**: **`kebab-case` or lowercase English plurals** (e.g. `/farms`, `/auth/me/active-farm`).
+- **Enums** in Prisma/TS: **`SCREAMING_SNAKE`** members (English semantics), e.g. `FARM_ADMIN`, `CARETAKER`.
+- Avoid Spanish in **variable names**, **table/column names**, **route params** (use `farmId`, not `granjaId`).
+
+## Layers
+
+- **`packages/database`**: single source of schema truth; migrations must be valid SQL, **UTF-8 without BOM**.
+- **`packages/api`**: structure under `modules/`, `core/`, `plugins/`, `config/` per `.cursor/rules/greeet-backend-api.mdc`.
+- **`packages/web`** / **`packages/app`**: consume API English contracts; TanStack/query keys follow feature English names where practical.

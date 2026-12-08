@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { PageHeader } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -110,15 +111,13 @@ export function MarginReportPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Margen por lote</h1>
-          <p className="text-sm text-muted-foreground">Costos vs ingreso real post-liquidación</p>
-        </div>
-        {!isLoading && filtered.length > 0 && (
+      <PageHeader
+        title="Margen por lote"
+        description="Costos vs ingreso real post-liquidación"
+        actions={<>{!isLoading && filtered.length > 0 && (
           <p className="text-sm">Margen total: <strong>{totalMargin.toFixed(2)} Bs</strong></p>
-        )}
-      </div>
+        )}</>}
+      />
 
       {/* Toolbar */}
       <div className="flex items-center gap-2">
@@ -155,7 +154,7 @@ export function MarginReportPage() {
           onClear={clearAll}
         />
       ) : (
-        <div className="rounded-md border overflow-x-auto">
+        <div className="overflow-x-auto rounded-lg border">
           <Table className="min-w-[800px]">
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (

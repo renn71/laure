@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, ArrowRightLeft, Hash, MapPin, Package2, Pill, Scale, ScrollText, Trash2, Utensils, TrendingUp,
+  Activity, ArrowRightLeft, Gauge, Hash, MapPin, Package2, Pill, Scale, ScrollText, Trash2, Utensils, TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -17,7 +17,7 @@ import { listConsumptions } from "@/features/food/lib/api";
 import { OBSERVATION_TYPE_LABELS } from "@/features/observations/types";
 import { ENV_TYPE_LABELS } from "@/features/infrastructure/types";
 
-import { getBatch, deleteBatchWeight, listBatchWeights, listBatchActivity } from "../lib/api";
+import { getBatch, deleteBatchWeight, listBatchWeights, listBatchActivity, getBatchPerformance } from "../lib/api";
 import { getBatchEconomics } from "@/features/sales/lib/api";
 import {
   BATCH_ORIGIN_LABELS,
@@ -103,7 +103,7 @@ function BasicTab({ batch }: { batch: BatchRow }) {
       <InfoRow label="Peso prom. actual" value={batch.avgCurrentWeightKg != null ? `${batch.avgCurrentWeightKg.toFixed(2)} kg` : null} />
       <InfoRow label="Ganancia de peso" value={
         batch.avgEntryWeightKg != null && batch.avgCurrentWeightKg != null
-          ? <span className="text-emerald-600 font-semibold">
+          ? <span className="text-success-soft-foreground font-semibold">
               +{(batch.avgCurrentWeightKg - batch.avgEntryWeightKg).toFixed(2)} kg
             </span>
           : null
@@ -243,18 +243,19 @@ function ObservationsTab({ farmId, penId }: { farmId: string; penId: string | nu
 // ── Activity timeline ─────────────────────────────────────────────────────────
 
 const ACTION_ICON: Record<BatchActivityAction, React.ReactNode> = {
-  CREATED:           <Hash className="size-3.5 text-blue-600" />,
-  WEIGHT_RECORDED:   <Scale className="size-3.5 text-emerald-600" />,
-  WEIGHT_DELETED:    <Scale className="size-3.5 text-slate-400" />,
-  TRANSFERRED:       <ArrowRightLeft className="size-3.5 text-indigo-500" />,
-  TRANSFER_RECEIVED: <ArrowRightLeft className="size-3.5 text-blue-500" />,
-  CLOSED:            <Package2 className="size-3.5 text-slate-500" />,
-  QUANTITY_UPDATED:  <Hash className="size-3.5 text-rose-500" />,
-  PEN_ASSIGNED:      <MapPin className="size-3.5 text-blue-500" />,
-  FOOD_GIVEN:        <Utensils className="size-3.5 text-orange-500" />,
-  OBSERVATION_ADDED: <ScrollText className="size-3.5 text-amber-600" />,
-  TREATMENT_APPLIED: <Pill className="size-3.5 text-rose-600" />,
-  UPDATED:           <Hash className="size-3.5 text-slate-400" />,
+  CREATED:           <Hash className="size-3.5 text-info-soft-foreground" />,
+  WEIGHT_RECORDED:   <Scale className="size-3.5 text-success-soft-foreground" />,
+  WEIGHT_DELETED:    <Scale className="size-3.5 text-muted-foreground" />,
+  TRANSFERRED:       <ArrowRightLeft className="size-3.5 text-info-soft-foreground" />,
+  TRANSFER_RECEIVED: <ArrowRightLeft className="size-3.5 text-info-soft-foreground" />,
+  CLOSED:            <Package2 className="size-3.5 text-muted-foreground" />,
+  SOLD:              <Package2 className="size-3.5 text-success-soft-foreground" />,
+  QUANTITY_UPDATED:  <Hash className="size-3.5 text-danger-soft-foreground" />,
+  PEN_ASSIGNED:      <MapPin className="size-3.5 text-info-soft-foreground" />,
+  FOOD_GIVEN:        <Utensils className="size-3.5 text-warning-soft-foreground" />,
+  OBSERVATION_ADDED: <ScrollText className="size-3.5 text-warning-soft-foreground" />,
+  TREATMENT_APPLIED: <Pill className="size-3.5 text-danger-soft-foreground" />,
+  UPDATED:           <Hash className="size-3.5 text-muted-foreground" />,
 };
 
 const CLOSED_STATUS_ES: Record<string, string> = {
@@ -359,19 +360,21 @@ function EconomicsTab({ farmId, batchId }: { farmId: string; batchId: string }) 
   if (!data) return <EmptyRows message="Sin datos de economía" />;
 
   const { costs, sales } = data as {
-    costs: { totalCostBob: number; foodCostBob: number; medicineCostBob: number; costPerHeadBob: number | null; missingUnitCosts: boolean };
+    costs: { totalCostBob: number; foodCostBob: number; medicineCostBob: number; expenseCostBob: number; originCostBob?: number; costPerHeadBob: number | null; missingUnitCosts: boolean };
     sales: Array<{ revenueBob: number; marginBob: number; marginPerHeadBob: number | null; computedAt: string }>;
   };
 
   return (
     <div className="space-y-4 text-sm">
       {costs.missingUnitCosts && (
-        <p className="text-amber-600 text-xs">Registre costos unitarios en almacén para cifras completas.</p>
+        <p className="text-warning-soft-foreground text-xs">Registre costos unitarios en almacén para cifras completas.</p>
       )}
       <div className="rounded-md border p-3 space-y-1">
         <p className="font-medium">Costos acumulados</p>
         <InfoRow label="Alimento" value={`${costs.foodCostBob.toFixed(2)} Bs`} />
         <InfoRow label="Medicina" value={`${costs.medicineCostBob.toFixed(2)} Bs`} />
+        <InfoRow label="Gastos del lote" value={`${(costs.expenseCostBob ?? 0).toFixed(2)} Bs`} />
+        <InfoRow label="Costo de la cría (madre)" value={`${(costs.originCostBob ?? 0).toFixed(2)} Bs`} />
         <InfoRow label="Total" value={`${costs.totalCostBob.toFixed(2)} Bs`} />
         <InfoRow label="Por cabeza" value={costs.costPerHeadBob != null ? `${costs.costPerHeadBob.toFixed(2)} Bs` : "—"} />
       </div>
@@ -416,6 +419,48 @@ function DerivedTab({
           <Badge variant={STATUS_VARIANT[b.status]}>{BATCH_STATUS_LABELS[b.status]}</Badge>
         </div>
       ))}
+    </div>
+  );
+}
+
+// ── Performance tab ──────────────────────────────────────────────────────────
+
+function PerformanceTab({ farmId, batchId }: { farmId: string; batchId: string }) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["batch-performance", farmId, batchId],
+    queryFn: () => getBatchPerformance(farmId, batchId),
+  });
+  if (isLoading) return <SectionSkeleton rows={3} />;
+  if (isError || !data) return <EmptyRows message="No se pudo calcular el rendimiento" />;
+  const fmt = (v: number | null, suffix = "", digits = 2) =>
+    v == null ? "—" : `${v.toLocaleString("es-BO", { maximumFractionDigits: digits })}${suffix}`;
+  const items: { label: string; value: string; hint?: string }[] = [
+    { label: "Días en el lote", value: String(data.days) },
+    { label: "Mortalidad", value: fmt(data.mortalityPct, " %"), hint: `${data.deaths} de ${data.initialQuantity}` },
+    { label: "Ganancia diaria", value: fmt(data.adgGrams, " g/día", 0), hint: "promedio por cabeza" },
+    { label: "Conversión alimenticia", value: fmt(data.feedConversion), hint: "kg alimento / kg ganado" },
+    { label: "Alimento consumido", value: fmt(data.feedKg, " kg", 0) },
+    { label: "Kg producidos", value: fmt(data.kgProduced, " kg", 0) },
+    { label: "Costo acumulado", value: `Bs ${fmt(data.totalCostBob)}` },
+    { label: "Costo por kg producido", value: data.costPerKgProducedBob == null ? "—" : `Bs ${fmt(data.costPerKgProducedBob)}` },
+  ];
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        {items.map((i) => (
+          <div key={i.label} className="rounded-lg border px-3 py-2">
+            <p className="text-[11px] text-muted-foreground">{i.label}</p>
+            <p className="text-base font-semibold tabular-nums">{i.value}</p>
+            {i.hint && <p className="text-[10px] text-muted-foreground">{i.hint}</p>}
+          </div>
+        ))}
+      </div>
+      {(data.kgProduced == null || data.costIncomplete) && (
+        <p className="text-xs text-muted-foreground">
+          {data.kgProduced == null ? "Registra el peso de entrada y pesajes para calcular ganancia y conversión. " : ""}
+          {data.costIncomplete ? "Faltan costos de alimento o medicamentos sin precio; el costo puede estar subestimado." : ""}
+        </p>
+      )}
     </div>
   );
 }
@@ -467,6 +512,9 @@ export function BatchDetailDialog({
               <TabsTrigger value="derived" className="flex items-center gap-1.5 text-xs">
                 <ArrowRightLeft className="size-3" />Transferencias
               </TabsTrigger>
+              <TabsTrigger value="performance" className="flex items-center gap-1.5 text-xs">
+                <Gauge className="size-3" />Rendimiento
+              </TabsTrigger>
               <TabsTrigger value="economics" className="flex items-center gap-1.5 text-xs">
                 <TrendingUp className="size-3" />Economía
               </TabsTrigger>
@@ -489,6 +537,9 @@ export function BatchDetailDialog({
             </TabsContent>
             <TabsContent value="derived">
               <DerivedTab farmId={farmId} batchId={batch.id} />
+            </TabsContent>
+            <TabsContent value="performance">
+              <PerformanceTab farmId={farmId} batchId={batch.id} />
             </TabsContent>
             <TabsContent value="economics">
               <EconomicsTab farmId={farmId} batchId={batch.id} />

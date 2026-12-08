@@ -1,29 +1,54 @@
-import { cn } from '@/lib/utils';
-import { Platform, TextInput } from 'react-native';
+import { forwardRef, useState } from 'react';
+import { TextInput, type TextInputProps } from 'react-native';
 
-function Input({ className, ...props }: React.ComponentProps<typeof TextInput> & React.RefAttributes<TextInput>) {
+import { Fonts, Radius } from '@/common/constants/theme';
+import { useTheme } from '@/common/hooks/use-theme';
+
+type InputProps = TextInputProps & { className?: string; invalid?: boolean };
+
+/** Campo de texto de 48 px con borde de foco en el color de la marca. */
+const Input = forwardRef<TextInput, InputProps>(function Input(
+  { style, editable, invalid, multiline, onFocus, onBlur, ...props },
+  ref,
+) {
+  const c = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <TextInput
-      className={cn(
-        'dark:bg-input/30 border-input bg-background text-foreground flex h-10 w-full min-w-0 flex-row items-center rounded-md border px-3 py-1 text-base leading-5 shadow-sm shadow-black/5 sm:h-9',
-        props.editable === false &&
-        cn(
-          'opacity-50',
-          Platform.select({ web: 'disabled:pointer-events-none disabled:cursor-not-allowed' })
-        ),
-        Platform.select({
-          web: cn(
-            'placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground outline-none transition-[color,box-shadow] md:text-sm',
-            'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-            'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive'
-          ),
-          native: 'placeholder:text-muted-foreground/50',
-        }),
-        className
-      )}
+      ref={ref}
+      editable={editable}
+      multiline={multiline}
+      placeholderTextColor={c.textSubtle}
+      selectionColor={c.primary}
+      cursorColor={c.primary}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
+      style={[
+        {
+          minHeight: multiline ? 96 : 48,
+          borderRadius: Radius.md,
+          borderWidth: focused ? 2 : 1,
+          borderColor: invalid ? c.danger : focused ? c.primary : c.borderStrong,
+          backgroundColor: c.surface,
+          color: c.text,
+          paddingHorizontal: focused ? 13 : 14,
+          paddingVertical: multiline ? 12 : 0,
+          fontSize: 16,
+          fontFamily: Fonts.sans,
+          textAlignVertical: multiline ? 'top' : 'center',
+          opacity: editable === false ? 0.55 : 1,
+        },
+        style,
+      ]}
       {...props}
     />
   );
-}
+});
 
 export { Input };

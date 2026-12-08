@@ -14,8 +14,8 @@ import type { AlertRow } from "@/features/observations/types";
 
 const SEVERITY_DOT: Record<AlertRow["severity"], string> = {
   HIGH:   "bg-destructive",
-  MEDIUM: "bg-amber-500",
-  LOW:    "bg-slate-400",
+  MEDIUM: "bg-warning-soft-foreground",
+  LOW:    "bg-muted-foreground/40",
 };
 
 function timeAgo(iso: string) {
@@ -57,10 +57,10 @@ export function NotificationBell() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-8 w-8">
-          <Bell className="size-4" />
+        <Button variant="ghost" size="icon" className="relative size-8">
+          <Bell className="size-4" strokeWidth={1.75} />
           {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground leading-none">
+            <span className="absolute top-0.5 right-0 flex h-3.5 min-w-3.5 items-center justify-center rounded-[2px] bg-primary px-1 text-[9px] font-semibold text-primary-foreground leading-none">
               {unread > 99 ? "99+" : unread}
             </span>
           )}

@@ -2,7 +2,7 @@
 
 > **Actualizar este archivo cada vez que se complete un entregable o se posponga trabajo.** Mantener orden por fases (`PLAN_IMPLEMENTACION_POR_FASES.md`) sin huecos.
 
-**Última actualización**: 2026-06-17 (monitor web paridad con app + módulo ventas Bolivia)
+**Última actualización**: 2026-10-18 (revisión flujo madre → venta, correcciones, comparativo, genética, calendario sanitario y modo sin conexión)
 
 ---
 
@@ -453,28 +453,117 @@ GET    /farms/:farmId/food/projection                         any member
 
 ---
 
-## Fase 6 — Alertas + jobs + push
+## Fase 6 — Alertas + tareas + push
 
-_(Pendiente.)_
+**Estado fase**: Hecho (dispositivos y tareas); envío push real pendiente de credenciales Expo.
+
+| Item | Estado | Notas / rutas |
+|------|--------|----------------|
+| Alertas automáticas | Hecho | `modules/alerts`; `STOCK_LOW` corregido (usaba `currentStock`, campo real `stock`) |
+| Modelo de tareas (`FarmTask`) | Hecho | Tipo, prioridad, estado, vencimiento, responsable, jaula/lote/animal, recurrencia en días |
+| API tareas | Hecho | `GET/POST /farms/:farmId/tasks`, `GET .../tasks/summary`, `PATCH .../tasks/:id`, `POST .../tasks/:id/complete`, `DELETE` |
+| Recurrencia automática | Hecho | Al completar una tarea con `recurrenceDays` se crea la siguiente ocurrencia en la misma transacción |
+| Web `/tareas` | Hecho | `features/tasks`: KPIs (pendientes, vencidas, hoy, mías), alta, completar, eliminar |
+| App móvil `/tasks` | Hecho | `src/app/tasks.tsx` + `features/tasks`; filtro "Asignadas a mí / Toda la granja"; tarjeta de acceso en el home |
+| Registro de dispositivos push | Hecho | `DeviceToken` + `POST/DELETE /farms/:farmId/devices`; `NotificationLog` para el historial de envíos |
+| Envío efectivo de push (Expo) | Hecho (sin probar con dispositivo real) | `lib/push.ts` + programador `startAutomationScheduler` (cada 30 min); envía a administradores las alertas altas y `LOTE_LISTO`; deja registro en `NotificationLog`. Requiere tokens `ExponentPushToken` registrados |
 
 ---
 
 ## Fase 7 — Reportes + exportación
 
+**Estado fase**: Hecho.
+
 | Item | Estado | Notas |
 |------|--------|-------|
 | Margen por lote (ventas) | Hecho | `GET /reports/batch-margin`, web `/reportes` |
-| Export CSV / dashboard KPI | Pendiente | — |
+| Estado de resultados | Hecho | `GET /farms/:farmId/finance/pnl?from&to` — ingresos, costo de insumos, gastos, margen y utilidad por cabeza |
+| Flujo de caja | Hecho | `GET .../finance/cash-flow` — saldo inicial/final, por día y por origen |
+| Antigüedad de cobranzas | Hecho | `GET .../finance/receivables-aging` — tramos corriente/30/60/90/+90 y saldo por cliente |
+| Cuentas por pagar | Hecho | `GET .../finance/payables` con los mismos tramos |
+| Estado de cuenta de cliente | Hecho | `GET .../finance/customers/:customerId/statement` (debe/haber/saldo) |
+| Situación crediticia | Hecho | `GET .../finance/customers/:customerId/credit` — límite, saldo, disponible, cuotas vencidas |
+| Export CSV | Hecho | `GET .../finance/export/:report.csv` (`purchases`, `expenses`, `cash-movements`, `payables`, `receivables`); CSV con BOM para Excel |
+| Dashboard KPI financiero | Hecho | `GET .../finance/overview` + web `/finanzas` |
 
 ---
 
-## Fase 8 — Navegación / polish invitaciones
+## Fase 8 — Finanzas y contabilidad
+
+**Estado fase**: Hecho.
+
+### Modelos Prisma
+
+| Modelo | Tabla BD | Para qué |
+|--------|----------|----------|
+| `Supplier` | `suppliers` | Proveedores con condición habitual (contado/crédito) y días |
+| `Purchase` / `PurchaseLine` | `purchases`, `purchase_lines` | Compras de insumos; las líneas ligadas a un insumo suman stock y pueden generar bolsas de alimento |
+| `PayableInstallment` | `payable_installments` | Cuotas por pagar de compras a crédito |
+| `PurchasePayment` | `purchase_payments` | Pagos a proveedor, imputados FIFO a las cuotas |
+| `Expense` | `expenses` | Gastos operativos por rubro (sueldos, servicios, transporte…) |
+| `CashAccount` / `CashMovement` | `cash_accounts`, `cash_movements` | Caja y bancos: saldo con asiento y `balance_after_bob` por movimiento |
+
+### Reglas de negocio
+
+- **Contado** descuenta caja al instante (compra, gasto); **crédito** genera cuotas por pagar.
+- Los **cobros de venta** (`recordPayment` en `modules/sales`) asientan un ingreso de caja, de modo que el flujo financiero cuadra con las ventas.
+- Anular una compra revierte stock, borra cuotas y devuelve a caja lo pagado.
+- Sin cuentas de caja configuradas los asientos se omiten en silencio: la granja puede operar sin llevar caja.
+- `Customer` ganó `paymentTerms`, `creditLimitBob` y `creditTermDays` para ventas a crédito.
+
+### API
+
+```
+GET/POST        /farms/:farmId/suppliers            GET/PATCH/DELETE /suppliers/:id
+GET/POST        /farms/:farmId/purchases            GET/PATCH /purchases/:id
+POST            /farms/:farmId/purchases/:id/cancel
+POST            /farms/:farmId/purchases/:id/payments
+GET/POST        /farms/:farmId/expenses             GET/PATCH/DELETE /expenses/:id
+POST            /farms/:farmId/expenses/:id/pay
+GET/POST        /farms/:farmId/cash-accounts        GET/PATCH/DELETE /cash-accounts/:id
+POST            /farms/:farmId/cash-accounts/:id/adjustments
+POST            /farms/:farmId/cash-transfers
+GET             /farms/:farmId/cash-movements
+GET             /farms/:farmId/finance/{overview,pnl,cash-flow,payables,receivables-aging}
+GET             /farms/:farmId/finance/customers/:customerId/{statement,credit}
+GET             /farms/:farmId/finance/export/:report.csv
+```
+
+Todo el módulo exige **FARM_ADMIN** (`assertTenant` + `assertAdmin`).
+
+### Web
+
+`/finanzas` (resumen + estado de resultados + flujo de caja), `/finanzas/compras`, `/finanzas/gastos`,
+`/finanzas/proveedores`, `/finanzas/caja`, `/finanzas/por-pagar`, `/finanzas/cobranzas` —
+todas bajo `features/finance`, en el grupo **Comercial** del sidebar.
+
+---
+
+## Fase 9 — SaaS: planes, suscripciones y facturación
+
+**Estado fase**: Hecho (cobro manual; sin pasarela de pago).
+
+| Item | Estado | Notas |
+|------|--------|-------|
+| `Plan` | Hecho | Precio, ciclo mensual/anual, días de prueba, límites (usuarios/animales/galpones) y `features[]` |
+| `Subscription` | Hecho | Una por granja; estados `TRIALING/ACTIVE/PAST_DUE/SUSPENDED/CANCELLED` |
+| `SubscriptionInvoice` | Hecho | Numeración `SUB-<año>-#####`; vencimiento a 15 días |
+| API plataforma | Hecho | `/admin/plans`, `/admin/subscriptions`, `/admin/farms/:farmId/subscription[/status|/renew]`, `/admin/invoices`, `/admin/invoices/:id/pay`, `/admin/billing/dunning`, `/admin/metrics` |
+| Morosidad | Hecho | `POST /admin/billing/dunning` marca facturas vencidas y pasa suscripciones a `PAST_DUE`; un pago completo reactiva la suscripción |
+| Métricas SaaS | Hecho | MRR (anual normalizado a mensual), ARR, granjas activas, cobrado del mes, por cobrar |
+| Vista de la granja | Hecho | `GET /farms/:farmId/subscription` — plan, días restantes y uso vs. límites |
+| Web `/plataforma` | Hecho | `features/platform`, sólo SuperAdmin (grupo "Plataforma" del sidebar) |
+| Pasarela de pago | Pendiente | Hoy el cobro se registra a mano desde `/plataforma` |
+
+---
+
+## Fase 10 — Navegación / polish invitaciones
 
 _(Pendiente.)_
 
 ---
 
-## Fases 9–10 — Testing + deploy
+## Fases 11–12 — Testing + deploy
 
 _(Pendiente.)_
 
@@ -484,6 +573,20 @@ _(Pendiente.)_
 
 | Fecha | Cambio |
 |-------|--------|
+| 2026-10-18 | **Revisión flujo madre → venta** (`FLUJO_MADRE_A_VENTA.md`): correcciones de ventas (pedido no se liquida con despacho parcial, no se cancela con despachos, cobros validados, cuotas ajustadas a la liquidación, lotes manuales), peso de lote ya no pisa la cantidad, baja de madre cierra su ciclo, validación de transiciones del ciclo, camada (momificados/adoptados/cedidos/muertos en lactancia), cuarentena, servicio+traslado atómico, costos con cadena de lotes y gastos del lote |
+| 2026-10-18 | **Automatización**: `flow-automation.service` (cada 30 min) genera alertas `LOTE_LISTO`/`MADRE_VACIA`/`LOTE_ESTANCIA`, tareas (parto, destete, pesaje) y tareas del calendario sanitario; push Expo; cuotas vencidas pasan a `OVERDUE` |
+| 2026-10-18 | **Comparativo, genética y sanidad**: `GET /stats/benchmark` (promedios anónimos, mín. 3 granjas), `GET /stats/boar-performance`, `GET /stats/mother-productivity`; `Animal.line/sireId/damId`; `HealthProtocol` + `/farms/:id/health-protocols`; web Reportes y Medicina → Calendario sanitario |
+| 2026-10-18 | **App sin conexión**: `features/offline` (cola de envíos con `Idempotency-Key`, copia local de lecturas, banner); API `plugins/idempotency.ts`; app: dividir/cerrar lote, lote externo, pantalla Ventas y cobros (solo consulta) |
+| 2026-10-18 | **Migraciones** `20261018120000_add_alert_lote_listo` y `20261018130000_add_genetics_health_protocols` (idempotentes, aplicadas en la base local con `prisma db execute`). Enum `AlertType` alineado con valores que ya existían en bases de otra línea de trabajo. **Web build**: arreglados 3 errores de tipos previos y `Suspense` en `/ventas/despachos` |
+| 2026-10-18 | **Base local alineada** con `schema.prisma` (respaldo previo en `backups/`), historial `_prisma_migrations` rehecho; 24 tablas ajenas eliminadas; `farm_tasks`, `notification_logs`, `purchase_payments` y finanzas creadas |
+| 2026-10-18 | **Paridad con Agriness S4**: madres nodrizas (`FosterTransfer`), tipos de pérdida reproductiva (`ReproLossType`), grupos de servicio semanales (`ServiceGroup`), costo por lechón destetado que pasa al lote como costo de origen, validación de valores imposibles y bloqueo de registros antiguos (`Farm.retroactiveLimitDays`, `lib/data-quality.ts`); migración `20261018140000_add_agriness_parity`. Fix: `userId` de acciones de lotes y ventas |
+| 2026-10-19 | **Superadmin: módulos por empresa + roles/puestos con permisos**: catálogo extensible (`core/modules.ts`), `Farm.enabledModules`, modelos `Role` y `MembershipRole` (un usuario puede tener varios roles), hook global `plugins/access-guard.ts` que aplica módulo y permiso en cada ruta de granja, `/auth/me` con `access`; web: Plataforma → Empresas (crear con módulos, configurar), Configuración → Roles, usuarios multi-rol, menú y bloqueo por permisos; app: `canPerform` por permisos. Migración `20261019100000_add_roles_modules`. Guía de diagnóstico y vista 3D del galpón también añadidas |
+| 2026-10-19 | **Seguridad y rendimiento**: límite de intentos de login y tope por IP, idempotencia ligada al usuario, validación de referencias en tareas, secreto JWT/CORS estrictos en producción, cabeceras (API y web), cambio de contraseña y mínimo de 8, `next` 16.3.8 y `fastify` 5.12.7, caché de pertenencia a granja e índices (`20261019110000_add_perf_indexes`) |
+| 2026-09-24 | **Capa SaaS**: `Plan`/`Subscription`/`SubscriptionInvoice`; `modules/billing` bajo `/admin`; métricas MRR/ARR; morosidad; web `/plataforma`; `GET /farms/:farmId/subscription` con uso vs. límites; planes BASIC/PRO/ENTERPRISE en el seed |
+| 2026-09-24 | **Tareas + push**: `FarmTask` con recurrencia, `DeviceToken`, `NotificationLog`; `modules/tasks`; web `/tareas`; app `src/app/tasks.tsx` + tarjeta en el home |
+| 2026-09-24 | **Finanzas/contabilidad**: proveedores, compras (contado/crédito con cuotas y alta de stock), gastos, caja y bancos con asiento por movimiento; P&L, flujo de caja, aging de cobros y pagos, estado de cuenta, export CSV; los cobros de venta ahora asientan ingreso de caja; `Customer` con límite y plazo de crédito |
+| 2026-09-24 | **Migración `20260918120000_add_finance_tasks_saas`**: idempotente (`CREATE … IF NOT EXISTS` + bloques `DO` para tipos y FKs); cubre también las tablas de ventas que nunca llegaron a tener migración |
+| 2026-09-24 | **Fixes de tipos preexistentes**: `alerts.service` usaba `currentStock` (campo real `stock`) y `animals.service` filtraba ciclos con strings en vez del enum `CycleStatus` |
 | 2026-06-17 | **Monitor web ↔ app**: tab NURSERY renombrada a **Destete**; banner destetes pendientes (`GET pending-weanings`); clic lote → `BatchDetailDialog`; jaula vacía en destete/recría/engorde → `MonitorNewBatchDialog`; celdas madre con ciclo (gestación/lactancia/DESTETAR); lotes sin jaula clicables — `features/animals/components/monitor-page.tsx`, `pending-weanings-banner.tsx`, `monitor-new-batch-dialog.tsx` |
 | 2026-06-17 | **Módulo ventas Bolivia**: schema completo (pedido → despacho con pesaje/GMA → liquidación matadero → cobros/cuotas); API `modules/sales/`; web Ventas + reporte margen; costos `batchId`/`unitCostBob`; app sin cierre de lote |
 | 2026-06-17 | **Baja de lote**: endpoint `POST /batches/:id/events` (`MORTALITY`) faltaba en API → 404; decrementa `currentQuantity`, cierra lote si llega a 0, libera jaula; baja de madre con `assertTenant` |

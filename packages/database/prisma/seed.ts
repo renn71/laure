@@ -2,6 +2,10 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/index.js";
 
 async function main() {
+  // Crea usuarios con contraseñas de ejemplo: nunca contra una base real.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
+    throw new Error("El seed de demostración no se ejecuta con NODE_ENV=production (usa ALLOW_DEMO_SEED=true si es una base de pruebas).");
+  }
   const adminPass = await bcrypt.hash("admin12345", 10);
   const farmPass = await bcrypt.hash("farmAdmin12345", 10);
   const userPass = await bcrypt.hash("user12345", 10);
@@ -132,12 +136,29 @@ async function main() {
     { key: "ALI-CRE", name: "Alimento Crecimiento", cat: "FOOD",     unit: "kg",    stock: 2000, min: 400 },
     { key: "ALI-ENG", name: "Alimento Engorde",     cat: "FOOD",     unit: "kg",    stock: 3000, min: 600 },
   ];
+  // ─── ALMACENES ───────────────────────────────────────────────────────────────
+  let mainWarehouse = await prisma.warehouse.findFirst({ where: { farmId: farm.id, isDefault: true } });
+  if (!mainWarehouse) {
+    mainWarehouse = await prisma.warehouse.create({
+      data: { farmId: farm.id, name: "Almacén principal", code: "ALM-01", location: "Galpón central", isDefault: true },
+    });
+  }
+  if (!(await prisma.warehouse.findFirst({ where: { farmId: farm.id, name: "Botiquín sanitario" } }))) {
+    await prisma.warehouse.create({
+      data: { farmId: farm.id, name: "Botiquín sanitario", code: "ALM-02", description: "Medicinas y material veterinario" },
+    });
+  }
+
   const items: Record<string, any> = {};
   for (const d of itemDefs) {
     let item = await prisma.inventoryItem.findFirst({ where: { farmId: farm.id, name: d.name } });
     if (!item) {
       item = await prisma.inventoryItem.create({
         data: { farmId: farm.id, name: d.name, category: d.cat as any, unit: d.unit, stock: d.stock, minStock: d.min },
+      });
+      // El stock inicial vive en el almacén principal (InventoryItem.stock es el total).
+      await prisma.warehouseStock.create({
+        data: { farmId: farm.id, warehouseId: mainWarehouse.id, itemId: item.id, quantity: d.stock },
       });
     }
     items[d.key] = item;
@@ -175,7 +196,7 @@ async function main() {
       if (!bag) {
         bag = await prisma.foodBag.create({
           data: {
-            farmId: farm.id, itemId: items[d.key].id, bagNumber: b.num,
+            farmId: farm.id, itemId: items[d.key].id, warehouseId: mainWarehouse.id, bagNumber: b.num,
             weightKg: b.weight, status: b.status as any,
             openedAt: b.openedAt ?? null, emptyAt: b.emptyAt ?? null,
           },
@@ -648,6 +669,170 @@ async function main() {
     }
   }
 
+  // ─── PLANES SaaS + SUSCRIPCIÓN ────────────────────────────────────────────────
+  const planDefs = [
+    {
+      code: "BASIC",
+      name: "Básico",
+      description: "Producción y monitoreo para una granja pequeña.",
+      priceBob: 350,
+      trialDays: 14,
+      maxUsers: 5,
+      maxAnimals: 200,
+      maxBarns: 4,
+      features: ["production", "monitor", "observations"],
+      sortOrder: 1,
+    },
+    {
+      code: "PRO",
+      name: "Profesional",
+      description: "Suma ventas, almacén y finanzas completas.",
+      priceBob: 890,
+      trialDays: 14,
+      maxUsers: 20,
+      maxAnimals: 1500,
+      maxBarns: 20,
+      features: ["production", "monitor", "observations", "sales", "finance", "reports", "tasks"],
+      sortOrder: 2,
+    },
+    {
+      code: "ENTERPRISE",
+      name: "Corporativo",
+      description: "Sin límites, soporte dedicado y multigranja.",
+      priceBob: 2400,
+      trialDays: 30,
+      maxUsers: null,
+      maxAnimals: null,
+      maxBarns: null,
+      features: ["production", "monitor", "observations", "sales", "finance", "reports", "tasks", "multi_farm"],
+      sortOrder: 3,
+    },
+  ];
+  for (const d of planDefs) {
+    await prisma.plan.upsert({
+      where: { code: d.code },
+      create: { ...d, features: d.features as any },
+      update: { ...d, features: d.features as any },
+    });
+  }
+
+  const proPlan = await prisma.plan.findUniqueOrThrow({ where: { code: "PRO" } });
+  const periodStart = new Date();
+  const periodEnd = new Date(periodStart);
+  periodEnd.setMonth(periodEnd.getMonth() + 1);
+  await prisma.subscription.upsert({
+    where: { farmId: farm.id },
+    create: {
+      farmId: farm.id,
+      planId: proPlan.id,
+      status: "ACTIVE" as any,
+      currentPeriodStart: periodStart,
+      currentPeriodEnd: periodEnd,
+      priceBob: proPlan.priceBob,
+    },
+    update: {},
+  });
+
+  // ─── CAJA, PROVEEDORES Y GASTOS ───────────────────────────────────────────────
+  let cashAccount = await prisma.cashAccount.findFirst({ where: { farmId: farm.id, isDefault: true } });
+  if (!cashAccount) {
+    cashAccount = await prisma.cashAccount.create({
+      data: {
+        farmId: farm.id,
+        name: "Caja chica",
+        type: "CASH" as any,
+        openingBalanceBob: 15000,
+        balanceBob: 15000,
+        isDefault: true,
+      },
+    });
+    await prisma.cashAccount.create({
+      data: {
+        farmId: farm.id,
+        name: "BNB cuenta corriente",
+        type: "BANK" as any,
+        bankName: "Banco Nacional de Bolivia",
+        openingBalanceBob: 120000,
+        balanceBob: 120000,
+      },
+    });
+  }
+
+  const supplierDefs = [
+    { name: "Alimentos del Oriente SRL", supplierType: "FEED", nit: "1023456789", defaultTerms: "CREDIT", creditDays: 30, city: "Santa Cruz" },
+    { name: "Veterinaria San Jorge", supplierType: "MEDICINE", nit: "2087654321", defaultTerms: "CASH", creditDays: 0, city: "Santa Cruz" },
+    { name: "Transportes Camba", supplierType: "TRANSPORT", nit: "3011223344", defaultTerms: "CASH", creditDays: 0, city: "Montero" },
+  ];
+  for (const d of supplierDefs) {
+    const exists = await prisma.supplier.findFirst({ where: { farmId: farm.id, name: d.name } });
+    if (!exists) {
+      await prisma.supplier.create({
+        data: {
+          farmId: farm.id,
+          name: d.name,
+          nit: d.nit,
+          supplierType: d.supplierType as any,
+          defaultTerms: d.defaultTerms as any,
+          creditDays: d.creditDays,
+          city: d.city,
+        },
+      });
+    }
+  }
+
+  const expenseDefs = [
+    { type: "PAYROLL", concept: "Sueldos del personal de campo", amountBob: 9600, daysAgo: 5 },
+    { type: "UTILITIES", concept: "Energía eléctrica y agua", amountBob: 1850, daysAgo: 8 },
+    { type: "MAINTENANCE", concept: "Reparación de bebederos galpón 2", amountBob: 640, daysAgo: 12 },
+  ];
+  for (const d of expenseDefs) {
+    const exists = await prisma.expense.findFirst({ where: { farmId: farm.id, concept: d.concept } });
+    if (exists) continue;
+    const incurredAt = new Date();
+    incurredAt.setDate(incurredAt.getDate() - d.daysAgo);
+    const expense = await prisma.expense.create({
+      data: {
+        farmId: farm.id,
+        cashAccountId: cashAccount.id,
+        type: d.type as any,
+        concept: d.concept,
+        amountBob: d.amountBob,
+        incurredAt,
+        terms: "CASH" as any,
+        isPaid: true,
+        paidAt: incurredAt,
+        paymentMethod: "CASH" as any,
+      },
+    });
+    const account = await prisma.cashAccount.findUniqueOrThrow({ where: { id: cashAccount.id } });
+    const balanceAfterBob = Number((Number(account.balanceBob) - d.amountBob).toFixed(2));
+    await prisma.cashMovement.create({
+      data: {
+        farmId: farm.id,
+        cashAccountId: account.id,
+        direction: "OUT" as any,
+        source: "EXPENSE" as any,
+        amountBob: d.amountBob,
+        balanceAfterBob,
+        concept: d.concept,
+        occurredAt: incurredAt,
+        expenseId: expense.id,
+        paymentMethod: "CASH" as any,
+      },
+    });
+    await prisma.cashAccount.update({ where: { id: account.id }, data: { balanceBob: balanceAfterBob } });
+  }
+
+  // Los animales y lotes del seed se crean con penId directo; sincronizar pen.status como lo hace la API
+  const occupiedWhere = {
+    OR: [
+      { animals: { some: { status: "ALIVE" as const } } },
+      { animalBatches: { some: { status: "ACTIVE" as const } } },
+    ],
+  };
+  await prisma.pen.updateMany({ where: { status: { not: "maintenance" }, ...occupiedWhere }, data: { status: "occupied" } });
+  await prisma.pen.updateMany({ where: { status: "occupied", NOT: occupiedWhere }, data: { status: "empty" } });
+
   console.log("Seed completado.");
   console.log("  super@greeet.local        / admin12345");
   console.log("  admin@farm.local          / farmAdmin12345");
@@ -659,6 +844,8 @@ async function main() {
   console.log("  Madres: M-001..M-008");
   console.log("  Ciclos: OPEN / GESTATING (parto hoy) / LACTATING x2 (d10, d25) / WEANED / FAILED");
   console.log("  Lotes:  NURSERY / QUARANTINE / REARING / FINISHING / TRANSFERRED / SOLD / CLOSED");
+  console.log("  Planes: BASIC / PRO / ENTERPRISE — granja demo suscrita a PRO");
+  console.log("  Caja:   Caja chica + BNB cuenta corriente, con gastos de ejemplo");
 }
 
 main()

@@ -1,5 +1,8 @@
 ﻿"use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { PageHeader } from "@/components/ds";
+import { canMe } from "@/features/access/lib/can";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -7,7 +10,6 @@ import {
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Loader2, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -35,11 +37,11 @@ function formatDateTime(iso: string) {
 }
 
 export function ObservationsPage() {
-  const router = useRouter();
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const isAdmin = !!me && (me.platformLevel === "superadmin" || (!!farmId && me.memberships.some((m) => m.farmId === farmId && m.role === "FARM_ADMIN")));
+  const isAdmin = canMe(me, "observations.delete");
+  const canCreate = canMe(me, "observations.create");
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -125,18 +127,16 @@ export function ObservationsPage() {
   function clearAll() { setSearch(""); setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
 
   if (meLoading) return null;
-  if (!me) { router.push("/login"); return null; }
+  if (!me) return <LoginRedirect />;
   if (!farmId) return <p className="py-12 text-center text-sm text-muted-foreground">Sin granja activa.</p>;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Observaciones</h1>
-          <p className="text-sm text-muted-foreground">{observations.length} registros</p>
-        </div>
-        {isAdmin && <CreateObservationDialog farmId={farmId} />}
-      </div>
+      <PageHeader
+        title="Observaciones"
+        description={<>{observations.length} registros</>}
+        actions={<>{canCreate && <CreateObservationDialog farmId={farmId} />}</>}
+      />
 
       <div className="flex items-center gap-2">
         <div className="relative flex-1 max-w-sm">
@@ -160,10 +160,10 @@ export function ObservationsPage() {
           description="Las observaciones registradas sobre animales y jaulas aparecerán aquí."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={isAdmin && <CreateObservationDialog farmId={farmId} />}
+          action={canCreate && <CreateObservationDialog farmId={farmId} />}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-lg border">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (

@@ -15,6 +15,14 @@ export type MembershipDto = {
   isActive: boolean;
 };
 
+/** Módulos y permisos efectivos del usuario en su granja activa (los calcula la API a partir de sus roles). */
+export type AccessDto = {
+  isAdmin: boolean;
+  modules: string[];
+  permissions: string[];
+  roles: { id: string; name: string }[];
+};
+
 export type MeResponse = {
   id: string;
   email: string;
@@ -24,6 +32,8 @@ export type MeResponse = {
   activeFarmId: string | null;
   activeFarm: { id: string; name: string } | null;
   memberships: MembershipDto[];
+  /** null para el superadmin o sin granja activa. */
+  access?: AccessDto | null;
 };
 
 export type FarmMembershipRowDto = {
@@ -33,6 +43,7 @@ export type FarmMembershipRowDto = {
   firstName: string;
   lastName: string;
   role: FarmRole;
+  roles: { id: string; name: string }[];
   isActive: boolean;
   createdAt: string;
 };

@@ -1,15 +1,30 @@
 ﻿"use client";
 
-import { useRouter } from "next/navigation";
+import { LoginRedirect } from "@/components/login-redirect";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Baby, Heart, Loader2, Package, Skull, Users } from "lucide-react";
+import {
+  AlarmClock, AlertTriangle, ArrowRight, Baby, Banknote, Boxes, ClipboardList, HandCoins, Heart, Loader2,
+  PackageMinus, PiggyBank, Receipt, Skull, TrendingUp,
+} from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import {
+  Page, PageHeader, Panel, StatGrid, StatTile, StatusBadge, TONE_TEXT, type Tone,
+} from "@/components/ds";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { canMe } from "@/features/access/lib/can";
 import type { MeResponse } from "@/features/auth/types";
+import { listBatches } from "@/features/batches/lib/api";
+import { listPendingWeanings } from "@/features/batches/lib/api";
+import { fetchOverview } from "@/features/finance/lib/api";
+import { bob, shortDate } from "@/features/finance/lib/format";
+import { listInventory } from "@/features/inventory/lib/api";
+import { listAlerts } from "@/features/observations/lib/api";
+import { ALERT_TYPE_LABELS, type AlertSeverity } from "@/features/observations/types";
 import { getFarmStats } from "@/features/stats/lib/api";
+import { fetchTaskSummary, listTasks, TASK_PRIORITY_LABELS, type TaskPriority } from "@/features/tasks/lib/api";
 
 async function fetchMe(): Promise<MeResponse> {
   const res = await apiFetch("/auth/me");
@@ -17,192 +32,383 @@ async function fetchMe(): Promise<MeResponse> {
   return res.json() as Promise<MeResponse>;
 }
 
-function KpiCard({
-  title,
-  value,
-  sub,
-  icon: Icon,
-  accent,
-  loading,
-}: {
-  title: string;
-  value: number | string;
-  sub?: string;
-  icon: React.ElementType;
-  accent?: string;
-  loading?: boolean;
-}) {
+const SEVERITY_TONE: Record<AlertSeverity, Tone> = { HIGH: "danger", MEDIUM: "warning", LOW: "neutral" };
+const SEVERITY_LABEL: Record<AlertSeverity, string> = { HIGH: "Alta", MEDIUM: "Media", LOW: "Baja" };
+const PRIORITY_TONE: Record<TaskPriority, Tone> = { LOW: "neutral", NORMAL: "info", HIGH: "warning", URGENT: "danger" };
+
+// ── Piezas ────────────────────────────────────────────────────────────────────
+
+/** Barra horizontal con segmentos proporcionales + leyenda. */
+function SplitBar({ items }: { items: Array<{ label: string; value: number; tone: Tone }> }) {
+  const total = items.reduce((a, i) => a + i.value, 0);
+  const BAR: Record<Tone, string> = {
+    neutral: "bg-muted-foreground/30",
+    success: "bg-success-soft-foreground/70",
+    warning: "bg-warning-soft-foreground/70",
+    danger: "bg-danger-soft-foreground/70",
+    info: "bg-info-soft-foreground/70",
+    accent: "bg-accent-soft-foreground/70",
+  };
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-        <Icon className={`h-4 w-4 ${accent ?? "text-muted-foreground"}`} />
-      </CardHeader>
-      <CardContent className="px-4 pb-4">
-        {loading ? (
-          <Skeleton className="h-8 w-16" />
-        ) : (
-          <>
-            <p className={`text-2xl font-bold ${accent ?? ""}`}>{value}</p>
-            {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-3">
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+        {total > 0 &&
+          items.filter((i) => i.value > 0).map((i) => (
+            <div key={i.label} className={BAR[i.tone]} style={{ width: `${(i.value / total) * 100}%` }} title={`${i.label}: ${i.value}`} />
+          ))}
+      </div>
+      <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+        {items.map((i) => (
+          <li key={i.label} className="flex items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className={cn("size-2 rounded-full", BAR[i.tone])} />
+              {i.label}
+            </span>
+            <span className="font-semibold tabular-nums">
+              {i.value}
+              {total > 0 && <span className="ml-1 font-normal text-muted-foreground">{Math.round((i.value / total) * 100)}%</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-export default function DashboardHomePage() {
-  const router = useRouter();
-  const { data, error, isLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
-  const farmId = data?.activeFarmId ?? "";
+function ListRow({ href, children, right }: { href?: string; children: React.ReactNode; right?: React.ReactNode }) {
+  const body = (
+    <div className="flex items-center justify-between gap-3 px-1 py-2">
+      <div className="min-w-0 flex-1">{children}</div>
+      {right}
+    </div>
+  );
+  return href ? (
+    <Link href={href} className="block rounded-md transition-colors hover:bg-muted/50">{body}</Link>
+  ) : (
+    body
+  );
+}
 
-  const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ["stats", farmId],
-    queryFn: () => getFarmStats(farmId),
-    enabled: !!farmId,
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-  });
+function PanelLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+      {label}
+      <ArrowRight className="size-3" />
+    </Link>
+  );
+}
+
+function EmptyLine({ children }: { children: React.ReactNode }) {
+  return <p className="py-6 text-center text-xs text-muted-foreground">{children}</p>;
+}
+
+function PanelSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: rows }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
+    </div>
+  );
+}
+
+// ── Página ────────────────────────────────────────────────────────────────────
+
+export default function DashboardHomePage() {
+  const { data: me, error, isLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
+  const farmId = me?.activeFarmId ?? "";
+
+  const can = (perm: string) => canMe(me, perm);
+  const seeAnimals = can("animals.view");
+  const seeBatches = can("batches.view");
+  const seeTasks = can("tasks.view");
+  const seeFinance = can("finance.view");
+  const seeInventory = can("medicine.view") || can("warehouse.view");
+  const seeAlerts = can("observations.view");
+
+  const on = !!farmId;
+  const stats = useQuery({ queryKey: ["stats", farmId], queryFn: () => getFarmStats(farmId), enabled: on, staleTime: 60_000, refetchInterval: 60_000 });
+  const batches = useQuery({ queryKey: ["batches", farmId, "ACTIVE"], queryFn: () => listBatches(farmId, { status: "ACTIVE" }), enabled: on && seeBatches, staleTime: 60_000 });
+  const weanings = useQuery({ queryKey: ["pending-weanings", farmId], queryFn: () => listPendingWeanings(farmId), enabled: on && seeBatches, staleTime: 60_000 });
+  const alerts = useQuery({ queryKey: ["alerts", farmId], queryFn: () => listAlerts(farmId, false), enabled: on && seeAlerts, staleTime: 30_000 });
+  const taskSummary = useQuery({ queryKey: ["task-summary", farmId], queryFn: () => fetchTaskSummary(farmId), enabled: on && seeTasks, staleTime: 60_000 });
+  const tasks = useQuery({ queryKey: ["tasks", farmId, "PENDING"], queryFn: () => listTasks(farmId, { status: "PENDING" }), enabled: on && seeTasks, staleTime: 60_000 });
+  const inventory = useQuery({ queryKey: ["inventory", farmId], queryFn: () => listInventory(farmId), enabled: on && seeInventory, staleTime: 60_000 });
+  const finance = useQuery({ queryKey: ["finance-overview", farmId], queryFn: () => fetchOverview(farmId), enabled: on && seeFinance, staleTime: 60_000 });
 
   if (isLoading)
     return (
-      <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+      <div className="flex items-center gap-2 text-muted-foreground">
         <Loader2 className="size-5 animate-spin" /> Cargando…
       </div>
     );
 
-  if (error || !data) {
-    router.replace("/login");
-    return null;
+  if (error || !me) return <LoginRedirect />;
+
+  const s = stats.data;
+  const loadingStats = stats.isLoading;
+
+  const animalsInBatches = (batches.data ?? []).reduce((a, b) => a + b.currentQuantity, 0);
+  const lowStock = (inventory.data ?? []).filter((i) => i.minStock != null && i.stock <= i.minStock);
+  const upcomingTasks = [...(tasks.data ?? [])]
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))
+    .slice(0, 6);
+  const topAlerts = [...(alerts.data ?? [])]
+    .sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[a.severity] - { HIGH: 0, MEDIUM: 1, LOW: 2 }[b.severity]))
+    .slice(0, 6);
+  const pendingWeanings = weanings.data?.filter((w) => w.remainingCount > 0) ?? [];
+
+  const today = new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+
+  if (!me.activeFarmId) {
+    return (
+      <Page>
+        <PageHeader title="Dashboard" description={`Hola, ${me.firstName}`} />
+        <div className="rounded-lg border border-dashed py-14 text-center">
+          <p className="text-sm font-medium">Sin granja activa</p>
+          <p className="mt-1 text-xs text-muted-foreground">Selecciona una granja desde el menú lateral para ver su resumen.</p>
+          {me.platformLevel === "superadmin" && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Como superadmin puedes crear granjas desde <Link className="underline" href="/plataforma">Plataforma</Link>.
+            </p>
+          )}
+        </div>
+      </Page>
+    );
   }
 
-  const loading = statsLoading;
-  const s = stats;
+  const attentionCount =
+    (taskSummary.data?.overdue ?? 0) + pendingWeanings.length + lowStock.length + (s?.alerts.unread ?? 0);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground text-sm">
-          Hola, {data.firstName} · {data.activeFarm ? data.activeFarm.name : "sin granja activa"}
-        </p>
+    <Page className="gap-5">
+      <PageHeader
+        title={`Hola, ${me.firstName}`}
+        description={
+          <>
+            <span className="inline-block first-letter:uppercase">{today}</span> · {me.activeFarm?.name ?? "Granja"}
+            {attentionCount > 0 ? ` · ${attentionCount} cosas requieren atención` : " · todo al día"}
+          </>
+        }
+        actions={
+          <>
+            {seeTasks && (
+              <Link href="/tareas" className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors hover:bg-accent">
+                <ClipboardList className="size-3.5" /> Tareas
+              </Link>
+            )}
+            {seeAnimals && (
+              <Link href="/animales" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+                <Heart className="size-3.5" /> Animales
+              </Link>
+            )}
+          </>
+        }
+      />
+
+      {/* KPIs principales */}
+      <StatGrid>
+        {loadingStats ? (
+          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] w-full" />)
+        ) : (
+          <>
+            <StatTile label="Madres" value={s?.animals.totalMothers ?? 0} hint={`${s?.animals.totalBoars ?? 0} verracos`} icon={Heart} />
+            <StatTile
+              label="Animales en lotes"
+              value={seeBatches ? animalsInBatches : "—"}
+              hint={`${s?.batches.total ?? 0} lotes activos`}
+              icon={Boxes}
+              tone="info"
+            />
+            <StatTile
+              label="Alertas sin leer"
+              value={s?.alerts.unread ?? 0}
+              hint={(s?.alerts.unread ?? 0) > 0 ? "Revisa la campana" : "Sin pendientes"}
+              icon={AlertTriangle}
+              tone={(s?.alerts.unread ?? 0) > 0 ? "danger" : undefined}
+            />
+            <StatTile
+              label="Bajas (30 días)"
+              value={s?.mortality.last30d ?? 0}
+              hint="Muertes registradas"
+              icon={Skull}
+              tone={(s?.mortality.last30d ?? 0) > 0 ? "warning" : undefined}
+            />
+          </>
+        )}
+      </StatGrid>
+
+      {/* Finanzas del mes */}
+      {seeFinance && (
+        <section className="space-y-2">
+          <div className="flex items-end justify-between">
+            <h2 className="text-sm font-semibold">Finanzas del mes</h2>
+            <PanelLink href="/finanzas" label="Ver finanzas" />
+          </div>
+          {finance.isLoading ? (
+            <StatGrid>{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] w-full" />)}</StatGrid>
+          ) : finance.data ? (
+            <StatGrid>
+              <StatTile label="Efectivo disponible" value={bob(finance.data.cashBob)} icon={Banknote} tone="success" />
+              <StatTile label="Por cobrar" value={bob(finance.data.receivableBob)} icon={HandCoins} tone="info" />
+              <StatTile label="Por pagar" value={bob(finance.data.payableBob)} icon={Receipt} tone={finance.data.payableBob > 0 ? "warning" : undefined} />
+              <StatTile
+                label="Utilidad neta"
+                value={bob(finance.data.netProfitBob)}
+                hint={`Margen ${finance.data.netMarginPct.toFixed(1)}% · ${finance.data.headsSold} cabezas vendidas`}
+                icon={finance.data.netProfitBob >= 0 ? TrendingUp : PiggyBank}
+                tone={finance.data.netProfitBob >= 0 ? "success" : "danger"}
+              />
+            </StatGrid>
+          ) : null}
+        </section>
+      )}
+
+      {/* Distribución del plantel */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel
+          title="Ciclo reproductivo"
+          description="Estado de las madres de la granja"
+          actions={seeAnimals ? <PanelLink href="/animales" label="Animales" /> : undefined}
+        >
+          {loadingStats ? (
+            <PanelSkeleton rows={2} />
+          ) : (
+            <SplitBar
+              items={[
+                { label: "Gestantes", value: s?.animals.gestating ?? 0, tone: "info" },
+                { label: "Lactando", value: s?.animals.lactating ?? 0, tone: "accent" },
+                { label: "Abiertas", value: s?.animals.open ?? 0, tone: "neutral" },
+              ]}
+            />
+          )}
+        </Panel>
+        <Panel
+          title="Lotes por fase"
+          description="Lotes activos según etapa productiva"
+          actions={seeBatches ? <PanelLink href="/lotes" label="Lotes" /> : undefined}
+        >
+          {loadingStats ? (
+            <PanelSkeleton rows={2} />
+          ) : (
+            <SplitBar
+              items={[
+                { label: "Cría", value: s?.batches.nursery ?? 0, tone: "success" },
+                { label: "Recría", value: s?.batches.rearing ?? 0, tone: "warning" },
+                { label: "Engorde", value: s?.batches.finishing ?? 0, tone: "info" },
+              ]}
+            />
+          )}
+        </Panel>
       </div>
 
-      {data.activeFarmId && (
-        <>
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">Reproductoras</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <KpiCard
-                title="Madres totales"
-                value={s?.animals.totalMothers ?? 0}
-                icon={Heart}
-                accent="text-rose-500"
-                loading={loading}
-              />
-              <KpiCard
-                title="Gestantes"
-                value={s?.animals.gestating ?? 0}
-                sub="En gestación"
-                icon={Baby}
-                accent="text-purple-500"
-                loading={loading}
-              />
-              <KpiCard
-                title="Lactando"
-                value={s?.animals.lactating ?? 0}
-                sub="En maternidad"
-                icon={Heart}
-                loading={loading}
-              />
-              <KpiCard
-                title="Abiertas"
-                value={s?.animals.open ?? 0}
-                sub="Sin ciclo activo"
-                icon={Users}
-                loading={loading}
-              />
+      {/* Requiere atención + alertas */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Requiere atención" description="Lo que conviene resolver hoy">
+          <ul className="divide-y">
+            {seeTasks && (
+              <>
+                <ListRow
+                  href="/tareas"
+                  right={<StatusBadge tone={(taskSummary.data?.overdue ?? 0) > 0 ? "danger" : "neutral"}>{taskSummary.data?.overdue ?? 0}</StatusBadge>}
+                >
+                  <span className="flex items-center gap-2 text-[13px]"><AlarmClock className="size-3.5 text-muted-foreground" />Tareas vencidas</span>
+                </ListRow>
+                <ListRow
+                  href="/tareas"
+                  right={<StatusBadge tone={(taskSummary.data?.today ?? 0) > 0 ? "warning" : "neutral"}>{taskSummary.data?.today ?? 0}</StatusBadge>}
+                >
+                  <span className="flex items-center gap-2 text-[13px]"><ClipboardList className="size-3.5 text-muted-foreground" />Tareas para hoy</span>
+                </ListRow>
+              </>
+            )}
+            {seeBatches && (
+              <ListRow
+                href="/lotes"
+                right={<StatusBadge tone={pendingWeanings.length > 0 ? "accent" : "neutral"}>{pendingWeanings.length}</StatusBadge>}
+              >
+                <span className="flex items-center gap-2 text-[13px]"><Baby className="size-3.5 text-muted-foreground" />Destetes pendientes de asignar a lote</span>
+              </ListRow>
+            )}
+            {seeInventory && (
+              <ListRow
+                href="/almacen/existencias"
+                right={<StatusBadge tone={lowStock.length > 0 ? "warning" : "neutral"}>{lowStock.length}</StatusBadge>}
+              >
+                <span className="flex items-center gap-2 text-[13px]"><PackageMinus className="size-3.5 text-muted-foreground" />Insumos con stock bajo</span>
+              </ListRow>
+            )}
+          </ul>
+          {seeInventory && lowStock.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5 border-t pt-3">
+              {lowStock.slice(0, 8).map((i) => (
+                <StatusBadge key={i.id} tone={i.stock === 0 ? "danger" : "warning"}>
+                  {i.name} · {i.stock} {i.unit}
+                </StatusBadge>
+              ))}
             </div>
-          </div>
+          )}
+        </Panel>
 
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">Lotes activos</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <KpiCard
-                title="Total lotes"
-                value={s?.batches.total ?? 0}
-                icon={Package}
-                loading={loading}
-              />
-              <KpiCard
-                title="Cría (nursery)"
-                value={s?.batches.nursery ?? 0}
-                icon={Package}
-                loading={loading}
-              />
-              <KpiCard
-                title="Recría"
-                value={s?.batches.rearing ?? 0}
-                icon={Package}
-                loading={loading}
-              />
-              <KpiCard
-                title="Engorde"
-                value={s?.batches.finishing ?? 0}
-                icon={Package}
-                loading={loading}
-              />
-            </div>
-          </div>
+        {seeAlerts && (
+          <Panel title="Alertas recientes" actions={<PanelLink href="/observaciones" label="Observaciones" />}>
+            {alerts.isLoading ? (
+              <PanelSkeleton />
+            ) : topAlerts.length === 0 ? (
+              <EmptyLine>Sin alertas pendientes.</EmptyLine>
+            ) : (
+              <ul className="divide-y">
+                {topAlerts.map((a) => (
+                  <ListRow key={a.id} right={<StatusBadge tone={SEVERITY_TONE[a.severity]}>{SEVERITY_LABEL[a.severity]}</StatusBadge>}>
+                    <p className="truncate text-[13px]">{a.message}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {ALERT_TYPE_LABELS[a.type] ?? a.type}
+                      {a.pen ? ` · Jaula ${a.pen.code}` : ""}
+                      {a.animal ? ` · ${a.animal.earTag}` : ""}
+                    </p>
+                  </ListRow>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+      </div>
 
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">Estado</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <KpiCard
-                title="Alertas pendientes"
-                value={s?.alerts.unread ?? 0}
-                sub="Sin leer"
-                icon={AlertTriangle}
-                accent={s && s.alerts.unread > 0 ? "text-destructive" : undefined}
-                loading={loading}
-              />
-              <KpiCard
-                title="Bajas (30 días)"
-                value={s?.mortality.last30d ?? 0}
-                icon={Skull}
-                accent={s && s.mortality.last30d > 0 ? "text-slate-600" : undefined}
-                loading={loading}
-              />
-              <KpiCard
-                title="Verracos"
-                value={s?.animals.totalBoars ?? 0}
-                icon={Heart}
-                loading={loading}
-              />
-            </div>
-          </div>
-        </>
+      {/* Tareas próximas */}
+      {seeTasks && (
+        <Panel title="Próximas tareas" description="Pendientes ordenadas por fecha de vencimiento" actions={<PanelLink href="/tareas" label="Todas las tareas" />}>
+          {tasks.isLoading ? (
+            <PanelSkeleton />
+          ) : upcomingTasks.length === 0 ? (
+            <EmptyLine>No hay tareas pendientes.</EmptyLine>
+          ) : (
+            <ul className="divide-y">
+              {upcomingTasks.map((t) => {
+                const overdue = !!t.dueDate && new Date(t.dueDate) < new Date();
+                return (
+                  <ListRow
+                    key={t.id}
+                    href="/tareas"
+                    right={
+                      <div className="flex items-center gap-3">
+                        <span className={cn("hidden whitespace-nowrap text-xs tabular-nums sm:inline", overdue ? TONE_TEXT.danger : "text-muted-foreground")}>
+                          {shortDate(t.dueDate)}
+                        </span>
+                        <StatusBadge tone={PRIORITY_TONE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</StatusBadge>
+                      </div>
+                    }
+                  >
+                    <p className="truncate text-[13px] font-medium">{t.title}</p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {t.assignedTo ? `${t.assignedTo.firstName} ${t.assignedTo.lastName}` : "Sin asignar"}
+                      {t.batch ? ` · Lote ${t.batch.code}` : ""}
+                      {t.pen ? ` · Jaula ${t.pen.code}` : ""}
+                    </p>
+                  </ListRow>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
       )}
-
-      {data.platformLevel === "superadmin" && (
-        <Card className="border-amber-300 bg-amber-50 dark:bg-amber-950">
-          <CardContent className="p-4 text-sm text-amber-900 dark:text-amber-100">
-            SuperAdmin plataforma: crea granjas vía <code>/admin/farms</code> y gestiona usuarios en{" "}
-            <a className="font-medium underline" href="/users">/users</a>.
-            {" "}{data.memberships?.length ?? 0} membresía(s).
-          </CardContent>
-        </Card>
-      )}
-
-      {!data.activeFarmId && (
-        <Card>
-          <CardContent className="p-6 text-center text-muted-foreground">
-            <p>No tienes una granja activa seleccionada.</p>
-            <Badge variant="outline" className="mt-2">Sin granja activa</Badge>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+    </Page>
   );
 }

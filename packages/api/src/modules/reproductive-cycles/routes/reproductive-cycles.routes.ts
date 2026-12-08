@@ -4,6 +4,10 @@ import {
   getActiveCycleHandler,
   createCycleHandler,
   patchCycleHandler,
+  fosterHandler,
+  cycleCostHandler,
+  addServiceHandler,
+  pregnancyCheckHandler,
 } from "../controllers/reproductive-cycles.controller.js";
 
 export const reproductiveCyclesRoutes: FastifyPluginAsync = async (fastify) => {
@@ -11,4 +15,8 @@ export const reproductiveCyclesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/", createCycleHandler);
   fastify.get("/active", getActiveCycleHandler);
   fastify.patch("/:cycleId", patchCycleHandler);
+  fastify.post("/:cycleId/foster", fosterHandler);
+  fastify.post("/:cycleId/services", addServiceHandler);
+  fastify.post("/:cycleId/pregnancy-check", pregnancyCheckHandler);
+  fastify.get("/:cycleId/cost", cycleCostHandler);
 };

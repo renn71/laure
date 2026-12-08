@@ -67,10 +67,10 @@ export const BATCH_STATUS_LABELS: Record<BatchStatus, string> = {
 };
 
 export const BATCH_STATUS_STYLES: Record<BatchStatus, string> = {
-  ACTIVE: "bg-green-100 text-green-800 border-green-300",
-  TRANSFERRED: "bg-blue-100 text-blue-800 border-blue-300",
-  SOLD: "bg-purple-100 text-purple-800 border-purple-300",
-  CLOSED: "bg-slate-100 text-slate-700 border-slate-300",
+  ACTIVE: "bg-success-soft text-success-soft-foreground border-border",
+  TRANSFERRED: "bg-info-soft text-info-soft-foreground border-border",
+  SOLD: "bg-accent-soft text-accent-soft-foreground border-border",
+  CLOSED: "bg-muted text-muted-foreground border-border",
 };
 
 export const BATCH_STATUSES: BatchStatus[] = ["ACTIVE", "TRANSFERRED", "SOLD", "CLOSED"];

@@ -25,8 +25,13 @@ export function userToDto(
   };
 }
 
+type MembershipRoleRef = { role: { id: string; name: string } };
+
 export function membershipRowDto(
-  row: FarmMembership & { user: Pick<User, "id" | "email" | "firstName" | "lastName"> },
+  row: FarmMembership & {
+    user: Pick<User, "id" | "email" | "firstName" | "lastName">;
+    roleAssignments?: MembershipRoleRef[];
+  },
 ) {
   return {
     membershipId: row.id,
@@ -35,6 +40,7 @@ export function membershipRowDto(
     firstName: row.user.firstName,
     lastName: row.user.lastName,
     role: row.role as FarmRole,
+    roles: (row.roleAssignments ?? []).map((a) => ({ id: a.role.id, name: a.role.name })),
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
   };

@@ -8,8 +8,10 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useBackToClose } from '@/common/hooks/use-back-to-close';
 import { Spacing } from '@/common/constants/theme';
-import { createWeaningBatch } from '../lib/api';
+import { QueuedOfflineError } from '@/features/offline/lib/outbox';
+import { createExternalBatch, createWeaningBatch } from '../lib/api';
 import {
   daysSince,
   fmtKg,
@@ -313,6 +315,7 @@ export function NewBatchSheet({
   onCreated: () => void;
 }) {
   const ref = useRef<BottomSheet>(null);
+  useBackToClose(onClose);
   const snapPoints = useMemo(() => ['82%'], []);
   const defaults = useMemo(() => pendingWeaningDefaults(pendingWeanings), [pendingWeanings]);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -326,6 +329,7 @@ export function NewBatchSheet({
   const [code, setCode] = useState(defaultCode);
   const [qty, setQty] = useState(defaults.qty);
   const [weightTier, setWeightTier] = useState<BatchWeightTier | null>(null);
+  const [external, setExternal] = useState(false);
   const [avgKg, setAvgKg] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -349,8 +353,8 @@ export function NewBatchSheet({
     qty.trim().length > 0 &&
     !isNaN(parseInt(qty)) &&
     parseInt(qty) > 0 &&
-    weightTier != null &&
-    (pendingWeanings.length === 0 || selected != null);
+    (external || weightTier != null) &&
+    (external || pendingWeanings.length === 0 || selected != null);
 
   const backdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -371,13 +375,25 @@ export function NewBatchSheet({
     setError(null);
     try {
       const parsedAvg = avgKg.trim() ? parseFloat(avgKg) : undefined;
+      if (external) {
+        await createExternalBatch(token, farmId, {
+          code: code.trim(),
+          environmentId,
+          penId: pen.id,
+          initialQuantity: parseInt(qty),
+          avgEntryWeightKg: parsedAvg,
+          notes: notes.trim() || undefined,
+        });
+        onCreated();
+        return;
+      }
       await createWeaningBatch(token, farmId, {
         code: code.trim(),
         environmentId,
         penId: pen.id,
         quantity: parseInt(qty),
         avgWeightKg: parsedAvg,
-        weightTier,
+        weightTier: weightTier!,
         weaningDate: todayISO(),
         cycleId: selected?.id,
         motherAnimalId: selected?.mother.id,
@@ -385,6 +401,10 @@ export function NewBatchSheet({
       });
       onCreated();
     } catch (e) {
+      if (e instanceof QueuedOfflineError) {
+        onCreated();
+        return;
+      }
       setError(e instanceof Error ? e.message : 'Error al crear lote');
       setSubmitting(false);
     }
@@ -412,7 +432,20 @@ export function NewBatchSheet({
           </View>
         </View>
 
-        {pendingWeanings.length > 0 && (
+        <Text style={s.fieldLabel}>Origen</Text>
+        <View style={s.chipRow}>
+          {([['Destete', false], ['Compra externa', true]] as const).map(([label, value]) => (
+            <Pressable
+              key={label}
+              style={[s.chip, external === value && s.chipSelected]}
+              onPress={() => setExternal(value)}
+              disabled={submitting}>
+              <Text style={[s.chipText, external === value && s.chipTextSelected]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {!external && pendingWeanings.length > 0 && (
           <WeaningReferencePanel
             items={pendingWeanings}
             selectedId={selectedId}
@@ -427,20 +460,24 @@ export function NewBatchSheet({
           </View>
         )}
 
-        <Text style={s.fieldLabel}>Clasificación *</Text>
-        <View style={s.chipRow}>
-          {BATCH_WEIGHT_TIERS.map((tier) => (
-            <Pressable
-              key={tier}
-              style={[s.chip, weightTier === tier && s.chipSelected]}
-              onPress={() => setWeightTier(tier)}
-              disabled={submitting}>
-              <Text style={[s.chipText, weightTier === tier && s.chipTextSelected]}>
-                {BATCH_WEIGHT_TIER_LABELS[tier]}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        {!external && (
+          <>
+            <Text style={s.fieldLabel}>Clasificación *</Text>
+            <View style={s.chipRow}>
+              {BATCH_WEIGHT_TIERS.map((tier) => (
+                <Pressable
+                  key={tier}
+                  style={[s.chip, weightTier === tier && s.chipSelected]}
+                  onPress={() => setWeightTier(tier)}
+                  disabled={submitting}>
+                  <Text style={[s.chipText, weightTier === tier && s.chipTextSelected]}>
+                    {BATCH_WEIGHT_TIER_LABELS[tier]}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
 
         <View style={s.row2}>
           <View style={s.col}>

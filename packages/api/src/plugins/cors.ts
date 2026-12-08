@@ -1,10 +1,12 @@
 import cors from "@fastify/cors";
 import type { FastifyInstance } from "fastify";
-import { env } from "../config/env.js";
+import { env, isProduction } from "../config/env.js";
 
 function isAllowedOrigin(origin: string): boolean {
   const allowList = [env.WEB_ORIGIN, ...env.CORS_EXTRA_ORIGINS];
   if (allowList.includes(origin)) return true;
+  // En producción solo los orígenes configurados; localhost y redes privadas son para desarrollo.
+  if (isProduction) return false;
   if (origin.startsWith("exp://")) return true;
   try {
     const u = new URL(origin);
@@ -22,7 +24,7 @@ export async function registerCors(fastify: FastifyInstance): Promise<void> {
   await fastify.register(cors, {
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
     origin: async (origin: string | undefined) => {
       if (origin === undefined) return true;
       return isAllowedOrigin(origin);

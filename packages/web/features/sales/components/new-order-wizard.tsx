@@ -153,7 +153,7 @@ function OrderSummaryPanel({
       {estimatedMargin != null && (
         <div className="space-y-1 pb-2">
           <p className="text-xs text-muted-foreground uppercase tracking-wide">Margen estimado</p>
-          <p className={cn("text-3xl font-bold tabular-nums", estimatedMargin >= 0 ? "text-green-700" : "text-destructive")}>
+          <p className={cn("text-3xl font-bold tabular-nums", estimatedMargin >= 0 ? "text-success-soft-foreground" : "text-destructive")}>
             {estimatedMargin.toFixed(2)} Bs
           </p>
           {estimatedRevenue != null && (
@@ -207,6 +207,8 @@ function OrderSummaryPanel({
             <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Costos (FIFO)</p>
             <SummaryRow label="Alimento" value={`${costRef.totals.foodCostBob.toFixed(2)} Bs`} />
             <SummaryRow label="Medicina" value={`${costRef.totals.medicineCostBob.toFixed(2)} Bs`} />
+            <SummaryRow label="Gastos del lote" value={`${(costRef.totals.expenseCostBob ?? 0).toFixed(2)} Bs`} />
+            <SummaryRow label="Costo de la cría (madre)" value={`${(costRef.totals.originCostBob ?? 0).toFixed(2)} Bs`} />
             <SummaryRow label="Total costo" value={`${costRef.totals.totalCostBob.toFixed(2)} Bs`} />
             <SummaryRow label="Costo/cabeza" value={`${costRef.totals.costPerHeadBob?.toFixed(2) ?? "—"} Bs`} />
             {costRef.lines.length > 0 && (
@@ -221,7 +223,7 @@ function OrderSummaryPanel({
               </div>
             )}
             {costRef.allocationWarning && (
-              <p className="text-sm text-amber-600">
+              <p className="text-sm text-warning-soft-foreground">
                 Solo {costRef.allocationWarning.availableHeadCount} de {costRef.allocationWarning.requestedHeadCount} cabezas
                 pueden asignarse en esta sección.
               </p>
@@ -260,6 +262,8 @@ export function NewOrderWizard({
   const [installmentCount, setInstallmentCount] = useState("3");
   const [costRef, setCostRef] = useState<CostReference | null>(null);
   const [loadingCost, setLoadingCost] = useState(false);
+  const [manualMode, setManualMode] = useState(false);
+  const [manualQty, setManualQty] = useState<Record<string, string>>({});
 
   const { data: customers = [] } = useQuery({
     queryKey: ["customers", farmId],
@@ -278,6 +282,17 @@ export function NewOrderWizard({
   });
 
   const availableHeads = envBatches.reduce((sum, b) => sum + b.currentQuantity, 0);
+  const manualLines = envBatches
+    .map((b) => ({ batchId: b.id, plannedHeadCount: parseInt(manualQty[b.id] ?? "", 10) || 0 }))
+    .filter((l) => l.plannedHeadCount > 0);
+
+  function setBatchQty(batchId: string, value: string, max: number) {
+    const next = { ...manualQty, [batchId]: String(Math.min(Math.max(parseInt(value, 10) || 0, 0), max) || "") };
+    setManualQty(next);
+    const total = Object.values(next).reduce((s, v) => s + (parseInt(v, 10) || 0), 0);
+    setPlannedHeadCount(total > 0 ? String(total) : "");
+    setCostRef(null);
+  }
   const requestedHeads = parseInt(plannedHeadCount, 10) || 0;
   const headsShortfall = requestedHeads > availableHeads ? requestedHeads - availableHeads : 0;
 
@@ -304,6 +319,8 @@ export function NewOrderWizard({
     setPaymentStructure("SINGLE");
     setInstallmentCount("3");
     setCostRef(null);
+    setManualMode(false);
+    setManualQty({});
   }
 
   useEffect(() => {
@@ -317,7 +334,8 @@ export function NewOrderWizard({
       const ref = await fetchCostReference(farmId, {
         environmentId,
         plannedHeadCount: parseInt(plannedHeadCount, 10),
-        allocationMode: "AUTO_FIFO_ENV",
+        allocationMode: manualMode ? "MANUAL_BATCHES" : "AUTO_FIFO_ENV",
+        ...(manualMode ? { manualLines: JSON.stringify(manualLines) } : {}),
         ...(pricePerKgBob ? { pricePerKgBob: parseFloat(pricePerKgBob) } : {}),
       });
       setCostRef(ref);
@@ -341,6 +359,7 @@ export function NewOrderWizard({
         environmentId,
         plannedHeadCount: parseInt(plannedHeadCount, 10),
         pricingMode,
+        ...(manualMode ? { allocationMode: "MANUAL_BATCHES", manualLines } : {}),
         pricePerKgBob: parseFloat(pricePerKgBob),
         paymentTrigger,
         paymentStructure,
@@ -456,14 +475,59 @@ export function NewOrderWizard({
                         min={1}
                         value={plannedHeadCount}
                         onChange={(e) => setPlannedHeadCount(e.target.value)}
+                        readOnly={manualMode}
                       />
                       {headsShortfall > 0 && (
-                        <p className="text-xs text-amber-600 mt-1">
+                        <p className="text-xs text-warning-soft-foreground mt-1">
                           Faltan {headsShortfall} cabezas (hay {availableHeads} en lotes activos).
                         </p>
                       )}
                     </FormField>
                   </div>
+                  {environmentId && envBatches.length > 0 && (
+                    <div className="space-y-3 rounded-lg border p-4">
+                      <label className="flex items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={manualMode}
+                          onChange={(e) => {
+                            setManualMode(e.target.checked);
+                            setManualQty({});
+                            setPlannedHeadCount("");
+                            setCostRef(null);
+                          }}
+                        />
+                        Elegir los lotes manualmente (por defecto se toman los más antiguos primero)
+                      </label>
+                      {manualMode && (
+                        <div className="space-y-2">
+                          {envBatches.map((b) => (
+                            <div key={b.id} className="flex items-center justify-between gap-3 text-sm">
+                              <span>
+                                <span className="font-medium">{b.code}</span>
+                                <span className="text-muted-foreground">
+                                  {" "}· {b.currentQuantity} cabezas
+                                  {b.avgCurrentWeightKg != null ? ` · ${b.avgCurrentWeightKg.toFixed(1)} kg prom.` : ""}
+                                </span>
+                              </span>
+                              <Input
+                                className="h-9 w-24"
+                                type="number"
+                                min={0}
+                                max={b.currentQuantity}
+                                placeholder="0"
+                                value={manualQty[b.id] ?? ""}
+                                onChange={(e) => setBatchQty(b.id, e.target.value, b.currentQuantity)}
+                              />
+                            </div>
+                          ))}
+                          <p className="text-xs text-muted-foreground">
+                            Total elegido: <strong>{requestedHeads}</strong> cabezas
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -480,15 +544,17 @@ export function NewOrderWizard({
                       Costos FIFO según lotes asignados en la sección elegida.
                     </p>
                     {costRef?.totals.missingUnitCosts && (
-                      <p className="text-sm text-amber-600">
+                      <p className="text-sm text-warning-soft-foreground">
                         Falta costo unitario en almacén — registre entradas con Bs.
                       </p>
                     )}
                     {costRef && (
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                         {[
                           { label: "Alimento", value: costRef.totals.foodCostBob },
                           { label: "Medicina", value: costRef.totals.medicineCostBob },
+                          { label: "Gastos", value: costRef.totals.expenseCostBob ?? 0 },
+                          { label: "Cría", value: costRef.totals.originCostBob ?? 0 },
                           { label: "Total", value: costRef.totals.totalCostBob, highlight: true },
                           { label: "Por cabeza", value: costRef.totals.costPerHeadBob ?? 0 },
                         ].map((item) => (

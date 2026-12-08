@@ -6,9 +6,10 @@ import { Text } from '@/components/ui/text';
 import { Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from '@/features/observations/types';
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
+import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
 import { listFoodBags, listMedicineInventory } from '../../lib/api';
-import type { FoodBag, MedicineItem, PenRow } from '../../types';
-import { BATCH_SECTION_TYPES } from '../../types';
+import type { FoodBag, MedicineItem, MortalityCause, PenRow } from '../../types';
+import { BATCH_SECTION_TYPES, MORTALITY_CAUSE_LABELS } from '../../types';
 import { FormActions, s } from './shared';
 
 // ── Weight form ───────────────────────────────────────────────────────────────
@@ -50,10 +51,11 @@ export function MortalityForm({
 }: {
   currentQuantity: number;
   submitting: boolean;
-  onSave: (count: string, notes: string) => void;
+  onSave: (count: string, notes: string, cause: MortalityCause) => void;
   onCancel: () => void;
 }) {
   const [count, setCount] = useState('');
+  const [cause, setCause] = useState<MortalityCause>('UNKNOWN');
   const [notes, setNotes] = useState('');
   const parsed = parseInt(count);
   const remaining = !isNaN(parsed) && parsed > 0 ? currentQuantity - parsed : null;
@@ -68,11 +70,19 @@ export function MortalityForm({
           <Text style={s.mortalityPreviewText}>Quedarán: {remaining} animales</Text>
         </View>
       )}
+      <Text style={s.fieldLabel}>Causa</Text>
+      <View style={s.chipRow}>
+        {(Object.keys(MORTALITY_CAUSE_LABELS) as MortalityCause[]).map((c) => (
+          <Pressable key={c} style={[s.chip, cause === c && s.chipSelected]} onPress={() => setCause(c)}>
+            <Text style={[s.chipText, cause === c && s.chipTextSelected]}>{MORTALITY_CAUSE_LABELS[c]}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Causa, condición…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Condición, detalles…" editable={!submitting} className="font-mono" />
       <FormActions
         onCancel={onCancel}
-        onSave={() => onSave(count, notes)}
+        onSave={() => onSave(count, notes, cause)}
         submitting={submitting}
         disabled={!count.trim() || isNaN(parsed) || parsed <= 0 || parsed > currentQuantity}
         saveLabel="Registrar baja"
@@ -125,7 +135,7 @@ export function FoodForm({
         <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
       ) : foodTypes.length === 0 ? (
         <>
-          <Text style={s.emptyText}>Sin alimento disponible. Ingresá stock desde la consola web.</Text>
+          <Text style={s.emptyText}>Sin alimento disponible. Ingresa stock desde la consola web.</Text>
           <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
             <Text style={s.cancelBtnText}>Volver</Text>
           </Pressable>
@@ -166,9 +176,10 @@ export function TreatmentForm({
   token: string;
   batchId: string;
   submitting: boolean;
-  onSave: (itemId: string, qty: string, diagnosis: string, notes: string) => void;
+  onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) => void;
   onCancel: () => void;
 }) {
+  const wh = useTreatmentWarehouse(token, farmId);
   const [medicines, setMedicines] = useState<MedicineItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -176,13 +187,25 @@ export function TreatmentForm({
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
 
+  // El stock mostrado es el del almacén del que se descontará (espera al contexto de inventario).
   useEffect(() => {
-    void listMedicineInventory(token, farmId).then(setMedicines).catch(() => {}).finally(() => setLoading(false));
-  }, [token, farmId]);
+    if (wh.loading) return;
+    let alive = true;
+    void listMedicineInventory(token, farmId, wh.warehouseId)
+      .then((rows) => { if (alive) setMedicines(rows); })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [token, farmId, wh.loading, wh.warehouseId]);
 
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Tratamiento grupal</Text>
+      {wh.context && wh.canChoose && (
+        <WarehouseChips context={wh.context} value={wh.warehouseId} onChange={(id) => { wh.setWarehouseId(id); setSelectedId(null); }} disabled={submitting} />
+      )}
+      {wh.context && !wh.canChoose && <WarehouseHint context={wh.context} warehouseId={wh.warehouseId} />}
+      {wh.noWarehouse && <Text style={s.emptyText}>No tienes almacenes asignados. Pide a un administrador que te asigne uno.</Text>}
       {loading ? (
         <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
       ) : medicines.length === 0 ? (
@@ -211,7 +234,7 @@ export function TreatmentForm({
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
           <FormActions
             onCancel={onCancel}
-            onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes)}
+            onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId)}
             submitting={submitting}
             disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))}
           />
@@ -289,7 +312,7 @@ export function MoveBatchForm({
         currentPenCol={pen?.col}
         currentBarnId={currentBarnId}
         emptyEnvText="Sin ambientes de destete/recría/engorde disponibles."
-        noPensText="Sin jaulas vacías. Podés mover sin asignar jaula."
+        noPensText="Sin jaulas vacías. Puedes mover sin asignar jaula."
       />
       {selectedEnvId && (
         <>
@@ -304,6 +327,75 @@ export function MoveBatchForm({
           />
         </>
       )}
+    </View>
+  );
+}
+
+// ── Split form ────────────────────────────────────────────────────────────────
+
+export function SplitBatchForm({
+  currentQuantity, submitting, onSave, onCancel,
+}: {
+  currentQuantity: number;
+  submitting: boolean;
+  onSave: (quantity: string, avgKg: string, notes: string) => void;
+  onCancel: () => void;
+}) {
+  const [quantity, setQuantity] = useState('');
+  const [avgKg, setAvgKg] = useState('');
+  const [notes, setNotes] = useState('');
+  const qty = parseInt(quantity);
+  const valid = !isNaN(qty) && qty > 0 && qty < currentQuantity;
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Dividir lote</Text>
+      <Text style={s.fieldHint}>
+        Separa una parte del lote (por ejemplo los más livianos o un grupo para venta). El lote actual tiene {currentQuantity} animales.
+      </Text>
+      <Text style={s.fieldLabel}>Cantidad a separar *</Text>
+      <Input keyboardType="number-pad" value={quantity} onChangeText={setQuantity} placeholder="Ej: 20" editable={!submitting} className="font-mono" />
+      {valid && <Text style={s.fieldHint}>Quedan {currentQuantity - qty} en el lote actual y {qty} en el nuevo.</Text>}
+      <Text style={s.fieldLabel}>Peso promedio del nuevo lote (kg, opcional)</Text>
+      <Input keyboardType="decimal-pad" value={avgKg} onChangeText={setAvgKg} placeholder="Ej: 45" editable={!submitting} className="font-mono" />
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Motivo de la división…" editable={!submitting} className="font-mono" />
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => onSave(quantity, avgKg, notes)}
+        submitting={submitting}
+        disabled={!valid}
+        saveLabel="Dividir lote"
+      />
+    </View>
+  );
+}
+
+// ── Close form ────────────────────────────────────────────────────────────────
+
+export function CloseBatchForm({
+  currentQuantity, submitting, onSave, onCancel,
+}: {
+  currentQuantity: number;
+  submitting: boolean;
+  onSave: (notes: string) => void;
+  onCancel: () => void;
+}) {
+  const [notes, setNotes] = useState('');
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Cerrar lote</Text>
+      <Text style={s.fieldHint}>
+        Cierra el lote sin venta (queda {currentQuantity} animales sin salida registrada). Las ventas se registran desde la web con su guía y liquidación.
+      </Text>
+      <Text style={s.fieldLabel}>Motivo *</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Ej: lote duplicado, error de registro…" editable={!submitting} className="font-mono" />
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => onSave(notes)}
+        submitting={submitting}
+        disabled={!notes.trim()}
+        saveLabel="Cerrar lote"
+      />
     </View>
   );
 }

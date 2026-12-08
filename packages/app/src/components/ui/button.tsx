@@ -1,106 +1,144 @@
-import { TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
-import { cva, type VariantProps } from 'class-variance-authority';
-import { Platform, Pressable } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
 
-const buttonVariants = cva(
-  cn(
-    'group shrink-0 flex-row items-center justify-center gap-2 rounded-md shadow-none',
-    Platform.select({
-      web: "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive whitespace-nowrap outline-none transition-all focus-visible:ring-[3px] disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-    })
-  ),
-  {
-    variants: {
-      variant: {
-        default: cn(
-          'bg-primary active:bg-primary/90 shadow-sm shadow-black/5',
-          Platform.select({ web: 'hover:bg-primary/90' })
-        ),
-        destructive: cn(
-          'bg-destructive active:bg-destructive/90 dark:bg-destructive/60 shadow-sm shadow-black/5',
-          Platform.select({
-            web: 'hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
-          })
-        ),
-        outline: cn(
-          'border-border bg-background active:bg-accent dark:bg-input/30 dark:border-input dark:active:bg-input/50 border shadow-sm shadow-black/5',
-          Platform.select({
-            web: 'hover:bg-accent dark:hover:bg-input/50',
-          })
-        ),
-        secondary: cn(
-          'bg-secondary active:bg-secondary/80 shadow-sm shadow-black/5',
-          Platform.select({ web: 'hover:bg-secondary/80' })
-        ),
-        ghost: cn(
-          'active:bg-accent dark:active:bg-accent/50',
-          Platform.select({ web: 'hover:bg-accent dark:hover:bg-accent/50' })
-        ),
-        link: '',
-      },
-      size: {
-        default: cn('h-10 px-4 py-2 sm:h-9', Platform.select({ web: 'has-[>svg]:px-3' })),
-        sm: cn('h-9 gap-1.5 rounded-md px-3 sm:h-8', Platform.select({ web: 'has-[>svg]:px-2.5' })),
-        lg: cn('h-11 rounded-md px-6 sm:h-10', Platform.select({ web: 'has-[>svg]:px-4' })),
-        icon: 'h-10 w-10 sm:h-9 sm:w-9',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
-  }
-);
+import { Icon, type IconName } from '@/common/components/icon';
+import { Fonts, Radius } from '@/common/constants/theme';
+import { useTheme } from '@/common/hooks/use-theme';
+import { Text, TextClassContext } from '@/components/ui/text';
 
-const buttonTextVariants = cva(
-  cn(
-    'text-foreground text-sm font-medium',
-    Platform.select({ web: 'pointer-events-none transition-colors' })
-  ),
-  {
-    variants: {
-      variant: {
-        default: 'text-primary-foreground',
-        destructive: 'text-white',
-        outline: cn(
-          'group-active:text-accent-foreground',
-          Platform.select({ web: 'group-hover:text-accent-foreground' })
-        ),
-        secondary: 'text-secondary-foreground',
-        ghost: 'group-active:text-accent-foreground',
-        link: cn(
-          'text-primary group-active:underline',
-          Platform.select({ web: 'underline-offset-4 hover:underline group-hover:underline' })
-        ),
-      },
-      size: {
-        default: '',
-        sm: '',
-        lg: '',
-        icon: '',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
-  }
-);
+export type ButtonVariant =
+  | 'default'
+  | 'primary'
+  | 'secondary'
+  | 'outline'
+  | 'ghost'
+  | 'destructive'
+  | 'soft'
+  | 'link';
+export type ButtonSize = 'sm' | 'default' | 'lg' | 'icon';
 
-type ButtonProps = React.ComponentProps<typeof Pressable> & React.RefAttributes<typeof Pressable> & VariantProps<typeof buttonVariants>;
+const HEIGHT: Record<ButtonSize, number> = { sm: 40, default: 48, lg: 56, icon: 48 };
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
+export type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Texto del botón (alternativa a pasar `<Text>` como hijo). */
+  label?: string;
+  icon?: IconName;
+  iconRight?: IconName;
+  loading?: boolean;
+  /** Ocupa todo el ancho disponible. */
+  block?: boolean;
+  /** Vibración corta al tocar (acciones principales). */
+  haptic?: boolean;
+  className?: string;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+};
+
+/**
+ * Botón táctil de la app: 48 px por defecto (56 en `lg`), esquinas redondeadas, estado de carga
+ * y vibración opcional. Acepta `label`/`icon` o hijos `<Text>` (compatibilidad con el código anterior).
+ */
+function Button({
+  variant = 'default',
+  size = 'default',
+  label,
+  icon,
+  iconRight,
+  loading,
+  block,
+  haptic,
+  disabled,
+  className: _className,
+  style,
+  children,
+  onPress,
+  ...props
+}: ButtonProps) {
+  const c = useTheme();
+  const v = variant === 'primary' ? 'default' : variant;
+
+  const palette: Record<Exclude<ButtonVariant, 'primary'>, { bg: string; pressed: string; fg: string; border?: string }> = {
+    default: { bg: c.primary, pressed: c.primaryPressed, fg: c.onPrimary },
+    secondary: { bg: c.surfaceMuted, pressed: c.surfacePressed, fg: c.text },
+    outline: { bg: c.surface, pressed: c.surfaceMuted, fg: c.text, border: c.borderStrong },
+    ghost: { bg: 'transparent', pressed: c.surfaceMuted, fg: c.text },
+    destructive: { bg: c.danger, pressed: c.danger, fg: '#FFFFFF' },
+    soft: { bg: c.primarySoft, pressed: c.surfacePressed, fg: c.primary },
+    link: { bg: 'transparent', pressed: 'transparent', fg: c.primary },
+  };
+  const p = palette[v];
+  const isDisabled = disabled || loading;
+  const iconSize = size === 'sm' ? 18 : 20;
+
+  const textClass =
+    v === 'default' || v === 'destructive'
+      ? 'text-primary-foreground font-sans-semibold text-base'
+      : v === 'soft' || v === 'link'
+        ? 'text-primary font-sans-semibold text-base'
+        : 'text-foreground font-sans-semibold text-base';
+
   return (
-    <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
+    <TextClassContext.Provider value={textClass}>
       <Pressable
-        className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
-        role="button"
-        {...props}
-      />
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
+        disabled={isDisabled}
+        onPress={(e) => {
+          if (haptic && Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onPress?.(e);
+        }}
+        style={({ pressed }) => [
+          styles.base,
+          {
+            minHeight: HEIGHT[size],
+            paddingHorizontal: size === 'icon' ? 0 : size === 'sm' ? 14 : 20,
+            width: size === 'icon' ? HEIGHT.icon : undefined,
+            backgroundColor: pressed ? p.pressed : p.bg,
+            borderColor: p.border ?? 'transparent',
+            borderWidth: p.border ? 1 : 0,
+            opacity: isDisabled ? 0.5 : pressed && v === 'destructive' ? 0.85 : 1,
+          },
+          block && styles.block,
+          style,
+        ]}
+        {...props}>
+        {loading ? (
+          <ActivityIndicator color={p.fg} />
+        ) : (
+          <View style={styles.row}>
+            {icon ? <Icon name={icon} size={iconSize} color={p.fg} /> : null}
+            {label ? (
+              <Text style={[styles.label, { color: p.fg }, size === 'sm' && styles.labelSm]} numberOfLines={1}>
+                {label}
+              </Text>
+            ) : null}
+            {children}
+            {iconRight ? <Icon name={iconRight} size={iconSize} color={p.fg} /> : null}
+          </View>
+        )}
+      </Pressable>
     </TextClassContext.Provider>
   );
 }
 
-export { Button, buttonTextVariants, buttonVariants };
-export type { ButtonProps };
+const styles = StyleSheet.create({
+  base: {
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  block: { alignSelf: 'stretch' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  label: { fontFamily: Fonts.semibold, fontSize: 16, lineHeight: 20 },
+  labelSm: { fontSize: 14 },
+});
+
+/** Compatibilidad con el import antiguo (`buttonTextVariants`). */
+const buttonTextVariants = () => 'text-foreground font-sans-semibold text-base';
+
+export { Button, buttonTextVariants };

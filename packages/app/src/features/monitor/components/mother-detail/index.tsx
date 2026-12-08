@@ -11,7 +11,7 @@ import { ANIMAL_STATUS_LABELS } from '../../types';
 import { CyclesTab } from './cycles-tab';
 import { FoodTab } from './food-tab';
 import {
-  BajaForm, DesteteForm, FoodForm, MoveForm, NewCycleForm, ObservationForm,
+  BajaForm, DesteteForm, FoodForm, FosterForm, LossForm, MoveForm, NewCycleForm, ObservationForm, PregnancyCheckForm,
   PartoForm, ServiceForm, TreatmentForm, WeightForm,
 } from './forms';
 import { Divider, ErrorBanner, s, StatusBadge, SuccessBanner, TabBar, type ActiveTab } from './shared';
@@ -60,7 +60,7 @@ export function MotherDetail({
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
     handleWeight, handleBaja, handleMove, handleTreatment, handleObservation,
-    handleFood, handleNewCycle, handleService, handleParto, handleDestete,
+    handleFood, handleNewCycle, handlePregnancyCheck, handleService, handleParto, handleDestete, handleLoss, handleFoster,
   } = useMotherDetail({ animal: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd });
 
   const animalStatus = animal?.status ?? basic.status;
@@ -142,14 +142,33 @@ export function MotherDetail({
             <NewCycleForm submitting={submitting} onSave={handleNewCycle} onCancel={deactivateAction} />
           ) : activeAction.kind === 'service' ? (
             <ServiceForm farmId={farmId} token={token} submitting={submitting} onSave={handleService} onCancel={deactivateAction} />
+          ) : activeAction.kind === 'service-repeat' ? (
+            <ServiceForm farmId={farmId} token={token} submitting={submitting} onSave={handleService} onCancel={deactivateAction} repeat />
+          ) : activeAction.kind === 'pregnancy-check' ? (
+            <PregnancyCheckForm submitting={submitting} onSave={(p) => void handlePregnancyCheck(p)} onCancel={deactivateAction} />
           ) : activeAction.kind === 'parto' ? (
             <PartoForm submitting={submitting} onSave={(p) => handleParto(p)} onCancel={deactivateAction} />
           ) : activeAction.kind === 'destete' && cycle ? (
             <DesteteForm
               bornAlive={cycle.bornAlive}
+              fosteredIn={cycle.fosteredIn}
+              fosteredOut={cycle.fosteredOut}
+              actualFarrowDate={cycle.actualFarrowDate}
               avgBirthWeightKg={cycle.avgBirthWeightKg}
               submitting={submitting}
               onSave={handleDestete}
+              onCancel={deactivateAction}
+            />
+          ) : activeAction.kind === 'loss' ? (
+            <LossForm submitting={submitting} onSave={(t, n) => void handleLoss(t, n)} onCancel={deactivateAction} />
+          ) : activeAction.kind === 'foster' && cycle ? (
+            <FosterForm
+              farmId={farmId}
+              token={token}
+              motherId={basic.id}
+              available={Math.max((cycle.bornAlive ?? 0) + (cycle.fosteredIn ?? 0) - (cycle.fosteredOut ?? 0) - (cycle.preWeaningDeaths ?? 0), 0)}
+              submitting={submitting}
+              onSave={(id, c) => void handleFoster(id, c)}
               onCancel={deactivateAction}
             />
           ) : null}

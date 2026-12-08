@@ -1,6 +1,6 @@
 export type ObservationType = "GENERAL" | "DEATH" | "DISEASE" | "BEHAVIOR" | "FEEDING";
 export type AlertSeverity = "LOW" | "MEDIUM" | "HIGH";
-export type AlertType = "PARTO_INMINENTE" | "DESTETE_URGENTE" | "STOCK_LOW" | "MORTALITY" | "DISEASE";
+export type AlertType = "PARTO_INMINENTE" | "DESTETE_URGENTE" | "LOTE_LISTO" | "MADRE_VACIA" | "LOTE_ESTANCIA" | "LOT_EXPIRING" | "HEALTH_DUE" | "TASK_OVERDUE" | "WITHDRAWAL_ACTIVE" | "HEAT_EXPECTED" | "STOCK_LOW" | "MORTALITY" | "DISEASE";
 
 export type ObservationRow = {
   id: string;
@@ -42,22 +42,30 @@ export const OBSERVATION_TYPE_LABELS: Record<ObservationType, string> = {
 };
 
 export const OBSERVATION_TYPE_STYLES: Record<ObservationType, string> = {
-  GENERAL:  "bg-slate-100 text-slate-700 border-slate-300",
-  DEATH:    "bg-red-100 text-red-800 border-red-300",
-  DISEASE:  "bg-amber-100 text-amber-800 border-amber-300",
-  BEHAVIOR: "bg-blue-100 text-blue-800 border-blue-300",
-  FEEDING:  "bg-green-100 text-green-800 border-green-300",
+  GENERAL:  "bg-muted text-muted-foreground border-border",
+  DEATH:    "bg-danger-soft text-danger-soft-foreground border-border",
+  DISEASE:  "bg-warning-soft text-warning-soft-foreground border-border",
+  BEHAVIOR: "bg-info-soft text-info-soft-foreground border-border",
+  FEEDING:  "bg-success-soft text-success-soft-foreground border-border",
 };
 
 export const ALERT_SEVERITY_STYLES: Record<AlertSeverity, string> = {
-  LOW:    "bg-slate-100 text-slate-700 border-slate-300",
-  MEDIUM: "bg-amber-100 text-amber-800 border-amber-300",
-  HIGH:   "bg-red-100 text-red-800 border-red-300",
+  LOW:    "bg-muted text-muted-foreground border-border",
+  MEDIUM: "bg-warning-soft text-warning-soft-foreground border-border",
+  HIGH:   "bg-danger-soft text-danger-soft-foreground border-border",
 };
 
 export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
   PARTO_INMINENTE: "Parto inminente",
   DESTETE_URGENTE: "Destete urgente",
+  LOTE_LISTO:      "Lote listo para venta",
+  MADRE_VACIA:     "Madre sin servicio",
+  LOTE_ESTANCIA:   "Lote con estancia excedida",
+  LOT_EXPIRING:    "Lote de almacén por vencer",
+  HEALTH_DUE:      "Sanidad pendiente",
+  TASK_OVERDUE:    "Tarea vencida",
+  WITHDRAWAL_ACTIVE: "Retiro de medicamento activo",
+  HEAT_EXPECTED:   "Celo esperado",
   STOCK_LOW:       "Stock bajo",
   MORTALITY:       "Mortalidad",
   DISEASE:         "Enfermedad",

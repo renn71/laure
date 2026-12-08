@@ -1,17 +1,10 @@
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readJson as json } from "@/lib/api";
 import type { BatchRow, BatchStatus, BatchOrigin, BatchWeightRecord, BatchActivityLog, PendingWeaning } from "../types";
 
 function url(farmId: string, path: string) {
   return `/farms/${farmId}/batches${path}`;
 }
 
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const j = await res.json().catch(() => ({}));
-    throw new Error((j as { error?: string }).error ?? `HTTP ${res.status}`);
-  }
-  return res.json() as Promise<T>;
-}
 
 export type ListBatchesParams = {
   status?: BatchStatus;
@@ -66,6 +59,7 @@ export async function createBatch(
     initialQuantity: number;
     avgEntryWeightKg?: number;
     entryDate?: string;
+    purchaseCostBob?: number;
     notes?: string;
   },
 ): Promise<BatchRow> {
@@ -98,6 +92,28 @@ export async function addBatchWeight(
 
 export async function listBatchWeights(farmId: string, id: string): Promise<BatchWeightRecord[]> {
   return json(await apiFetch(url(farmId, `/${id}/weights`)));
+}
+
+export type BatchPerformance = {
+  days: number;
+  initialQuantity: number;
+  currentQuantity: number;
+  soldHeads: number;
+  deaths: number;
+  mortalityPct: number | null;
+  avgEntryWeightKg: number | null;
+  avgCurrentWeightKg: number | null;
+  adgGrams: number | null;
+  feedKg: number;
+  kgProduced: number | null;
+  feedConversion: number | null;
+  totalCostBob: number;
+  costPerKgProducedBob: number | null;
+  costIncomplete: boolean;
+};
+
+export async function getBatchPerformance(farmId: string, batchId: string): Promise<BatchPerformance> {
+  return json(await apiFetch(url(farmId, `/${batchId}/performance`)));
 }
 
 export async function listBatchActivity(farmId: string, batchId: string): Promise<BatchActivityLog[]> {

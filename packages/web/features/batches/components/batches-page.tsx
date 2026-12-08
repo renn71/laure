@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { Can } from "@/components/can";
+import { PageHeader } from "@/components/ds";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -75,6 +77,7 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
   const [penId, setPenId] = useState("none");
   const [quantity, setQuantity] = useState("");
   const [avgWeight, setAvgWeight] = useState("");
+  const [purchaseCost, setPurchaseCost] = useState("");
   const [notes, setNotes] = useState("");
 
   const { data: envs = [] } = useQuery({
@@ -108,6 +111,7 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
         origin: "EXTERNAL",
         initialQuantity: qty,
         avgEntryWeightKg: wt,
+        ...(Number(purchaseCost) > 0 ? { purchaseCostBob: Number(purchaseCost) } : {}),
         notes: notes || undefined,
       });
     },
@@ -183,6 +187,13 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
               <Input type="number" step="0.1" min={0} placeholder="Ej: 7.2" value={avgWeight} onChange={(e) => setAvgWeight(e.target.value)} />
             </div>
           </div>
+          {mode === "external" && (
+            <div className="space-y-1.5">
+              <Label>Costo de compra total (Bs)</Label>
+              <Input type="number" step="0.01" min={0} placeholder="Lo pagado por los animales" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} />
+              <p className="text-[11px] text-muted-foreground">Entra al costo del lote y se reparte por cabeza al vender.</p>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label>Notas</Label>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -340,8 +351,8 @@ function WeightDialog({ batch, farmId, onClose }: { batch: BatchRow; farmId: str
               <Input type="number" step="0.1" min={0} placeholder="Ej: 14.5" value={avgWeight} onChange={(e) => setAvgWeight(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Cantidad *</Label>
-              <Input type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+              <Label>Animales pesados *</Label>
+              <Input type="number" min={1} max={batch.currentQuantity} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">
@@ -584,18 +595,18 @@ export function BatchesPage() {
         if (b.status !== "ACTIVE") return null;
         return (
           <div className="flex gap-1 justify-end">
-            <Button size="icon" variant="ghost" title="Registrar peso" onClick={() => setDialog({ type: "weight", batch: b })}>
+            <Can permission="batches.weigh"><Button size="icon" variant="ghost" title="Registrar peso" onClick={() => setDialog({ type: "weight", batch: b })}>
               <Scale className="h-4 w-4" />
-            </Button>
-            <Button size="icon" variant="ghost" title="Dividir lote" onClick={() => setDialog({ type: "split", batch: b })}>
+            </Button></Can>
+            <Can permission="batches.transfer"><Button size="icon" variant="ghost" title="Dividir lote" onClick={() => setDialog({ type: "split", batch: b })}>
               <Scissors className="h-4 w-4" />
-            </Button>
-            <Button size="icon" variant="ghost" title="Transferir sección" onClick={() => setDialog({ type: "transfer", batch: b })}>
+            </Button></Can>
+            <Can permission="batches.transfer"><Button size="icon" variant="ghost" title="Transferir sección" onClick={() => setDialog({ type: "transfer", batch: b })}>
               <ArrowRightLeft className="h-4 w-4" />
-            </Button>
-            <Button size="icon" variant="ghost" title="Cerrar lote" onClick={() => setDialog({ type: "close", batch: b })}>
+            </Button></Can>
+            <Can permission="batches.close"><Button size="icon" variant="ghost" title="Cerrar lote" onClick={() => setDialog({ type: "close", batch: b })}>
               <X className="h-4 w-4" />
-            </Button>
+            </Button></Can>
           </div>
         );
       },
@@ -622,18 +633,16 @@ export function BatchesPage() {
   const pageCount = Math.ceil(batches.length / pageSize);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Lotes</h1>
-          <p className="text-muted-foreground text-sm">Grupos de lechones por sección</p>
-        </div>
-        <Button onClick={() => setDialog({ type: "create" })}>
-          <Plus className="h-4 w-4 mr-2" />
+      <PageHeader
+        title="Lotes"
+        description="Grupos de lechones por sección"
+        actions={<Can permission={"batches.create"}><Button onClick={() => setDialog({ type: "create" })}>
+          <Plus className="size-3.5" />
           Nuevo lote
-        </Button>
-      </div>
+        </Button></Can>}
+      />
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -642,7 +651,7 @@ export function BatchesPage() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Lotes activos</CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4">
-            {isLoading ? <Skeleton className="h-7 w-12" /> : <p className="text-2xl font-bold">{activeBatches.length}</p>}
+            {isLoading ? <Skeleton className="h-7 w-12" /> : <p className="text-lg font-semibold tabular-nums">{activeBatches.length}</p>}
           </CardContent>
         </Card>
         <Card>
@@ -650,7 +659,7 @@ export function BatchesPage() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Animales en lotes</CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4">
-            {isLoading ? <Skeleton className="h-7 w-16" /> : <p className="text-2xl font-bold">{totalAnimals}</p>}
+            {isLoading ? <Skeleton className="h-7 w-16" /> : <p className="text-lg font-semibold tabular-nums">{totalAnimals}</p>}
           </CardContent>
         </Card>
       </div>
@@ -678,7 +687,7 @@ export function BatchesPage() {
         <EmptyState
           icon={Package}
           title="Sin lotes"
-          description="Creá el primer lote con el botón de arriba."
+          description="Crea el primer lote con el botón de arriba."
           hasFilters={false}
           onClear={() => setStatusFilter("ACTIVE")}
         />

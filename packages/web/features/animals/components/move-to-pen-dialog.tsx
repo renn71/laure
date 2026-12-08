@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -79,8 +80,7 @@ export function MoveToPenDialog({ animal, farmId, onClose, historyOpen }: Props)
           </div>
           <div className="space-y-1.5">
             <Label>Motivo del traslado (opcional)</Label>
-            <input
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ej. Destete, cambio de etapa⬦"

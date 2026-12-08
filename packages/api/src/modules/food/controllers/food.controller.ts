@@ -25,7 +25,7 @@ export async function updateBagHandler(request: FastifyRequest, reply: FastifyRe
   const { farmId, bagId } = request.params as { farmId: string; bagId: string };
   if (!(await assertTenant(reply, request.claims!, farmId))) return;
   const data = updateBagSchema.parse(request.body);
-  return reply.send(await foodService.updateBag(farmId, bagId, data));
+  return reply.send(await foodService.updateBag(farmId, bagId, data, request.claims!.sub));
 }
 
 export async function addConsumptionHandler(request: FastifyRequest, reply: FastifyReply) {

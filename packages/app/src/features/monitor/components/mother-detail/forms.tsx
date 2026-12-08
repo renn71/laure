@@ -6,10 +6,11 @@ import { Text } from '@/components/ui/text';
 import { Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/features/observations/types';
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
-import { listBoars, listFoodBags, listMedicineInventory } from '../../lib/api';
-import type { BajaReason, BoarRow, FoodBag, MedicineItem, PenRow, ServiceType } from '../../types';
-import { BAJA_REASON_LABELS, MOTHER_SECTION_TYPES, MOTHER_SERVICE_SECTION_TYPES, SERVICE_TYPE_LABELS } from '../../types';
-import { Divider, FormActions, s, todayDisplay } from './shared';
+import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
+import { listBoars, listFoodBags, listMedicineInventory, listMothers } from '../../lib/api';
+import type { AnimalRow, BajaReason, MortalityCause, BoarRow, FoodBag, MedicineItem, PenRow, PregnancyCheckMethod, ReproLossType, ServiceType } from '../../types';
+import { BAJA_REASON_LABELS, MORTALITY_CAUSE_LABELS, PREGNANCY_CHECK_LABELS, MOTHER_SECTION_TYPES, MOTHER_SERVICE_SECTION_TYPES, REPRO_LOSS_LABELS, REPRO_LOSS_TYPES, SERVICE_TYPE_LABELS } from '../../types';
+import { daysSince, Divider, FormActions, s, todayDisplay } from './shared';
 
 // ── Weight form ───────────────────────────────────────────────────────────────
 
@@ -34,10 +35,16 @@ export function WeightForm({
 
 export function BajaForm({
   submitting, onSave, onCancel,
-}: { submitting: boolean; onSave: (reason: BajaReason, notes: string) => void; onCancel: () => void }) {
-  const [reason, setReason] = useState<BajaReason | null>(null);
+}: {
+  submitting: boolean;
+  onSave: (reason: Exclude<BajaReason, 'SOLD'>, notes: string, cause?: MortalityCause) => void;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState<Exclude<BajaReason, 'SOLD'> | null>(null);
+  const [cause, setCause] = useState<MortalityCause>('UNKNOWN');
   const [notes, setNotes] = useState('');
-  const reasons: BajaReason[] = ['DEAD', 'SOLD', 'DISCARDED'];
+  // La venta de un reproductor registra dinero: se carga desde la web (Animales → Cambiar estado).
+  const reasons: Exclude<BajaReason, 'SOLD'>[] = ['DEAD', 'DISCARDED'];
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar baja</Text>
@@ -49,9 +56,22 @@ export function BajaForm({
           </Pressable>
         ))}
       </View>
+      {reason === 'DEAD' && (
+        <>
+          <Text style={s.fieldLabel}>Causa</Text>
+          <View style={s.chipRow}>
+            {(Object.keys(MORTALITY_CAUSE_LABELS) as MortalityCause[]).map((c) => (
+              <Pressable key={c} style={[s.chip, cause === c && s.chipSelected]} onPress={() => setCause(c)}>
+                <Text style={[s.chipText, cause === c && s.chipTextSelected]}>{MORTALITY_CAUSE_LABELS[c]}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+      <Text style={s.fieldHint}>¿La vendiste? Regístralo desde la web para que quede el ingreso.</Text>
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Causa, detalles…" editable={!submitting} className="font-mono" />
-      <FormActions onCancel={onCancel} onSave={() => reason && onSave(reason, notes)} submitting={submitting} disabled={!reason} saveLabel="Confirmar baja" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Detalles…" editable={!submitting} className="font-mono" />
+      <FormActions onCancel={onCancel} onSave={() => reason && onSave(reason, notes, reason === 'DEAD' ? cause : undefined)} submitting={submitting} disabled={!reason} saveLabel="Confirmar baja" />
     </View>
   );
 }
@@ -102,9 +122,10 @@ export function TreatmentForm({
   token: string;
   animalId: string;
   submitting: boolean;
-  onSave: (itemId: string, qty: string, diagnosis: string, notes: string) => void;
+  onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) => void;
   onCancel: () => void;
 }) {
+  const wh = useTreatmentWarehouse(token, farmId);
   const [medicines, setMedicines] = useState<MedicineItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -112,17 +133,29 @@ export function TreatmentForm({
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
 
+  // El stock mostrado es el del almacén del que se descontará (espera al contexto de inventario).
   useEffect(() => {
-    void listMedicineInventory(token, farmId).then(setMedicines).catch(() => {}).finally(() => setLoading(false));
-  }, [token, farmId]);
+    if (wh.loading) return;
+    let alive = true;
+    void listMedicineInventory(token, farmId, wh.warehouseId)
+      .then((rows) => { if (alive) setMedicines(rows); })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [token, farmId, wh.loading, wh.warehouseId]);
 
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Vacuna / Tratamiento</Text>
+      {wh.context && wh.canChoose && (
+        <WarehouseChips context={wh.context} value={wh.warehouseId} onChange={(id) => { wh.setWarehouseId(id); setSelectedId(null); }} disabled={submitting} />
+      )}
+      {wh.context && !wh.canChoose && <WarehouseHint context={wh.context} warehouseId={wh.warehouseId} />}
+      {wh.noWarehouse && <Text style={s.emptyText}>No tienes almacenes asignados. Pide a un administrador que te asigne uno.</Text>}
       {loading ? (
         <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
       ) : medicines.length === 0 ? (
-        <Text style={s.emptyText}>Sin medicamentos en inventario. Ingresá uno desde la consola web.</Text>
+        <Text style={s.emptyText}>Sin medicamentos en inventario. Ingresa uno desde la consola web.</Text>
       ) : (
         <>
           <Text style={s.fieldLabel}>Medicamento</Text>
@@ -140,7 +173,7 @@ export function TreatmentForm({
           <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Parvovirus, vitaminas…" editable={!submitting} className="font-mono" />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
-          <FormActions onCancel={onCancel} onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes)} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))} />
+          <FormActions onCancel={onCancel} onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId)} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))} />
         </>
       )}
       {medicines.length === 0 && !loading && (
@@ -222,7 +255,7 @@ export function FoodForm({
         <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
       ) : foodTypes.length === 0 ? (
         <>
-          <Text style={s.emptyText}>Sin alimento disponible. Ingresá stock desde la consola web.</Text>
+          <Text style={s.emptyText}>Sin alimento disponible. Ingresa stock desde la consola web.</Text>
           <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
             <Text style={s.cancelBtnText}>Volver</Text>
           </Pressable>
@@ -270,16 +303,18 @@ export function NewCycleForm({
 // ── Service form ──────────────────────────────────────────────────────────────
 
 export function ServiceForm({
-  farmId, token, submitting, onSave, onCancel,
+  farmId, token, submitting, onSave, onCancel, repeat,
 }: {
   farmId: string;
   token: string;
   submitting: boolean;
+  /** Repetición dentro del mismo celo (IA): sin cambio de jaula. */
+  repeat?: boolean;
   onSave: (type: ServiceType, date: string, boarId: string | undefined, notes: string, penId: string | undefined) => void;
   onCancel: () => void;
 }) {
   const [step, setStep] = useState<'details' | 'pen'>('details');
-  const [serviceType, setServiceType] = useState<ServiceType>('NATURAL');
+  const [serviceType, setServiceType] = useState<ServiceType>(repeat ? 'AI' : 'NATURAL');
   const [date, setDate] = useState(todayDisplay());
   const [notes, setNotes] = useState('');
   const [boars, setBoars] = useState<BoarRow[]>([]);
@@ -329,7 +364,8 @@ export function ServiceForm({
 
   return (
     <View style={s.formSection}>
-      <Text style={s.formTitle}>Registrar servicio</Text>
+      <Text style={s.formTitle}>{repeat ? 'Repetir servicio' : 'Registrar servicio'}</Text>
+      {repeat && <Text style={s.fieldHint}>Otra inseminación del mismo celo (hasta 7 días del primer servicio).</Text>}
       <Text style={s.fieldLabel}>Tipo de servicio</Text>
       <View style={s.chipRow}>
         {types.map((t) => (
@@ -361,7 +397,12 @@ export function ServiceForm({
       <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
-      <FormActions onCancel={onCancel} onSave={() => setStep('pen')} submitting={submitting} saveLabel="Siguiente" />
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => (repeat ? onSave(serviceType, date, selectedBoarId ?? undefined, notes, undefined) : setStep('pen'))}
+        submitting={submitting}
+        saveLabel={repeat ? 'Guardar' : 'Siguiente'}
+      />
     </View>
   );
 }
@@ -372,7 +413,7 @@ export function PartoForm({
   submitting, onSave, onCancel,
 }: {
   submitting: boolean;
-  onSave: (params: { date: string; time: string; alive: string; dead: string; avgWeightKg: string; notes: string }) => void;
+  onSave: (params: { date: string; time: string; alive: string; dead: string; mummified: string; avgWeightKg: string; notes: string }) => void;
   onCancel: () => void;
 }) {
   const [date, setDate] = useState(todayDisplay());
@@ -382,6 +423,7 @@ export function PartoForm({
   );
   const [alive, setAlive] = useState('');
   const [dead, setDead] = useState('');
+  const [mummified, setMummified] = useState('');
   const [avgWeightKg, setAvgWeightKg] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -414,6 +456,10 @@ export function PartoForm({
           <Input keyboardType="number-pad" value={dead} onChangeText={setDead} placeholder="0" editable={!submitting} className="font-mono" />
         </View>
         <View style={{ flex: 1 }}>
+          <Text style={s.fieldLabel}>Momificados</Text>
+          <Input keyboardType="number-pad" value={mummified} onChangeText={setMummified} placeholder="0" editable={!submitting} className="font-mono" />
+        </View>
+        <View style={{ flex: 1 }}>
           <Text style={s.fieldLabel}>Peso prom. (kg)</Text>
           <Input keyboardType="decimal-pad" value={avgWeightKg} onChangeText={setAvgWeightKg} placeholder="1.3" editable={!submitting} className="font-mono" />
         </View>
@@ -443,7 +489,7 @@ export function PartoForm({
 
       <FormActions
         onCancel={onCancel}
-        onSave={() => onSave({ date, time, alive, dead, avgWeightKg, notes })}
+        onSave={() => onSave({ date, time, alive, dead, mummified, avgWeightKg, notes })}
         submitting={submitting}
         disabled={!canSave}
         saveLabel="Registrar nacimiento"
@@ -455,16 +501,22 @@ export function PartoForm({
 // ── Destete form ──────────────────────────────────────────────────────────────
 
 export function DesteteForm({
-  bornAlive, avgBirthWeightKg, submitting, onSave, onCancel,
+  bornAlive, fosteredIn: fosteredInCount, fosteredOut: fosteredOutCount, actualFarrowDate, avgBirthWeightKg, submitting, onSave, onCancel,
 }: {
   bornAlive: number | null;
+  fosteredIn?: number | null;
+  fosteredOut?: number | null;
+  actualFarrowDate?: string | null;
   avgBirthWeightKg: number | null;
   submitting: boolean;
-  onSave: (params: { date: string; qty: string; avgWeightKg: string; notes: string }) => void;
+  onSave: (params: { date: string; qty: string; avgWeightKg: string; deaths: string; notes: string }) => void;
   onCancel: () => void;
 }) {
   const [date, setDate] = useState(todayDisplay());
-  const [qty, setQty] = useState(bornAlive != null ? String(bornAlive) : '');
+  const [qty, setQty] = useState(
+    bornAlive != null ? String(Math.max(bornAlive + (fosteredInCount ?? 0) - (fosteredOutCount ?? 0), 0)) : '',
+  );
+  const [deaths, setDeaths] = useState('');
   const [avgWeightKg, setAvgWeightKg] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -479,6 +531,18 @@ export function DesteteForm({
       </Text>
       <Text style={s.fieldLabel}>Fecha de destete (DD/MM/AAAA)</Text>
       <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+      <Text style={s.fieldLabel}>Muertos durante la lactancia</Text>
+      <Input keyboardType="number-pad" value={deaths} onChangeText={setDeaths} placeholder="0" editable={!submitting} className="font-mono" />
+      {(fosteredInCount || fosteredOutCount) ? (
+        <Text style={s.fieldHint}>
+          Camada: {bornAlive ?? 0} nacidos vivos{fosteredInCount ? ` + ${fosteredInCount} recibidos` : ''}{fosteredOutCount ? ` − ${fosteredOutCount} cedidos` : ''}.
+        </Text>
+      ) : null}
+      {actualFarrowDate && daysSince(actualFarrowDate) < 21 ? (
+        <Text style={[s.fieldHint, { color: '#b45309' }]}>
+          Destete temprano: la lactancia lleva {daysSince(actualFarrowDate)} días (lo normal es 21 a 28).
+        </Text>
+      ) : null}
       <Text style={s.fieldLabel}>Cantidad destetada *</Text>
       <Input keyboardType="number-pad" value={qty} onChangeText={setQty} placeholder="Ej: 10" editable={!submitting} className="font-mono" />
       <Text style={s.fieldLabel}>Peso promedio al destete (kg)</Text>
@@ -494,10 +558,164 @@ export function DesteteForm({
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones del destete…" editable={!submitting} className="font-mono" />
       <FormActions
         onCancel={onCancel}
-        onSave={() => onSave({ date, qty, avgWeightKg, notes })}
+        onSave={() => onSave({ date, qty, avgWeightKg, deaths, notes })}
         submitting={submitting}
         disabled={!canSave}
         saveLabel="Registrar destete"
+      />
+    </View>
+  );
+}
+
+// ── Loss form (pérdida reproductiva) ──────────────────────────────────────────
+
+export function LossForm({
+  submitting, onSave, onCancel,
+}: {
+  submitting: boolean;
+  onSave: (type: ReproLossType, notes: string) => void;
+  onCancel: () => void;
+}) {
+  const [type, setType] = useState<ReproLossType | null>(null);
+  const [notes, setNotes] = useState('');
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Registrar pérdida</Text>
+      <Text style={s.fieldHint}>
+        La madre queda sin ciclo y desde hoy cuenta como días vacía. Si la madre murió, usa «Baja».
+      </Text>
+      <Text style={s.fieldLabel}>¿Qué pasó? *</Text>
+      <View style={s.chipRow}>
+        {REPRO_LOSS_TYPES.map((t) => (
+          <Pressable key={t} style={[s.chip, type === t && s.chipSelected]} onPress={() => setType(t)} disabled={submitting}>
+            <Text style={[s.chipText, type === t && s.chipTextSelected]}>{REPRO_LOSS_LABELS[t]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => type && onSave(type, notes)}
+        submitting={submitting}
+        disabled={type == null}
+        saveLabel="Registrar pérdida"
+      />
+    </View>
+  );
+}
+
+// ── Foster form (nodriza) ─────────────────────────────────────────────────────
+
+export function FosterForm({
+  farmId, token, motherId, available, submitting, onSave, onCancel,
+}: {
+  farmId: string;
+  token: string;
+  motherId: string;
+  /** Lechones que todavía tiene la camada de esta madre. */
+  available: number;
+  submitting: boolean;
+  onSave: (nurseId: string, count: string) => void;
+  onCancel: () => void;
+}) {
+  const [nurses, setNurses] = useState<AnimalRow[] | null>(null);
+  const [nurseId, setNurseId] = useState<string | null>(null);
+  const [count, setCount] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    void listMothers(token, farmId)
+      .then((rows) => {
+        if (!alive) return;
+        setNurses(
+          rows.filter(
+            (m) => m.id !== motherId && m.status === 'ALIVE' && m.reproductiveCycles?.some((c) => c.status === 'LACTATING'),
+          ),
+        );
+      })
+      .catch(() => alive && setNurses([]));
+    return () => { alive = false; };
+  }, [token, farmId, motherId]);
+
+  const qty = parseInt(count);
+  const valid = nurseId != null && !isNaN(qty) && qty > 0 && qty <= available;
+
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Pasar lechones a una nodriza</Text>
+      <Text style={s.fieldHint}>La camada tiene {available} lechones. La madre que los recibe debe estar en lactancia.</Text>
+      <Text style={s.fieldLabel}>Madre que los recibe *</Text>
+      {nurses == null ? (
+        <ActivityIndicator color="#94a3b8" />
+      ) : nurses.length === 0 ? (
+        <Text style={s.fieldHint}>No hay otra madre en lactancia.</Text>
+      ) : (
+        <View style={s.chipRow}>
+          {nurses.map((m) => (
+            <Pressable key={m.id} style={[s.chip, nurseId === m.id && s.chipSelected]} onPress={() => setNurseId(m.id)} disabled={submitting}>
+              <Text style={[s.chipText, nurseId === m.id && s.chipTextSelected]}>{m.earTag}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <Text style={s.fieldLabel}>Cantidad de lechones *</Text>
+      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="Ej: 3" editable={!submitting} className="font-mono" />
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => nurseId && onSave(nurseId, count)}
+        submitting={submitting}
+        disabled={!valid}
+        saveLabel="Pasar lechones"
+      />
+    </View>
+  );
+}
+
+// ── Pregnancy check form ─────────────────────────────────────────────────────
+
+export function PregnancyCheckForm({
+  submitting, onSave, onCancel,
+}: {
+  submitting: boolean;
+  onSave: (params: { date: string; method: PregnancyCheckMethod; confirmed: boolean; notes: string }) => void;
+  onCancel: () => void;
+}) {
+  const [method, setMethod] = useState<PregnancyCheckMethod>('ULTRASOUND');
+  const [confirmed, setConfirmed] = useState<boolean | null>(null);
+  const [date, setDate] = useState(todayDisplay());
+  const [notes, setNotes] = useState('');
+  const methods = Object.keys(PREGNANCY_CHECK_LABELS) as PregnancyCheckMethod[];
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Diagnóstico de preñez</Text>
+      <Text style={s.fieldLabel}>Método</Text>
+      <View style={s.chipRow}>
+        {methods.map((m) => (
+          <Pressable key={m} style={[s.chip, method === m && s.chipSelected]} onPress={() => setMethod(m)}>
+            <Text style={[s.chipText, method === m && s.chipTextSelected]}>{PREGNANCY_CHECK_LABELS[m]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.fieldLabel}>Resultado</Text>
+      <View style={s.chipRow}>
+        {([true, false] as const).map((v) => (
+          <Pressable key={String(v)} style={[s.chip, confirmed === v && s.chipSelected]} onPress={() => setConfirmed(v)}>
+            <Text style={[s.chipText, confirmed === v && s.chipTextSelected]}>{v ? 'Preñada' : 'Vacía'}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {confirmed === false && <Text style={s.fieldHint}>El ciclo se cierra como fallido (no preñada) y la madre queda lista para un nuevo servicio.</Text>}
+      <Text style={s.fieldLabel}>Fecha (DD/MM/AAAA)</Text>
+      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => confirmed !== null && onSave({ date, method, confirmed, notes })}
+        submitting={submitting}
+        disabled={confirmed === null}
+        saveLabel="Guardar diagnóstico"
       />
     </View>
   );

@@ -1,7 +1,9 @@
 import { prisma, BatchOrigin, BatchStatus, CycleStatus, Prisma } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
+import { transferBatchCost } from "../../sales/services/sales-cost.service.js";
 import { logBatchActivity } from "../../../lib/batch-activity-logger.js";
 import { getActiveCycle } from "../../reproductive-cycles/services/reproductive-cycles.service.js";
+import { LIMITS, assertInRange, assertNotFuture, assertRetroactiveAllowed } from "../../../lib/data-quality.js";
 import type { z } from "zod";
 import type {
   createBatchSchema,
@@ -47,6 +49,40 @@ async function releasePenIfNoActiveBatch(tx: DbTx, penId: string) {
   }
 }
 
+/** Código libre en la granja: `BASE`, `BASE2`, `BASE3`… */
+async function uniqueBatchCode(tx: DbTx, farmId: string, base: string) {
+  const taken = new Set(
+    (await tx.animalBatch.findMany({ where: { farmId, code: { startsWith: base } }, select: { code: true } })).map((b) => b.code),
+  );
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
+}
+
+/** Datos de origen que el lote hijo hereda (madre, camada, nacimiento, retiro sanitario). */
+function lineageOf(batch: { motherAnimalId: string | null; cycleId: string | null; birthDate: Date | null; withdrawalUntil: Date | null }) {
+  return {
+    motherAnimalId: batch.motherAnimalId,
+    cycleId: batch.cycleId,
+    birthDate: batch.birthDate,
+    withdrawalUntil: batch.withdrawalUntil,
+  };
+}
+
+/** Copia los vínculos a camadas al lote hijo, repartiendo lechones en proporción a las cabezas. */
+async function copyCycleLinks(tx: DbTx, farmId: string, fromId: string, toId: string, share: number) {
+  const links = await tx.batchCycleLink.findMany({ where: { batchId: fromId } });
+  for (const l of links) {
+    await tx.batchCycleLink.create({
+      data: {
+        farmId,
+        batchId: toId,
+        cycleId: l.cycleId,
+        pigletCount: l.pigletCount != null ? Math.round(l.pigletCount * share) : null,
+      },
+    });
+  }
+}
+
 export async function listBatches(
   farmId: string,
   query: z.infer<typeof listBatchesQuerySchema>,
@@ -73,12 +109,18 @@ export async function createBatch(
   data: z.infer<typeof createBatchSchema>,
   userId?: string,
 ) {
+  assertInRange("Cantidad", data.initialQuantity, LIMITS.batchQuantity);
+  assertInRange("Peso promedio de entrada (kg)", data.avgEntryWeightKg, LIMITS.batchAvgWeightKg);
+  assertNotFuture("Fecha de ingreso", data.entryDate);
   await assertEnvironmentBelongsToFarm(farmId, data.environmentId);
   if (data.penId) await assertPenBelongsToFarm(farmId, data.penId);
   if (data.motherAnimalId) await assertAnimalBelongsToFarm(farmId, data.motherAnimalId);
   if (data.sourceBatchId) await assertBatchBelongsToFarm(farmId, data.sourceBatchId);
 
-  const { entryDate, ...rest } = data;
+  const { entryDate, purchaseCostBob, ...rest } = data;
+  if (purchaseCostBob != null && data.origin !== BatchOrigin.EXTERNAL) {
+    throw new AppError(400, "El costo de compra solo aplica a lotes comprados (origen externo)", "INVALID_ORIGIN");
+  }
   try {
     return await prisma.$transaction(async (tx) => {
       const batch = await tx.animalBatch.create({
@@ -87,6 +129,10 @@ export async function createBatch(
           currentQuantity: data.initialQuantity,
           entryDate: entryDate ? new Date(entryDate) : new Date(),
           ...rest,
+          // El precio de compra es el costo de origen del lote (se reparte por cabeza al vender).
+          ...(purchaseCostBob
+            ? { inheritedCost: { foodKg: 0, foodCostBob: 0, medicineUnits: 0, medicineCostBob: 0, expenseCostBob: 0, originCostBob: purchaseCostBob } }
+            : {}),
         },
         include: batchInclude,
       });
@@ -95,7 +141,7 @@ export async function createBatch(
         batchId: batch.id,
         action: "CREATED",
         userId,
-        details: { origin: batch.origin, quantity: batch.initialQuantity, penCode: batch.pen?.code },
+        details: { origin: batch.origin, quantity: batch.initialQuantity, penCode: batch.pen?.code, purchaseCostBob: purchaseCostBob ?? null },
       });
       if (data.penId) await occupyPen(tx, data.penId);
       return batch;
@@ -110,6 +156,9 @@ export async function createWeaningBatch(
   data: z.infer<typeof weaningSchema>,
   userId?: string,
 ) {
+  assertInRange("Cantidad", data.quantity, LIMITS.batchQuantity);
+  assertInRange("Peso promedio (kg)", data.avgWeightKg, LIMITS.weaningWeightKg);
+  assertNotFuture("Fecha de destete", data.weaningDate);
   await assertEnvironmentBelongsToFarm(farmId, data.environmentId);
   if (data.penId) await assertPenBelongsToFarm(farmId, data.penId);
   if (data.motherAnimalId) await assertAnimalBelongsToFarm(farmId, data.motherAnimalId);
@@ -121,7 +170,13 @@ export async function createWeaningBatch(
       })
     : null;
   if (cycleId && !cycleToLink) {
-    throw new AppError(404, "Reproductive cycle not found in this farm");
+    throw new AppError(404, "Ciclo reproductivo no encontrado en esta granja", "CYCLE_NOT_FOUND");
+  }
+  if (cycleToLink && data.motherAnimalId && cycleToLink.motherAnimalId !== data.motherAnimalId) {
+    throw new AppError(400, "El ciclo indicado no es de esa madre", "CYCLE_MOTHER_MISMATCH");
+  }
+  if (cycleToLink && cycleToLink.status !== CycleStatus.LACTATING && cycleToLink.status !== CycleStatus.WEANED) {
+    throw new AppError(409, "Solo se desteta un ciclo en lactancia", "CYCLE_NOT_LACTATING");
   }
   if (!cycleToLink && data.motherAnimalId) {
     cycleToLink = await findCycleForWeaningBatch(farmId, data.motherAnimalId);
@@ -132,7 +187,9 @@ export async function createWeaningBatch(
     if (quantity > remaining) {
       throw new AppError(
         400,
-        `Only ${remaining} piglets remain unassigned for this weaning`,
+        remaining > 0
+          ? `Solo quedan ${remaining} lechones sin lote en este destete`
+          : "Este destete ya tiene todos sus lechones en lotes",
         "WEANING_QUANTITY_EXCEEDS_REMAINING",
       );
     }
@@ -177,7 +234,7 @@ export async function createWeaningBatch(
           });
         }
         await tx.batchCycleLink.create({
-          data: { farmId, batchId: batch.id, cycleId: cycleToLink.id },
+          data: { farmId, batchId: batch.id, cycleId: cycleToLink.id, pigletCount: quantity },
         });
       }
 
@@ -224,10 +281,16 @@ export async function patchBatch(
   id: string,
   data: z.infer<typeof patchBatchSchema>,
 ) {
+  assertInRange("Cantidad", data.currentQuantity, { min: 0, max: LIMITS.batchQuantity.max });
+  assertInRange("Peso promedio (kg)", data.avgCurrentWeightKg, LIMITS.batchAvgWeightKg);
   const batch = await prisma.animalBatch.findFirst({ where: { id, farmId } });
   if (!batch) return null;
   if (batch.status !== BatchStatus.ACTIVE) {
-    throw new AppError(409, "Batch is not active", "BATCH_NOT_ACTIVE");
+    throw new AppError(409, "El lote no está activo", "BATCH_NOT_ACTIVE");
+  }
+  if (data.currentQuantity !== undefined && data.currentQuantity !== batch.currentQuantity) {
+    // La cantidad solo cambia por eventos con registro: mortalidad, venta, división o transferencia.
+    throw new AppError(400, "La cantidad cambia registrando mortalidad, venta, división o transferencia", "QUANTITY_BY_EVENTS");
   }
   if (data.penId !== undefined && data.penId !== null) {
     await assertPenBelongsToFarm(farmId, data.penId);
@@ -240,7 +303,6 @@ export async function patchBatch(
       where: { id },
       data: {
         ...(data.penId !== undefined && { penId: data.penId }),
-        ...(data.currentQuantity !== undefined && { currentQuantity: data.currentQuantity }),
         ...(data.avgCurrentWeightKg !== undefined && { avgCurrentWeightKg: data.avgCurrentWeightKg }),
         ...(data.notes !== undefined && { notes: data.notes }),
       },
@@ -276,10 +338,10 @@ export async function transferBatch(
   await assertEnvironmentBelongsToFarm(farmId, data.environmentId);
   if (data.penId) await assertPenBelongsToFarm(farmId, data.penId);
 
-  const newCode = data.newCode ?? `${batch.code}-T`;
   const oldPenId = batch.penId;
 
   return prisma.$transaction(async (tx) => {
+    const newCode = data.newCode ?? (await uniqueBatchCode(tx, farmId, `${batch.code}-T`));
     await tx.animalBatch.update({
       where: { id },
       data: { status: BatchStatus.TRANSFERRED, penId: null },
@@ -302,10 +364,16 @@ export async function transferBatch(
         avgEntryWeightKg: batch.avgCurrentWeightKg ?? batch.avgEntryWeightKg,
         avgCurrentWeightKg: batch.avgCurrentWeightKg ?? batch.avgEntryWeightKg,
         sourceBatchId: id,
+        entryDate: new Date(),
+        ...lineageOf(batch),
         notes: data.notes ?? null,
       },
       include: batchInclude,
     });
+    // Todo el costo acumulado pasa al lote nuevo; el de origen queda cerrado sin cabezas.
+    await transferBatchCost(tx, farmId, id, newBatch.id, batch.currentQuantity);
+    await copyCycleLinks(tx, farmId, id, newBatch.id, 1);
+    await tx.animalBatch.update({ where: { id }, data: { currentQuantity: 0, closedAt: new Date() } });
 
     if (data.penId) {
       await occupyPen(tx, data.penId);
@@ -340,7 +408,13 @@ export async function closeBatch(
   const batch = await prisma.animalBatch.findFirst({ where: { id, farmId } });
   if (!batch) return null;
   if (batch.status !== BatchStatus.ACTIVE) {
-    throw new AppError(409, "Batch is not active", "BATCH_NOT_ACTIVE");
+    throw new AppError(409, "El lote no está activo", "BATCH_NOT_ACTIVE");
+  }
+  if (data.status !== "CLOSED") {
+    throw new AppError(400, "Para vender o transferir usa el pedido de venta o la transferencia", "USE_SALE_OR_TRANSFER");
+  }
+  if (batch.currentQuantity > 0 && (data.notes?.trim().length ?? 0) < 3) {
+    throw new AppError(400, `El lote aún tiene ${batch.currentQuantity} cabezas: indica el motivo del cierre`, "CLOSE_REASON_REQUIRED");
   }
 
   const oldPenId = batch.penId;
@@ -349,8 +423,10 @@ export async function closeBatch(
     const updated = await tx.animalBatch.update({
       where: { id },
       data: {
-        status: data.status as BatchStatus,
+        status: BatchStatus.CLOSED,
         notes: data.notes ?? batch.notes,
+        closeReason: data.notes?.trim() || null,
+        closedAt: new Date(),
         penId: null,
       },
       include: batchInclude,
@@ -384,22 +460,15 @@ export async function splitBatch(
     throw new AppError(409, "Batch is not active", "BATCH_NOT_ACTIVE");
   }
   if (data.quantity >= batch.currentQuantity) {
-    throw new AppError(400, "Split quantity must be less than current batch quantity", "INVALID_SPLIT_QUANTITY");
+    throw new AppError(400, "La cantidad a separar debe ser menor que la del lote", "INVALID_SPLIT_QUANTITY");
   }
 
   const targetEnvId = data.environmentId ?? batch.environmentId;
   await assertEnvironmentBelongsToFarm(farmId, targetEnvId);
   if (data.penId) await assertPenBelongsToFarm(farmId, data.penId);
 
-  const newCode = data.newCode ?? `${batch.code}-S${Date.now().toString(36).slice(-4).toUpperCase()}`;
-
   return prisma.$transaction(async (tx) => {
-    const remaining = batch.currentQuantity - data.quantity;
-    await tx.animalBatch.update({
-      where: { id },
-      data: { currentQuantity: remaining },
-    });
-
+    const newCode = data.newCode ?? (await uniqueBatchCode(tx, farmId, `${batch.code}-S`));
     const newBatch = await tx.animalBatch.create({
       data: {
         farmId,
@@ -413,10 +482,23 @@ export async function splitBatch(
         avgEntryWeightKg: data.avgWeightKg ?? batch.avgCurrentWeightKg ?? batch.avgEntryWeightKg,
         avgCurrentWeightKg: data.avgWeightKg ?? batch.avgCurrentWeightKg ?? batch.avgEntryWeightKg,
         sourceBatchId: id,
+        entryDate: new Date(),
+        ...lineageOf(batch),
         notes: data.notes ?? null,
       },
       include: batchInclude,
     });
+    // Costo proporcional a las cabezas separadas, calculado antes de descontarlas del origen.
+    await transferBatchCost(tx, farmId, id, newBatch.id, data.quantity);
+    await copyCycleLinks(tx, farmId, id, newBatch.id, data.quantity / batch.currentQuantity);
+    const dec = await tx.animalBatch.updateMany({
+      where: { id, status: BatchStatus.ACTIVE, currentQuantity: { gt: data.quantity } },
+      data: { currentQuantity: { decrement: data.quantity } },
+    });
+    if (dec.count === 0) {
+      throw new AppError(409, "El lote cambió mientras se dividía; vuelve a intentarlo", "BATCH_CHANGED");
+    }
+    const remaining = batch.currentQuantity - data.quantity;
 
     await logBatchActivity(tx, {
       farmId, batchId: id, action: "QUANTITY_UPDATED", userId,
@@ -449,22 +531,29 @@ export async function recordBatchMortality(
   if (data.count > batch.currentQuantity) {
     throw new AppError(
       400,
-      "Mortality count exceeds current batch quantity",
+      "Las bajas superan la cantidad del lote",
       "MORTALITY_EXCEEDS_QUANTITY",
     );
   }
+
+  assertNotFuture("Baja", data.recordedAt);
+  await assertRetroactiveAllowed(farmId, data.recordedAt, userId);
 
   const newQty = batch.currentQuantity - data.count;
   const oldPenId = batch.penId;
   const recordedAt = data.recordedAt ? new Date(data.recordedAt) : new Date();
 
   return prisma.$transaction(async (tx) => {
+    const dec = await tx.animalBatch.updateMany({
+      where: { id, status: BatchStatus.ACTIVE, currentQuantity: { gte: data.count } },
+      data: { currentQuantity: { decrement: data.count } },
+    });
+    if (dec.count === 0) {
+      throw new AppError(409, "El lote cambió mientras se registraba la baja; vuelve a intentarlo", "BATCH_CHANGED");
+    }
     const updated = await tx.animalBatch.update({
       where: { id },
-      data: {
-        currentQuantity: newQty,
-        ...(newQty === 0 ? { status: BatchStatus.CLOSED, penId: null } : {}),
-      },
+      data: newQty === 0 ? { status: BatchStatus.CLOSED, penId: null, closeReason: "Mortalidad total", closedAt: recordedAt } : {},
       include: batchInclude,
     });
 
@@ -482,6 +571,7 @@ export async function recordBatchMortality(
       details: {
         reason: "MORTALITY",
         count: data.count,
+        cause: data.cause ?? null,
         previousQuantity: batch.currentQuantity,
         newQuantity: newQty,
       },
@@ -499,8 +589,18 @@ export async function addBatchWeight(
 ) {
   const batch = await prisma.animalBatch.findFirst({ where: { id: batchId, farmId } });
   if (!batch) return null;
+  if (batch.status !== BatchStatus.ACTIVE) {
+    throw new AppError(409, "Batch is not active", "BATCH_NOT_ACTIVE");
+  }
 
-  const { recordedAt, ...rest } = data;
+  const { recordedAt, quantity, ...rest } = data;
+  assertInRange("Peso promedio (kg)", rest.avgWeightKg, LIMITS.batchAvgWeightKg);
+  assertNotFuture("Pesaje", recordedAt);
+  await assertRetroactiveAllowed(farmId, recordedAt, userId);
+  const sampleSize = quantity ?? batch.currentQuantity;
+  if (sampleSize > batch.currentQuantity) {
+    throw new AppError(400, "Sample size exceeds batch quantity", "SAMPLE_EXCEEDS_QUANTITY");
+  }
 
   return prisma.$transaction(async (tx) => {
     const record = await tx.batchWeightRecord.create({
@@ -509,6 +609,7 @@ export async function addBatchWeight(
         batchId,
         userId: userId ?? null,
         recordedAt: recordedAt ? new Date(recordedAt) : new Date(),
+        quantity: sampleSize,
         ...rest,
       },
       include: { user: { select: { id: true, firstName: true, lastName: true } } },
@@ -518,7 +619,6 @@ export async function addBatchWeight(
       where: { id: batchId },
       data: {
         avgCurrentWeightKg: data.avgWeightKg,
-        currentQuantity: data.quantity,
       },
     });
 
@@ -530,7 +630,7 @@ export async function addBatchWeight(
       notes: data.notes ?? null,
       details: {
         avgWeightKg: data.avgWeightKg,
-        quantity: data.quantity,
+        quantity: sampleSize,
         prevWeightKg: batch.avgCurrentWeightKg ?? batch.avgEntryWeightKg,
       },
     });
@@ -582,7 +682,7 @@ export async function getBatchActivityLog(farmId: string, batchId: string) {
 
 export async function listPendingWeanings(farmId: string) {
   const since = new Date();
-  since.setDate(since.getDate() - 45);
+  since.setDate(since.getDate() - 180);
 
   const cycles = await prisma.reproductiveCycle.findMany({
     where: {
@@ -603,17 +703,14 @@ export async function listPendingWeanings(farmId: string) {
       actualFarrowDate: true,
       notes: true,
       mother: { select: { id: true, earTag: true } },
-      animalBatches: {
-        where: { status: BatchStatus.ACTIVE },
-        select: { initialQuantity: true },
-      },
     },
     orderBy: { weaningDate: "asc" },
   });
 
+  const assigned = await assignedPigletsByCycle(prisma, cycles.map((c) => c.id));
   return cycles
-    .map(({ animalBatches, weanedCount, ...cycle }) => {
-      const assignedCount = animalBatches.reduce((sum, b) => sum + b.initialQuantity, 0);
+    .map(({ weanedCount, ...cycle }) => {
+      const assignedCount = assigned.get(cycle.id) ?? 0;
       const remainingCount = Math.max(0, (weanedCount ?? 0) - assignedCount);
       return { ...cycle, weanedCount, assignedCount, remainingCount };
     })
@@ -622,13 +719,36 @@ export async function listPendingWeanings(farmId: string) {
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
+/**
+ * Lechones de cada camada que ya entraron a un lote de destete, sin importar si ese lote
+ * se vendió, transfirió o cerró después (así no se puede destetar dos veces la misma camada).
+ */
+async function assignedPigletsByCycle(db: DbTx | typeof prisma, cycleIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!cycleIds.length) return out;
+  const batches = await db.animalBatch.findMany({
+    where: {
+      origin: BatchOrigin.WEANING,
+      OR: [{ cycleId: { in: cycleIds } }, { cycleLinks: { some: { cycleId: { in: cycleIds } } } }],
+    },
+    select: { cycleId: true, initialQuantity: true, cycleLinks: { select: { cycleId: true, pigletCount: true } } },
+  });
+  for (const b of batches) {
+    const links = b.cycleLinks.filter((l) => cycleIds.includes(l.cycleId));
+    if (links.length) {
+      const even = Math.round(b.initialQuantity / b.cycleLinks.length);
+      for (const l of links) out.set(l.cycleId, (out.get(l.cycleId) ?? 0) + (l.pigletCount ?? even));
+    } else if (b.cycleId) {
+      out.set(b.cycleId, (out.get(b.cycleId) ?? 0) + b.initialQuantity);
+    }
+  }
+  return out;
+}
+
 async function getCycleWeaningRemaining(cycleId: string, weanedCount: number | null): Promise<number> {
   if (weanedCount == null || weanedCount <= 0) return 0;
-  const agg = await prisma.animalBatch.aggregate({
-    where: { cycleId, status: BatchStatus.ACTIVE },
-    _sum: { initialQuantity: true },
-  });
-  return Math.max(0, weanedCount - (agg._sum.initialQuantity ?? 0));
+  const assigned = await assignedPigletsByCycle(prisma, [cycleId]);
+  return Math.max(0, weanedCount - (assigned.get(cycleId) ?? 0));
 }
 
 async function findCycleForWeaningBatch(farmId: string, motherAnimalId: string) {

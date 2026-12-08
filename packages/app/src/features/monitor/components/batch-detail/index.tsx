@@ -9,7 +9,7 @@ import { canPerform, useActiveRole } from '@/features/auth';
 import type { BatchRow, PenRow } from '../../types';
 import { FoodTab } from './food-tab';
 import {
-  BatchWeightForm, FoodForm, MortalityForm, MoveBatchForm, ObservationForm, TreatmentForm,
+  BatchWeightForm, CloseBatchForm, FoodForm, MortalityForm, MoveBatchForm, ObservationForm, SplitBatchForm, TreatmentForm,
 } from './forms';
 import { Divider, ErrorBanner, s, SuccessBanner, TabBar, type ActiveTab } from './shared';
 import { SummaryTab } from './summary-tab';
@@ -44,13 +44,14 @@ export function BatchDetail({
     observation: canPerform(role, 'record_observation'),
     move: canPerform(role, 'change_pen'),
     baja: canPerform(role, 'discard_animal'),
+    close: canPerform(role, 'close_batch'),
   };
 
   const {
     batch, weights, loading, todayFood,
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
-    handleWeight, handleBaja, handleFood, handleTreatment, handleObservation, handleMove,
+    handleWeight, handleBaja, handleFood, handleTreatment, handleObservation, handleMove, handleSplit, handleClose,
   } = useBatchDetail({ batch: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd });
 
   const currentQty = batch?.currentQuantity ?? basic.currentQuantity;
@@ -110,6 +111,10 @@ export function BatchDetail({
             <TreatmentForm farmId={farmId} token={token} batchId={basic.id} submitting={submitting} onSave={handleTreatment} onCancel={deactivateAction} />
           ) : activeAction.kind === 'observation' ? (
             <ObservationForm submitting={submitting} onSave={handleObservation} onCancel={deactivateAction} />
+          ) : activeAction.kind === 'split' ? (
+            <SplitBatchForm currentQuantity={currentQty} submitting={submitting} onSave={(q, w, n) => void handleSplit(q, w, n)} onCancel={deactivateAction} />
+          ) : activeAction.kind === 'close' ? (
+            <CloseBatchForm currentQuantity={currentQty} submitting={submitting} onSave={(n) => void handleClose(n)} onCancel={deactivateAction} />
           ) : activeAction.kind === 'move' ? (
             <MoveBatchForm farmId={farmId} token={token} pen={pen} currentBarnId={basic.pen?.barnId} submitting={submitting} onSave={(envId, penId, notes) => void handleMove(envId, penId, notes)} onCancel={deactivateAction} />
           ) : null}

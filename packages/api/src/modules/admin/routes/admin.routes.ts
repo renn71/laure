@@ -5,6 +5,8 @@ import {
   listFarmUsersHandler,
   createFarmUserHandler,
   patchFarmUserHandler,
+  patchUserStatusHandler,
+  revokeUserSessionsHandler,
 } from "../controllers/admin.controller.js";
 
 export const adminRoutes: FastifyPluginAsync = async (fastify) => {
@@ -13,4 +15,6 @@ export const adminRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/farms/:farmId/users", listFarmUsersHandler);
   fastify.post("/farms/:farmId/users", createFarmUserHandler);
   fastify.patch("/farms/:farmId/users/:membershipId", patchFarmUserHandler);
+  fastify.patch("/users/:userId/status", patchUserStatusHandler);
+  fastify.post("/users/:userId/revoke-sessions", revokeUserSessionsHandler);
 };

@@ -1,17 +1,10 @@
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readJson as json } from "@/lib/api";
 import type { FoodBag, FoodBagStatus, FoodConsumption, StockProjectionEntry } from "../types";
 
 function food(farmId: string, path: string) {
   return `/farms/${farmId}/food${path}`;
 }
 
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const j = await res.json().catch(() => ({}));
-    throw new Error((j as { error?: string }).error ?? `HTTP ${res.status}`);
-  }
-  return res.json() as Promise<T>;
-}
 
 export async function listBags(farmId: string, status?: FoodBagStatus, itemId?: string): Promise<FoodBag[]> {
   const params = new URLSearchParams();
@@ -25,7 +18,7 @@ export async function getBag(farmId: string, bagId: string): Promise<FoodBag> {
   return json(await apiFetch(food(farmId, `/bags/${bagId}`)));
 }
 
-export async function updateBag(farmId: string, bagId: string, body: { status: FoodBagStatus; notes?: string }): Promise<FoodBag> {
+export async function updateBag(farmId: string, bagId: string, body: { status?: FoodBagStatus; notes?: string; warehouseId?: string }): Promise<FoodBag> {
   return json(await apiFetch(food(farmId, `/bags/${bagId}`), { method: "PATCH", json: body }));
 }
 

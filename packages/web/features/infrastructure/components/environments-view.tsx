@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { PageHeader } from "@/components/ds";
 import { useState, useMemo } from "react";
 import {
   useReactTable,
@@ -151,7 +153,7 @@ function EnvCard({
         ) : (
           <div className="flex flex-wrap gap-1">
             {env.barns.slice(0, 3).map((b) => (
-              <Link key={b.id} href={`/infraestructura/jaulas?barnId=${b.id}`}
+              <Link key={b.id} href={`/configuracion/infraestructura/jaulas?barnId=${b.id}`}
                 className="rounded border bg-muted px-1.5 py-0.5 text-[11px] hover:bg-accent leading-none">
                 {b.name ?? b.code}
               </Link>
@@ -207,7 +209,7 @@ function buildColumns(
         return (
           <div className="flex flex-wrap gap-1">
             {barns.slice(0, 3).map((b) => (
-              <Link key={b.id} href={`/infraestructura/jaulas?barnId=${b.id}`}
+              <Link key={b.id} href={`/configuracion/infraestructura/jaulas?barnId=${b.id}`}
                 className="rounded border bg-muted px-1.5 py-0.5 text-xs hover:bg-accent">
                 {b.name ?? b.code}
               </Link>
@@ -320,27 +322,23 @@ export function EnvironmentsView() {
   function clearAll() { setSearch(""); setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
 
   if (loadingMe) return null;
-  if (!me) { router.replace("/login"); return null; }
+  if (!me) return <LoginRedirect />;
   if (!farmId) return <p className="text-muted-foreground text-sm">Sin granja activa.</p>;
 
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Ambientes</h1>
-          <p className="text-muted-foreground text-sm">
-            {environments.length} ambiente{environments.length !== 1 ? "s" : ""}
-          </p>
-        </div>
-        {isAdmin && (
+      <PageHeader
+        title="Ambientes"
+        description={<>{environments.length} ambiente{environments.length !== 1 ? "s" : ""}</>}
+        actions={<>{isAdmin && (
           <EnvDialog farmId={farmId} onDone={() => refetch()}>
             <Button type="button" size="sm">
               <Plus className="mr-1.5 size-4" /> Nuevo ambiente
             </Button>
           </EnvDialog>
-        )}
-      </div>
+        )}</>}
+      />
 
       {/* Toolbar */}
       <div className="flex items-center gap-2">
@@ -408,7 +406,7 @@ export function EnvironmentsView() {
           )}
         />
       ) : viewMode === "table" ? (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-lg border">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (

@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { PageHeader } from "@/components/ds";
 import { Fragment, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -143,7 +145,7 @@ export function BarnsView() {
         const barn = row.original;
         return (
           <div className="flex justify-end gap-1">
-            <Link href={`/infraestructura/jaulas?barnId=${barn.id}`}>
+            <Link href={`/configuracion/infraestructura/jaulas?barnId=${barn.id}`}>
               <Button type="button" variant="ghost" size="sm" className="h-8 text-xs">Ver mapa</Button>
             </Link>
             {isAdmin && (
@@ -179,26 +181,24 @@ export function BarnsView() {
   function clearAll() { setSearch(""); setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
 
   if (loadingMe) return null;
-  if (!me) { router.replace("/login"); return null; }
+  if (!me) return <LoginRedirect />;
   if (!farmId) return <p className="text-muted-foreground text-sm">Sin granja activa.</p>;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Galpones</h1>
-          <p className="text-muted-foreground text-sm">{barns.length} galpón{barns.length !== 1 ? "es" : ""}</p>
-        </div>
-        {isAdmin && environments.length > 0 && (
+      <PageHeader
+        title="Galpones"
+        description={<>{barns.length} galpón{barns.length !== 1 ? "es" : ""}</>}
+        actions={<>{isAdmin && environments.length > 0 && (
           <BarnDialog farmId={farmId} environments={environments} onDone={() => refetch()}>
             <Button type="button" size="sm"><Plus className="mr-1.5 size-4" /> Nuevo galpón</Button>
           </BarnDialog>
-        )}
-      </div>
+        )}</>}
+      />
 
       {environments.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Primero crea un <Link href="/infraestructura/ambientes" className="underline">ambiente</Link> para poder agregar galpones.
+          Primero crea un <Link href="/configuracion/infraestructura/ambientes" className="underline">ambiente</Link> para poder agregar galpones.
         </p>
       )}
 
@@ -231,7 +231,7 @@ export function BarnsView() {
           )}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-lg border">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (

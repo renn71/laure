@@ -13,6 +13,7 @@ export type SummaryTabPermissions = {
   observation: boolean;
   move: boolean;
   baja: boolean;
+  close: boolean;
 };
 
 export function SummaryTab({
@@ -126,10 +127,22 @@ export function SummaryTab({
           disabled={!permissions.move}
         />
         <ActionButton
+          symbol={{ ios: 'square.split.2x1.fill', android: 'call_split', web: 'call_split' }}
+          accent="#ecfccb" tint="#4d7c0f" label="Dividir lote"
+          onPress={() => onAction('split')}
+          disabled={!permissions.move}
+        />
+        <ActionButton
           symbol={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }}
           accent="#fee2e2" tint="#dc2626" label="Bajas" danger
           onPress={() => onAction('baja')}
           disabled={!permissions.baja}
+        />
+        <ActionButton
+          symbol={{ ios: 'xmark.bin.fill', android: 'inventory_2', web: 'inventory_2' }}
+          accent="#f1f5f9" tint="#475569" label="Cerrar lote" danger
+          onPress={() => onAction('close')}
+          disabled={!permissions.close}
         />
       </View>
     </>

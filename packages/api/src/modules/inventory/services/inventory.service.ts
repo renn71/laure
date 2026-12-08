@@ -4,34 +4,66 @@ import { logActivity } from "../../../lib/activity-logger.js";
 import { getActiveCycleId } from "../../reproductive-cycles/services/reproductive-cycles.service.js";
 import type { z } from "zod";
 import type { createItemSchema, updateItemSchema, createMovementSchema } from "../schemas/inventory.schema.js";
+import { applyStockDelta, checkStockLow, resolveWarehouse, setStockAbsolute } from "../../warehouses/services/stock.service.js";
+import { movementInclude } from "../../warehouses/services/movements.service.js";
+import { resolveUserWarehouse } from "../../warehouses/services/access.service.js";
+import { getInventorySettings } from "../../warehouses/services/settings.service.js";
 
-async function checkStockLow(farmId: string, itemId: string) {
-  const item = await prisma.inventoryItem.findUnique({ where: { id: itemId } });
-  if (!item || item.minStock == null) return;
-  if (item.stock <= item.minStock) {
-    await prisma.alert.create({
-      data: {
-        farmId,
-        type: "STOCK_LOW",
-        severity: item.stock === 0 ? "HIGH" : "MEDIUM",
-        message: `Stock bajo: ${item.name} — ${item.stock} ${item.unit} (mín: ${item.minStock})`,
-      },
-    });
-  }
-}
-
-export async function listItems(farmId: string, category?: string) {
+/**
+ * Insumos con su stock por almacén (`stocks`). Con `warehouseId`, `warehouseStock` es la existencia
+ * en ese almacén y se omiten los insumos sin registro allí.
+ */
+export async function listItems(farmId: string, category?: string, warehouseId?: string) {
   const where: Record<string, unknown> = { farmId };
   if (category && Object.values(InventoryCategory).includes(category as InventoryCategory)) {
     where.category = category;
   }
-  return prisma.inventoryItem.findMany({ where, orderBy: { name: "asc" } });
+  if (warehouseId) where.stocks = { some: { warehouseId } };
+  const items = await prisma.inventoryItem.findMany({
+    where,
+    include: {
+      stocks: {
+        select: { warehouseId: true, quantity: true, minStock: true, warehouse: { select: { id: true, name: true, isActive: true } } },
+        orderBy: { warehouse: { name: "asc" } },
+      },
+    },
+    orderBy: { name: "asc" },
+  });
+  if (!warehouseId) return items;
+  return items.map((i) => {
+    const row = i.stocks.find((st) => st.warehouseId === warehouseId);
+    return { ...i, warehouseStock: row?.quantity ?? 0, warehouseMinStock: row?.minStock ?? null };
+  });
 }
 
-export async function createItem(farmId: string, data: z.infer<typeof createItemSchema>) {
-  const { specs, ...rest } = data;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return prisma.inventoryItem.create({ data: { farmId, ...rest, ...(specs !== undefined ? { specs: specs as any } : {}) } });
+export async function createItem(farmId: string, data: z.infer<typeof createItemSchema>, userId?: string) {
+  const { specs, initialStock, ...rest } = data;
+  const whIds = (initialStock ?? []).map((l) => l.warehouseId);
+  if (new Set(whIds).size !== whIds.length) throw new AppError(400, "Hay almacenes repetidos en el stock inicial", "DUPLICATE_WAREHOUSE");
+
+  const itemId = await prisma.$transaction(async (tx) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const item = await tx.inventoryItem.create({ data: { farmId, ...rest, ...(specs !== undefined ? { specs: specs as any } : {}) } });
+    for (const line of initialStock ?? []) {
+      const warehouse = await resolveWarehouse(tx, farmId, line.warehouseId);
+      const balanceAfter = await applyStockDelta(tx, { farmId, warehouseId: warehouse.id, itemId: item.id, delta: line.quantity });
+      await tx.inventoryMovement.create({
+        data: {
+          farmId,
+          itemId: item.id,
+          warehouseId: warehouse.id,
+          userId: userId ?? null,
+          type: MovementType.ENTRY,
+          quantity: line.quantity,
+          balanceAfter,
+          unitCostBob: line.unitCostBob ?? null,
+          notes: "Stock inicial",
+        },
+      });
+    }
+    return item.id;
+  });
+  return prisma.inventoryItem.findUniqueOrThrow({ where: { id: itemId }, include: { stocks: true } });
 }
 
 export async function updateItem(farmId: string, id: string, data: z.infer<typeof updateItemSchema>) {
@@ -43,8 +75,15 @@ export async function updateItem(farmId: string, id: string, data: z.infer<typeo
 }
 
 export async function deleteItem(farmId: string, id: string): Promise<boolean> {
-  const existing = await prisma.inventoryItem.findFirst({ where: { id, farmId } });
+  const existing = await prisma.inventoryItem.findFirst({
+    where: { id, farmId },
+    include: { _count: { select: { movements: true, foodBags: true } } },
+  });
   if (!existing) return false;
+  if (existing._count.movements > 0 || existing._count.foodBags > 0) {
+    // El kardex y los costos de lotes dependen de sus movimientos: no se borra.
+    throw new AppError(409, "El insumo tiene movimientos registrados y no se puede borrar", "HAS_HISTORY");
+  }
   await prisma.inventoryItem.delete({ where: { id } });
   return true;
 }
@@ -54,8 +93,8 @@ export async function listMovements(farmId: string, id: string) {
   if (!existing) return null;
   return prisma.inventoryMovement.findMany({
     where: { itemId: id, farmId },
-    include: { animal: { select: { id: true, earTag: true } } },
-    orderBy: { recordedAt: "desc" },
+    include: movementInclude,
+    orderBy: [{ recordedAt: "desc" }, { createdAt: "desc" }],
     take: 200,
   });
 }
@@ -78,6 +117,7 @@ export async function listFarmTreatments(
       item: { select: { id: true, name: true, unit: true, category: true } },
       animal: { select: { id: true, earTag: true, type: true } },
       user: { select: { id: true, firstName: true, lastName: true } },
+      warehouse: { select: { id: true, name: true } },
     },
     orderBy: { recordedAt: "desc" },
     take: query.limit ?? 200,
@@ -93,7 +133,7 @@ export async function addMovement(
   const item = await prisma.inventoryItem.findFirst({ where: { id, farmId } });
   if (!item) throw new AppError(404, "Item not found");
 
-  const { type, quantity, animalId, batchId, unitCostBob, recordedAt, bagCount, weightPerBag, ...rest } = data;
+  const { type, quantity, animalId, batchId, unitCostBob, recordedAt, bagCount, weightPerBag, warehouseId, ...rest } = data;
 
   let cycleId: string | null = null;
   if (animalId) {
@@ -109,55 +149,70 @@ export async function addMovement(
     if (!batch) throw new AppError(400, "Batch not found in this farm");
   }
 
+  if (quantity <= 0 && type !== MovementType.ADJUSTMENT) {
+    throw new AppError(400, "La cantidad debe ser mayor a cero", "INVALID_QUANTITY");
+  }
+
   if (type === MovementType.BATCH_TREATMENT && !batchId) {
     throw new AppError(400, "batchId is required for batch treatment", "BATCH_ID_REQUIRED");
   }
 
-  let newStock: number;
-  if (type === MovementType.ADJUSTMENT) {
-    newStock = quantity;
-  } else if (type === MovementType.ENTRY) {
-    newStock = item.stock + quantity;
-  } else {
-    newStock = item.stock - quantity;
-    if (newStock < 0) throw new AppError(400, "Stock insuficiente");
-  }
-
+  const settings = await getInventorySettings(farmId);
   const movement = await prisma.$transaction(async (tx) => {
+    // Almacén según lo pedido o la configuración de la granja (principal / asignado al usuario), con permisos por almacén.
+    const warehouse = await resolveUserWarehouse(tx, farmId, userId, warehouseId, settings);
+
+    // ADJUSTMENT = conteo físico: `quantity` es el saldo real del almacén. El resto suma o resta.
+    let balanceAfter: number;
+    if (type === MovementType.ADJUSTMENT) {
+      await setStockAbsolute(tx, { farmId, warehouseId: warehouse.id, itemId: id, quantity });
+      balanceAfter = quantity;
+    } else {
+      const delta = type === MovementType.ENTRY ? quantity : -quantity;
+      balanceAfter = await applyStockDelta(tx, { farmId, warehouseId: warehouse.id, itemId: id, delta, allowNegative: settings.allowNegativeStock });
+    }
+
     const mov = await tx.inventoryMovement.create({
       data: {
         farmId,
         itemId: id,
+        warehouseId: warehouse.id,
         animalId: animalId ?? null,
         batchId: batchId ?? null,
         cycleId,
         userId,
         type,
         quantity,
+        balanceAfter,
         unitCostBob: unitCostBob ?? null,
         recordedAt: recordedAt ? new Date(recordedAt) : new Date(),
         ...rest,
       },
-      include: { animal: { select: { id: true, earTag: true } } },
+      include: movementInclude,
     });
-    await tx.inventoryItem.update({ where: { id }, data: { stock: newStock } });
 
     if (type === MovementType.ENTRY && item.category === InventoryCategory.FOOD && bagCount && weightPerBag) {
-      const costPerKg = unitCostBob != null && weightPerBag > 0 ? unitCostBob / weightPerBag : null;
-      const existingCount = await tx.foodBag.count({ where: { itemId: id, farmId } });
+      // El costo ingresado ya es por unidad del insumo; el costo por kg se calcula al consumir (lib/food-cost.ts).
+      const last = await tx.foodBag.findFirst({ where: { itemId: id, farmId }, orderBy: { bagNumber: "desc" }, select: { bagNumber: true } });
+      const existingCount = last?.bagNumber ?? 0;
       const bags = Array.from({ length: bagCount }, (_, i) => ({
         farmId,
         itemId: id,
+        warehouseId: warehouse.id,
         bagNumber: existingCount + i + 1,
         weightKg: weightPerBag,
       }));
       await tx.foodBag.createMany({ data: bags });
-      if (costPerKg != null && unitCostBob != null) {
-        await tx.inventoryMovement.update({
-          where: { id: mov.id },
-          data: { unitCostBob: unitCostBob / bagCount },
-        });
-      }
+    }
+
+    // Período de retiro: el lote no puede despacharse a venta hasta que se cumpla.
+    if (batchId && type === MovementType.BATCH_TREATMENT && item.withdrawalDays && item.withdrawalDays > 0) {
+      const until = new Date(mov.recordedAt);
+      until.setDate(until.getDate() + item.withdrawalDays);
+      await tx.animalBatch.updateMany({
+        where: { id: batchId, OR: [{ withdrawalUntil: null }, { withdrawalUntil: { lt: until } }] },
+        data: { withdrawalUntil: until },
+      });
     }
 
     return mov;
@@ -181,7 +236,7 @@ export async function addMovement(
     });
   }
 
-  await checkStockLow(farmId, id);
+  await checkStockLow(farmId, id, movement.warehouseId);
 
   return movement;
 }

@@ -1,0 +1,567 @@
+"use client";
+
+import { Can } from "@/components/can";
+import { PageHeader } from "@/components/ds";
+import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
+import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, Download, Plus, Trash2, Wallet } from "lucide-react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { SimpleEmpty, LoadingTable } from "@/components/ui/panel-states";
+
+import { useAuth } from "@/hooks/use-auth";
+import { listInventory } from "@/features/inventory/lib/api";
+import {
+  cancelPurchase, createPurchase, downloadCsv, listCashAccounts, listPurchases, listSuppliers, payPurchase,
+} from "../lib/api";
+import { bob, dateInputToIso, monthStartInput, shortDate, todayInput } from "../lib/format";
+import {
+  PAYMENT_METHOD_LABELS, PURCHASE_CATEGORY_LABELS, TERMS_LABELS,
+  type PaymentMethod, type PaymentTerms, type Purchase, type PurchaseCategory,
+} from "../types";
+
+const CATEGORIES = Object.keys(PURCHASE_CATEGORY_LABELS) as PurchaseCategory[];
+const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
+
+type LineDraft = {
+  itemId: string;
+  description: string;
+  quantity: string;
+  unit: string;
+  unitCostBob: string;
+  bagWeightKg: string;
+};
+
+const EMPTY_LINE: LineDraft = { itemId: "", description: "", quantity: "1", unit: "u", unitCostBob: "0", bagWeightKg: "" };
+
+export function PurchasesPage() {
+  const { user } = useAuth();
+  const farmId = user?.activeFarmId ?? "";
+  const qc = useQueryClient();
+
+  const [from, setFrom] = useState(monthStartInput());
+  const [to, setTo] = useState(todayInput());
+  const [open, setOpen] = useState(false);
+  const [payTarget, setPayTarget] = useState<Purchase | null>(null);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("TRANSFER");
+  const [payReference, setPayReference] = useState("");
+
+  const [supplierId, setSupplierId] = useState("");
+  const [category, setCategory] = useState<PurchaseCategory>("FEED");
+  const [purchasedAt, setPurchasedAt] = useState(todayInput());
+  const [terms, setTerms] = useState<PaymentTerms>("CASH");
+  const [creditDays, setCreditDays] = useState("30");
+  const [installmentCount, setInstallmentCount] = useState("1");
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [invoiceAuthCode, setInvoiceAuthCode] = useState("");
+  const [invoiceNonTaxable, setInvoiceNonTaxable] = useState("");
+  const [cashAccountId, setCashAccountId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [discountBob, setDiscountBob] = useState("0");
+  const [taxBob, setTaxBob] = useState("0");
+  const [notes, setNotes] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
+  const { active: warehouses, defaultWarehouse } = useWarehouses(farmId);
+  const [lines, setLines] = useState<LineDraft[]>([{ ...EMPTY_LINE }]);
+
+  const fromIso = dateInputToIso(from);
+  const toIso = dateInputToIso(to, true);
+
+  const { data: purchases = [], isLoading } = useQuery({
+    queryKey: ["finance", "purchases", farmId, fromIso, toIso],
+    queryFn: () => listPurchases(farmId, { from: fromIso, to: toIso }),
+    enabled: Boolean(farmId),
+  });
+
+  const { data: suppliers = [] } = useQuery({
+    queryKey: ["finance", "suppliers", farmId],
+    queryFn: () => listSuppliers(farmId),
+    enabled: Boolean(farmId),
+  });
+
+  const { data: accounts = [] } = useQuery({
+    queryKey: ["finance", "cash-accounts", farmId],
+    queryFn: () => listCashAccounts(farmId),
+    enabled: Boolean(farmId),
+  });
+
+  const { data: items = [] } = useQuery({
+    queryKey: ["inventory", "items", farmId],
+    queryFn: () => listInventory(farmId),
+    enabled: Boolean(farmId),
+  });
+
+  const subtotal = useMemo(
+    () => lines.reduce((acc, l) => acc + (Number(l.quantity) || 0) * (Number(l.unitCostBob) || 0), 0),
+    [lines],
+  );
+  const total = subtotal - (Number(discountBob) || 0) + (Number(taxBob) || 0);
+
+  function resetForm() {
+    setSupplierId("");
+    setCategory("FEED");
+    setPurchasedAt(todayInput());
+    setTerms("CASH");
+    setCreditDays("30");
+    setInstallmentCount("1");
+    setInvoiceNumber("");
+    setInvoiceAuthCode("");
+    setInvoiceNonTaxable("");
+    setCashAccountId("");
+    setDiscountBob("0");
+    setTaxBob("0");
+    setNotes("");
+    setLines([{ ...EMPTY_LINE }]);
+  }
+
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ["finance"] });
+    void qc.invalidateQueries({ queryKey: ["inventory"] });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createPurchase(farmId, {
+        supplierId,
+        category,
+        purchasedAt: dateInputToIso(purchasedAt),
+        invoiceNumber: invoiceNumber.trim() || undefined,
+        invoiceAuthCode: invoiceNumber.trim() ? invoiceAuthCode.trim() || undefined : undefined,
+        invoiceNonTaxableBob: invoiceNumber.trim() ? Number(invoiceNonTaxable) || 0 : 0,
+        terms,
+        creditDays: terms === "CREDIT" ? Number(creditDays) || 0 : 0,
+        installmentCount: terms === "CREDIT" ? Number(installmentCount) || 1 : 1,
+        discountBob: Number(discountBob) || 0,
+        taxBob: Number(taxBob) || 0,
+        cashAccountId: terms === "CASH" ? cashAccountId || undefined : undefined,
+        paymentMethod,
+        warehouseId: warehouseId || defaultWarehouse?.id || undefined,
+        notes: notes.trim() || undefined,
+        lines: lines.map((l) => ({
+          itemId: l.itemId || undefined,
+          description: l.description.trim(),
+          quantity: Number(l.quantity) || 0,
+          unit: l.unit || "u",
+          unitCostBob: Number(l.unitCostBob) || 0,
+          bagWeightKg: l.bagWeightKg ? Number(l.bagWeightKg) : undefined,
+        })),
+      }),
+    onSuccess: () => {
+      toast.success("Compra registrada");
+      setOpen(false);
+      resetForm();
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const payMutation = useMutation({
+    mutationFn: () =>
+      payPurchase(farmId, payTarget!.id, {
+        amountBob: Number(payAmount),
+        paymentMethod: payMethod,
+        paymentReference: payReference.trim() || undefined,
+      }),
+    onSuccess: () => {
+      toast.success("Pago registrado");
+      setPayTarget(null);
+      setPayAmount("");
+      setPayReference("");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => cancelPurchase(farmId, id),
+    onSuccess: () => {
+      toast.success("Compra anulada");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const canSave =
+    Boolean(supplierId) &&
+    lines.length > 0 &&
+    lines.every((l) => l.description.trim() && Number(l.quantity) > 0) &&
+    total > 0;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Compras"
+        description="Al contado descuenta caja; a crédito genera cuotas por pagar. El stock se actualiza solo."
+        actions={<><div className="space-y-1">
+            <Label className="text-xs">Desde</Label>
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">Hasta</Label>
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => downloadCsv(farmId, "purchases", { from: fromIso, to: toIso }).catch((e: Error) => toast.error(e.message))}
+          >
+            <Download className="size-3.5" />
+            CSV
+          </Button>
+          <Can permission={"finance.manage"}><Button onClick={() => setOpen(true)}>
+            <Plus className="size-3.5" />
+            Nueva compra
+          </Button></Can></>}
+      />
+
+      {isLoading ? (
+        <LoadingTable />
+      ) : purchases.length === 0 ? (
+        <SimpleEmpty title="Sin compras" description="No hay compras registradas en el periodo." />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Proveedor</TableHead>
+              <TableHead>Categoría</TableHead>
+              <TableHead>Documento</TableHead>
+              <TableHead>Condición</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Saldo</TableHead>
+              <TableHead className="w-24" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {purchases.map((p) => {
+              const saldo = p.totalBob - p.paidBob;
+              return (
+                <TableRow key={p.id} className={p.status === "CANCELLED" ? "opacity-50" : ""}>
+                  <TableCell>{shortDate(p.purchasedAt)}</TableCell>
+                  <TableCell className="font-medium">{p.supplier.name}</TableCell>
+                  <TableCell>{PURCHASE_CATEGORY_LABELS[p.category]}</TableCell>
+                  <TableCell>{p.invoiceNumber ?? p.documentNumber ?? "—"}</TableCell>
+                  <TableCell>
+                    <Badge variant={p.terms === "CREDIT" ? "secondary" : "outline"}>{TERMS_LABELS[p.terms]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{bob(p.totalBob)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {saldo > 0.01 ? <span className="text-destructive">{bob(saldo)}</span> : <Badge variant="success">Pagada</Badge>}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {p.status !== "CANCELLED" && saldo > 0.01 && (
+                      <Button variant="ghost" size="icon" onClick={() => { setPayTarget(p); setPayAmount(String(saldo.toFixed(2))); }} aria-label="Pagar">
+                        <Wallet className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {p.status !== "CANCELLED" && (
+                      <Button variant="ghost" size="icon" onClick={() => cancelMutation.mutate(p.id)} aria-label="Anular">
+                        <Ban className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+
+      {/* Alta de compra */}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Nueva compra</DialogTitle>
+            <DialogDescription>
+              Las líneas ligadas a un insumo suman stock. Indique kg por bolsa para generar bolsas de alimento.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Proveedor *</Label>
+              <Select value={supplierId} onValueChange={setSupplierId}>
+                <SelectTrigger><SelectValue placeholder="Seleccione…" /></SelectTrigger>
+                <SelectContent>
+                  {suppliers.filter((s) => s.isActive).map((s) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Categoría</Label>
+              <Select value={category} onValueChange={(v) => setCategory(v as PurchaseCategory)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{PURCHASE_CATEGORY_LABELS[c]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Fecha</Label>
+              <Input type="date" value={purchasedAt} onChange={(e) => setPurchasedAt(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Nº de factura</Label>
+              <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="Vacío si no hay factura" />
+            </div>
+            {invoiceNumber.trim() && (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Código de autorización / CUF</Label>
+                  <Input value={invoiceAuthCode} onChange={(e) => setInvoiceAuthCode(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>No sujeto a crédito fiscal (Bs)</Label>
+                  <Input type="number" min={0} step="0.01" value={invoiceNonTaxable} onChange={(e) => setInvoiceNonTaxable(e.target.value)} placeholder="ICE, tasas, exentos" />
+                </div>
+              </>
+            )}
+            <div className="space-y-1.5">
+              <Label>Condición</Label>
+              <Select value={terms} onValueChange={(v) => setTerms(v as PaymentTerms)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CASH">Contado</SelectItem>
+                  <SelectItem value="CREDIT">Crédito</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {terms === "CREDIT" ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Días de crédito</Label>
+                  <Input type="number" min={0} value={creditDays} onChange={(e) => setCreditDays(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Nº de cuotas</Label>
+                  <Input type="number" min={1} max={36} value={installmentCount} onChange={(e) => setInstallmentCount(e.target.value)} />
+                </div>
+                {warehouses.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <Label>Ingresa al almacén</Label>
+                    <WarehouseSelect warehouses={warehouses} value={warehouseId || defaultWarehouse?.id || ""} onChange={setWarehouseId} />
+                  </div>
+                ) : <div />}
+              </>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Cuenta de pago</Label>
+                  <Select value={cashAccountId} onValueChange={setCashAccountId}>
+                    <SelectTrigger><SelectValue placeholder="Predeterminada" /></SelectTrigger>
+                    <SelectContent>
+                      {accounts.filter((a) => a.isActive).map((a) => (
+                        <SelectItem key={a.id} value={a.id}>{a.name} · {bob(a.balanceBob)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Forma de pago</Label>
+                  <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {METHODS.map((m) => <SelectItem key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {warehouses.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <Label>Ingresa al almacén</Label>
+                    <WarehouseSelect warehouses={warehouses} value={warehouseId || defaultWarehouse?.id || ""} onChange={setWarehouseId} />
+                  </div>
+                ) : <div />}
+              </>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Detalle</Label>
+              <Button variant="outline" size="sm" onClick={() => setLines([...lines, { ...EMPTY_LINE }])}>
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Línea
+              </Button>
+            </div>
+            <div className="space-y-2">
+              {lines.map((line, i) => (
+                <div key={i} className="grid gap-2 rounded-md border p-2 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
+                    <Select
+                      value={line.itemId || "none"}
+                      onValueChange={(v) => {
+                        const item = items.find((it) => it.id === v);
+                        const next = [...lines];
+                        next[i] = {
+                          ...line,
+                          itemId: v === "none" ? "" : v,
+                          description: item ? item.name : line.description,
+                          unit: item ? item.unit : line.unit,
+                        };
+                        setLines(next);
+                      }}
+                    >
+                      <SelectTrigger><SelectValue placeholder="Insumo" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sin insumo (gasto directo)</SelectItem>
+                        {items.map((it) => <SelectItem key={it.id} value={it.id}>{it.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Input
+                    className="sm:col-span-3"
+                    placeholder="Descripción"
+                    value={line.description}
+                    onChange={(e) => {
+                      const next = [...lines];
+                      next[i] = { ...line, description: e.target.value };
+                      setLines(next);
+                    }}
+                  />
+                  <Input
+                    className="sm:col-span-1"
+                    type="number"
+                    min={0}
+                    placeholder="Cant."
+                    value={line.quantity}
+                    onChange={(e) => {
+                      const next = [...lines];
+                      next[i] = { ...line, quantity: e.target.value };
+                      setLines(next);
+                    }}
+                  />
+                  <Input
+                    className="sm:col-span-1"
+                    placeholder="Unid."
+                    value={line.unit}
+                    onChange={(e) => {
+                      const next = [...lines];
+                      next[i] = { ...line, unit: e.target.value };
+                      setLines(next);
+                    }}
+                  />
+                  <Input
+                    className="sm:col-span-2"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="Costo unit."
+                    value={line.unitCostBob}
+                    onChange={(e) => {
+                      const next = [...lines];
+                      next[i] = { ...line, unitCostBob: e.target.value };
+                      setLines(next);
+                    }}
+                  />
+                  <Input
+                    className="sm:col-span-1"
+                    type="number"
+                    min={0}
+                    placeholder="kg/bolsa"
+                    value={line.bagWeightKg}
+                    onChange={(e) => {
+                      const next = [...lines];
+                      next[i] = { ...line, bagWeightKg: e.target.value };
+                      setLines(next);
+                    }}
+                  />
+                  <div className="flex items-center justify-end sm:col-span-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setLines(lines.filter((_, idx) => idx !== i))}
+                      disabled={lines.length === 1}
+                      aria-label="Quitar línea"
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>Descuento</Label>
+              <Input type="number" min={0} step="0.01" value={discountBob} onChange={(e) => setDiscountBob(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Impuestos</Label>
+              <Input type="number" min={0} step="0.01" value={taxBob} onChange={(e) => setTaxBob(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Total</Label>
+              <div className="flex h-10 items-center rounded-md border bg-muted px-3 text-sm font-semibold tabular-nums">
+                {bob(total)}
+              </div>
+            </div>
+            <div className="space-y-1.5 sm:col-span-3">
+              <Label>Notas</Label>
+              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button onClick={() => createMutation.mutate()} disabled={!canSave || createMutation.isPending}>
+              Registrar compra
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pago a proveedor */}
+      <Dialog open={Boolean(payTarget)} onOpenChange={(v) => !v && setPayTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Pagar a {payTarget?.supplier.name}</DialogTitle>
+            <DialogDescription>
+              Saldo pendiente: {bob((payTarget?.totalBob ?? 0) - (payTarget?.paidBob ?? 0))}. El pago se imputa a las cuotas más antiguas.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="space-y-1.5">
+              <Label>Monto</Label>
+              <Input type="number" min={0} step="0.01" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Forma de pago</Label>
+              <Select value={payMethod} onValueChange={(v) => setPayMethod(v as PaymentMethod)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {METHODS.map((m) => <SelectItem key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Referencia</Label>
+              <Input value={payReference} onChange={(e) => setPayReference(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPayTarget(null)}>Cancelar</Button>
+            <Button onClick={() => payMutation.mutate()} disabled={!Number(payAmount) || payMutation.isPending}>
+              Registrar pago
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

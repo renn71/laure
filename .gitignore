@@ -38,3 +38,6 @@ packages/web/out/
 *.tsbuildinfo
 coverage/
 .vercel
+
+# respaldos locales de base de datos
+backups/

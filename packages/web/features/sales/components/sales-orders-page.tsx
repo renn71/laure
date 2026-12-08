@@ -1,11 +1,14 @@
 ﻿"use client";
 
+import { Can } from "@/components/can";
+import { PageHeader } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LayoutGrid, List, Plus, Search, ShoppingCart, SlidersHorizontal, X,
 } from "lucide-react";
@@ -24,7 +27,8 @@ import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
 
 import { useAuth } from "@/hooks/use-auth";
-import { listSalesOrders } from "../lib/api";
+import { cancelSalesOrder, listSalesOrders } from "../lib/api";
+import { OrderDetailDialog } from "./order-detail-dialog";
 import {
   ORDER_STATUS_LABELS, PAYMENT_TRIGGER_LABELS,
   type PaymentTrigger, type SalesOrder, type SalesOrderStatus,
@@ -105,12 +109,43 @@ function OrderCard({ order }: { order: SalesOrder }) {
   );
 }
 
+/** Solo se puede cancelar un pedido que aún no tiene despachos. */
+function canCancel(order: SalesOrder) {
+  return (order.status === "DRAFT" || order.status === "CONFIRMED") && (order.executions?.length ?? 0) === 0;
+}
+
+function CancelOrderButton({ order, farmId }: { order: SalesOrder; farmId: string }) {
+  const qc = useQueryClient();
+  const mut = useMutation({
+    mutationFn: () => cancelSalesOrder(farmId, order.id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sales-orders", farmId] });
+      toast.success("Pedido cancelado");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="text-destructive"
+      disabled={mut.isPending}
+      onClick={() => {
+        if (window.confirm("¿Cancelar este pedido? Esta acción no se puede deshacer.")) mut.mutate();
+      }}
+    >
+      Cancelar
+    </Button>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export function SalesOrdersPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [detailOrder, setDetailOrder] = useState<SalesOrder | null>(null);
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -172,15 +207,19 @@ export function SalesOrdersPage() {
     },
     {
       id: "actions", header: "", enableSorting: false,
-      cell: ({ row }) => canDispatch(row.original.status) && (
-        <div className="flex justify-end">
-          <Button size="sm" asChild>
-            <Link href={`/ventas/despachos?orderId=${row.original.id}`}>Despachar</Link>
-          </Button>
+      cell: ({ row }) => (
+        <div className="flex justify-end gap-1">
+          <Button size="sm" variant="outline" onClick={() => setDetailOrder(row.original)}>Ver</Button>
+          {canDispatch(row.original.status) && (
+            <Button size="sm" asChild>
+              <Link href={`/ventas/despachos?orderId=${row.original.id}`}>Despachar</Link>
+            </Button>
+          )}
+          {canCancel(row.original) && <CancelOrderButton order={row.original} farmId={farmId} />}
         </div>
       ),
     },
-  ], []);
+  ], [farmId]);
 
   const table = useReactTable({
     data: filtered, columns,
@@ -201,15 +240,13 @@ export function SalesOrdersPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Pedidos de venta</h1>
-          <p className="text-sm text-muted-foreground">Negociación comercial antes del despacho</p>
-        </div>
-        <Button onClick={() => setWizardOpen(true)}>
-          <Plus className="h-4 w-4 mr-1" /> Nuevo pedido
-        </Button>
-      </div>
+      <PageHeader
+        title="Pedidos de venta"
+        description="Negociación comercial antes del despacho"
+        actions={<Can permission={"sales.create"}><Button onClick={() => setWizardOpen(true)}>
+          <Plus className="size-3.5" /> Nuevo pedido
+        </Button></Can>}
+      />
 
       {/* Toolbar */}
       <div className="flex items-center gap-2">
@@ -253,10 +290,10 @@ export function SalesOrdersPage() {
           description="Crea el primer pedido de venta para negociar con un cliente antes del despacho."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={<Button onClick={() => setWizardOpen(true)}><Plus className="h-4 w-4 mr-1" /> Nuevo pedido</Button>}
+          action={<Button onClick={() => setWizardOpen(true)}><Plus className="size-3.5" /> Nuevo pedido</Button>}
         />
       ) : viewMode === "table" ? (
-        <div className="rounded-md border overflow-x-auto">
+        <div className="overflow-x-auto rounded-lg border">
           <Table className="min-w-[800px]">
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (
@@ -324,6 +361,7 @@ export function SalesOrdersPage() {
       </Drawer>
 
       <NewOrderWizard open={wizardOpen} onOpenChange={setWizardOpen} farmId={farmId} />
+      {detailOrder && <OrderDetailDialog order={detailOrder} farmId={farmId} onClose={() => setDetailOrder(null)} />}
     </div>
   );
 }

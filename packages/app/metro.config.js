@@ -30,4 +30,23 @@ config.resolver.blockList = [
   new RegExp(`${workspaceRoot.replace(/\\/g, '\\\\')}\\\\packages\\\\web\\\\.next\\\\.*`),
 ];
 
+// The web package pins other versions of react / three / r3f that pnpm hoists to the
+// workspace root, while the app's own copies live in packages/app/node_modules. Packages at
+// the root (react-native, r3f's deps…) would otherwise resolve the root copy and the bundle
+// would carry two Reacts ("Invalid hook call") or two threes. Force every import of these
+// singletons to resolve as if it came from the app.
+const SINGLETONS = ['react', 'react-dom', 'three', '@react-three/fiber'];
+const appOrigin = path.join(projectRoot, 'package.json');
+const isSingleton = (name) =>
+  SINGLETONS.some((s) => name === s || name.startsWith(`${s}/`));
+
+const upstreamResolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const resolve = upstreamResolve ?? context.resolveRequest;
+  if (isSingleton(moduleName)) {
+    return resolve({ ...context, originModulePath: appOrigin }, moduleName, platform);
+  }
+  return resolve(context, moduleName, platform);
+};
+
 module.exports = withNativeWind(config, { input: './src/global.css' });

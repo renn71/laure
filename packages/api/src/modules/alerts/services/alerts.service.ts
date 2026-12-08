@@ -1,4 +1,4 @@
-import { prisma, AlertType, AlertSeverity, CycleStatus } from "@greeet/database";
+import { prisma, AlertType, AlertSeverity, AnimalType, BatchStatus, CycleStatus, EnvironmentType } from "@greeet/database";
 
 const penLocationSel = {
   id: true,
@@ -12,10 +12,31 @@ const animSel = {
   select: { id: true, earTag: true, penId: true, pen: { select: penLocationSel } },
 } as const;
 
+/** Peso promedio (kg) desde el cual un lote de engorde se avisa como listo para vender (flujo estándar: 110-130 kg). */
+const READY_FOR_SALE_WEIGHT_KG = 100;
+
+/** Días sin servicio (tras destete/fallo/alta) antes de avisar que la madre está vacía. */
+const IDLE_MOTHER_DAYS = 7;
+
+/** Estancia máxima estándar por sección (flujo estándar Bolivia + margen), en días. */
+const MAX_STAY_DAYS: Partial<Record<EnvironmentType, number>> = {
+  NURSERY: 35,
+  REARING: 60,
+  FINISHING: 90,
+};
+
+export type NewAlert = { id: string; type: AlertType; severity: AlertSeverity; message: string };
+
 // ── Auto-generation ───────────────────────────────────────────────────────────
 
-async function generateAlerts(farmId: string): Promise<void> {
+export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   const now = new Date();
+  const created: NewAlert[] = [];
+  const createAlert = async (args: Parameters<typeof prisma.alert.create>[0]) => {
+    const a = await prisma.alert.create(args);
+    created.push({ id: a.id, type: a.type, severity: a.severity, message: a.message });
+    return a;
+  };
 
   // 1. PARTO_INMINENTE: gestating cycles with expectedFarrowDate ≤ today+5d
   const soon = new Date(now);
@@ -38,7 +59,7 @@ async function generateAlerts(farmId: string): Promise<void> {
       where: { farmId, type: AlertType.PARTO_INMINENTE, animalId: c.motherAnimalId, isRead: false },
     });
     if (!existing) {
-      await prisma.alert.create({
+      await createAlert({
         data: {
           farmId,
           type: AlertType.PARTO_INMINENTE,
@@ -73,7 +94,7 @@ async function generateAlerts(farmId: string): Promise<void> {
       where: { farmId, type: AlertType.DESTETE_URGENTE, animalId: c.motherAnimalId, isRead: false },
     });
     if (!existing) {
-      await prisma.alert.create({
+      await createAlert({
         data: {
           farmId,
           type: AlertType.DESTETE_URGENTE,
@@ -85,24 +106,65 @@ async function generateAlerts(farmId: string): Promise<void> {
     }
   }
 
-  // 3. STOCK_LOW: inventory items where currentStock <= minStock
+  // 3. LOTE_LISTO: lotes en engorde que alcanzaron el peso mínimo de venta
+  const readyBatches = await prisma.animalBatch.findMany({
+    where: {
+      farmId,
+      status: BatchStatus.ACTIVE,
+      currentQuantity: { gt: 0 },
+      penId: { not: null },
+      avgCurrentWeightKg: { gte: READY_FOR_SALE_WEIGHT_KG },
+      environment: { type: EnvironmentType.FINISHING },
+    },
+    select: { code: true, penId: true, currentQuantity: true, avgCurrentWeightKg: true },
+  });
+
+  for (const b of readyBatches) {
+    const existing = await prisma.alert.findFirst({
+      where: { farmId, type: AlertType.LOTE_LISTO, penId: b.penId, isRead: false },
+    });
+    if (!existing) {
+      await createAlert({
+        data: {
+          farmId,
+          type: AlertType.LOTE_LISTO,
+          severity: AlertSeverity.LOW,
+          penId: b.penId,
+          message: `Lote ${b.code} listo para venta: ${b.currentQuantity} cabezas, ${b.avgCurrentWeightKg?.toFixed(1)} kg promedio`,
+        },
+      });
+    }
+  }
+
+  const readyPenIds = readyBatches.map((b) => b.penId!);
+  await prisma.alert.updateMany({
+    where: {
+      farmId,
+      type: AlertType.LOTE_LISTO,
+      isRead: false,
+      ...(readyPenIds.length > 0 ? { penId: { notIn: readyPenIds } } : {}),
+    },
+    data: { isRead: true, resolvedAt: now },
+  });
+
+  // 4. STOCK_LOW: inventory items where currentStock <= minStock
   const lowItems = await prisma.inventoryItem.findMany({
     where: { farmId, minStock: { not: null } },
-    select: { id: true, name: true, currentStock: true, minStock: true },
+    select: { id: true, name: true, stock: true, minStock: true },
   });
 
   for (const item of lowItems) {
-    if (item.minStock !== null && item.currentStock <= item.minStock) {
+    if (item.minStock !== null && item.stock <= item.minStock) {
       const existing = await prisma.alert.findFirst({
         where: { farmId, type: AlertType.STOCK_LOW, message: { contains: item.name }, isRead: false },
       });
       if (!existing) {
-        await prisma.alert.create({
+        await createAlert({
           data: {
             farmId,
             type: AlertType.STOCK_LOW,
-            severity: item.currentStock === 0 ? AlertSeverity.HIGH : AlertSeverity.MEDIUM,
-            message: `${item.name}: stock bajo (${item.currentStock} restantes, mínimo ${item.minStock})`,
+            severity: item.stock === 0 ? AlertSeverity.HIGH : AlertSeverity.MEDIUM,
+            message: `${item.name}: stock bajo (${item.stock} restantes, mínimo ${item.minStock})`,
           },
         });
       }
@@ -136,6 +198,104 @@ async function generateAlerts(farmId: string): Promise<void> {
     },
     data: { isRead: true, resolvedAt: now },
   });
+
+  // 5. MADRE_VACIA: madres vivas sin ciclo productivo (días no productivos)
+  const dayMs = 86400000;
+  const mothers = await prisma.animal.findMany({
+    where: { farmId, type: AnimalType.MOTHER, status: "ALIVE" },
+    select: {
+      id: true,
+      earTag: true,
+      createdAt: true,
+      penId: true,
+      pen: { select: { barn: { select: { environment: { select: { type: true } } } } } },
+      reproductiveCycles: {
+        orderBy: { cycleNumber: "desc" },
+        take: 1,
+        select: { status: true, createdAt: true, weaningDate: true, updatedAt: true, serviceDate: true, failureDate: true },
+      },
+    },
+  });
+
+  const idleMotherIds: string[] = [];
+  for (const m of mothers) {
+    if (m.pen?.barn.environment.type === EnvironmentType.QUARANTINE) continue;
+    const last = m.reproductiveCycles[0];
+    let idleSince: Date | null = null;
+    if (!last) idleSince = m.createdAt;
+    else if (last.status === CycleStatus.WEANED) idleSince = last.weaningDate ?? last.updatedAt;
+    else if (last.status === CycleStatus.FAILED) idleSince = last.failureDate ?? last.updatedAt;
+    else if (last.status === CycleStatus.OPEN && !last.serviceDate) idleSince = last.createdAt;
+    if (!idleSince) continue;
+    const idleDays = Math.floor((now.getTime() - idleSince.getTime()) / dayMs);
+    if (idleDays < IDLE_MOTHER_DAYS) continue;
+
+    idleMotherIds.push(m.id);
+    const existing = await prisma.alert.findFirst({
+      where: { farmId, type: AlertType.MADRE_VACIA, animalId: m.id, isRead: false },
+    });
+    if (!existing) {
+      await createAlert({
+        data: {
+          farmId,
+          type: AlertType.MADRE_VACIA,
+          severity: idleDays >= 21 ? AlertSeverity.MEDIUM : AlertSeverity.LOW,
+          animalId: m.id,
+          penId: m.penId,
+          message: `Madre ${m.earTag} sin servicio hace ${idleDays} días — programar servicio`,
+        },
+      });
+    }
+  }
+  await prisma.alert.updateMany({
+    where: {
+      farmId,
+      type: AlertType.MADRE_VACIA,
+      isRead: false,
+      ...(idleMotherIds.length > 0 ? { animalId: { notIn: idleMotherIds } } : {}),
+    },
+    data: { isRead: true, resolvedAt: now },
+  });
+
+  // 6. LOTE_ESTANCIA: lote que superó el tiempo estándar en su sección
+  const activeBatches = await prisma.animalBatch.findMany({
+    where: { farmId, status: BatchStatus.ACTIVE, currentQuantity: { gt: 0 } },
+    select: { id: true, code: true, entryDate: true, penId: true, environment: { select: { type: true } } },
+  });
+  const overstayCodes: string[] = [];
+  for (const b of activeBatches) {
+    const limit = MAX_STAY_DAYS[b.environment.type];
+    if (!limit) continue;
+    const days = Math.floor((now.getTime() - b.entryDate.getTime()) / dayMs);
+    if (days <= limit) continue;
+    overstayCodes.push(b.code);
+    const existing = await prisma.alert.findFirst({
+      where: { farmId, type: AlertType.LOTE_ESTANCIA, message: { startsWith: `Lote ${b.code} ` }, isRead: false },
+    });
+    if (!existing) {
+      await createAlert({
+        data: {
+          farmId,
+          type: AlertType.LOTE_ESTANCIA,
+          severity: days > limit + 14 ? AlertSeverity.MEDIUM : AlertSeverity.LOW,
+          penId: b.penId,
+          message: `Lote ${b.code} lleva ${days} días en la sección (estándar ${limit}) — transferir o vender`,
+        },
+      });
+    }
+  }
+  const staleStay = await prisma.alert.findMany({
+    where: { farmId, type: AlertType.LOTE_ESTANCIA, isRead: false },
+    select: { id: true, message: true },
+  });
+  const staleIds = staleStay
+    .filter((a) => !overstayCodes.some((c) => a.message.startsWith(`Lote ${c} `)))
+    .map((a) => a.id);
+  if (staleIds.length > 0) {
+    await prisma.alert.updateMany({ where: { id: { in: staleIds } }, data: { isRead: true, resolvedAt: now } });
+  }
+
+  return created;
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────

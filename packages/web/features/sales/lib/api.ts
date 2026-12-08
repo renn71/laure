@@ -1,20 +1,10 @@
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readJson as json } from "@/lib/api";
 import type { BatchMarginRow, CostReference, Customer, CustomerType, PaymentMethod, ReceivableRow, SaleExecution, SalesOrder } from "../types";
 
 function url(farmId: string, path: string) {
   return `/farms/${farmId}${path}`;
 }
 
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const j = await res.json().catch(() => ({}));
-    const body = j as { error?: string; message?: string; code?: string };
-    const msg = body.message ?? body.error ?? `HTTP ${res.status}`;
-    throw new Error(msg);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
-}
 
 export async function listCustomers(farmId: string): Promise<Customer[]> {
   return json(await apiFetch(url(farmId, "/customers")));
@@ -106,4 +96,8 @@ export async function getBatchMarginReport(farmId: string, from?: string, to?: s
   if (to) qs.set("to", to);
   const q = qs.toString();
   return json(await apiFetch(url(farmId, `/reports/batch-margin${q ? `?${q}` : ""}`)));
+}
+
+export async function voidExecution(farmId: string, executionId: string, reason: string) {
+  return json(await apiFetch(url(farmId, `/sale-executions/${executionId}/void`), { method: "POST", json: { reason } }));
 }

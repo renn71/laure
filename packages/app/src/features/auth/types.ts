@@ -13,6 +13,14 @@ export type MembershipDto = {
   isActive: boolean;
 };
 
+/** Módulos y permisos efectivos en la granja activa (suma de los roles del usuario). */
+export type SessionAccess = {
+  isAdmin: boolean;
+  modules: string[];
+  permissions: string[];
+  roles: { id: string; name: string }[];
+};
+
 export type SessionUser = {
   id: string;
   email: string;
@@ -22,6 +30,7 @@ export type SessionUser = {
   activeFarmId: string | null;
   activeFarm: { id: string; name: string } | null;
   memberships: MembershipDto[];
+  access?: SessionAccess | null;
 };
 
 export type LoginSuccess = {

@@ -9,7 +9,8 @@ export function useAuth() {
     queryKey: ["auth", "me"],
     queryFn: fetchMe,
     retry: false,
-    staleTime: 5 * 60 * 1000,
+    // Corto: los permisos pueden cambiar (roles o módulos) y el menú debe reflejarlo pronto.
+    staleTime: 60 * 1000,
   });
 
   function logout() {

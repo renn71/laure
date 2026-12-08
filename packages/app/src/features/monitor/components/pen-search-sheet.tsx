@@ -10,6 +10,7 @@ import { Icon } from '@/common/components/icon';
 import { Spacing, StatusColors } from '@/common/constants/theme';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useBackToClose } from '@/common/hooks/use-back-to-close';
 import { getMotherCycleLabel, getMotherStyleKey } from '../lib/cycle-utils';
 import { searchBatches, searchMothers } from '../lib/api';
 import type { AnimalRow, BatchRow, EnvironmentType } from '../types';
@@ -63,6 +64,7 @@ export function PenSearchSheet({
   onJump: (target: SearchJumpTarget) => void;
 }) {
   const ref = useRef<BottomSheet>(null);
+  useBackToClose(onClose);
   const snapPoints = useMemo(() => ['70%'], []);
 
   const backdrop = useCallback(
@@ -149,9 +151,9 @@ export function PenSearchSheet({
         {loading ? (
           <ActivityIndicator size="large" color="#94a3b8" style={{ marginVertical: Spacing.five }} />
         ) : searchError ? (
-          <Text style={s.emptyText}>No se pudo buscar. Intentá de nuevo.</Text>
+          <Text style={s.emptyText}>No se pudo buscar. Intenta de nuevo.</Text>
         ) : !hasQuery ? (
-          <Text style={s.emptyText}>Escribí al menos 2 caracteres para buscar.</Text>
+          <Text style={s.emptyText}>Escribe al menos 2 caracteres para buscar.</Text>
         ) : !hasResults ? (
           <Text style={s.emptyText}>Sin resultados para &quot;{query.trim()}&quot;.</Text>
         ) : (

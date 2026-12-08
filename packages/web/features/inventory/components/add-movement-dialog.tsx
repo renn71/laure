@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackagePlus } from "lucide-react";
@@ -12,15 +13,38 @@ import {
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listAnimals } from "@/features/animals/lib/api";
+import { useInventoryContext, useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
+import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import { MOVEMENT_TYPES, MOVEMENT_TYPE_LABELS } from "../types";
 import type { InventoryItem, MovementType } from "../types";
 import { addMovement } from "../lib/api";
 
-type Props = { farmId: string; item: InventoryItem; isAdmin: boolean };
+type Props = {
+  farmId: string;
+  item: InventoryItem;
+  isAdmin: boolean;
+  /** Almacén preseleccionado (por defecto, el principal). */
+  warehouseId?: string;
+  /** Modo controlado: sin botón propio, lo abre el padre. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
 
-export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
+export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialWarehouseId, open: controlledOpen, onOpenChange }: Props) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : innerOpen;
+  const setOpen = (v: boolean) => { if (controlled) onOpenChange?.(v); else setInnerOpen(v); };
+
+  const { active, defaultWarehouse } = useWarehouses(farmId);
+  const { context } = useInventoryContext(farmId);
+  // Con permisos por almacén solo se ofrecen los almacenes asignados al usuario.
+  const warehouses = context?.restricted ? active.filter((w) => context.warehouses.some((c) => c.id === w.id)) : active;
+  const [pickedWarehouse, setPickedWarehouse] = useState(initialWarehouseId ?? "");
+  const fallbackId = context?.preferredWarehouseId ?? defaultWarehouse?.id ?? "";
+  const warehouseId = (pickedWarehouse && warehouses.some((w) => w.id === pickedWarehouse) ? pickedWarehouse : "") || fallbackId;
+  const warehouseStock = item.stocks?.find((st) => st.warehouseId === warehouseId)?.quantity ?? (item.stocks ? 0 : item.stock);
 
   const [type, setType] = useState<MovementType>("ENTRY");
   const [quantity, setQuantity] = useState("");
@@ -54,10 +78,14 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
         ...(item.category === "FOOD" && type === "ENTRY" && bagCount ? { bagCount: parseInt(bagCount, 10) } : {}),
         ...(item.category === "FOOD" && type === "ENTRY" && weightPerBag ? { weightPerBag: parseFloat(weightPerBag) } : {}),
         ...(type === "ENTRY" && unitCostBob ? { unitCostBob: parseFloat(unitCostBob) } : {}),
+        ...(warehouseId ? { warehouseId } : {}),
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["inventory", farmId] });
       await qc.invalidateQueries({ queryKey: ["movements", farmId, item.id] });
+      await qc.invalidateQueries({ queryKey: ["kardex", farmId] });
+      await qc.invalidateQueries({ queryKey: ["warehouses", farmId] });
+      await qc.invalidateQueries({ queryKey: ["warehouse", farmId] });
       toast.success("Movimiento registrado");
       setOpen(false);
       reset();
@@ -66,20 +94,28 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
   });
 
   function reset() {
-    setType("ENTRY"); setQuantity(""); setAnimalId(""); setDiagnosis(""); setNotes(""); setBagCount(""); setWeightPerBag(""); setUnitCostBob("");
+    setType("ENTRY"); setQuantity(""); setAnimalId(""); setDiagnosis(""); setNotes(""); setBagCount(""); setWeightPerBag(""); setUnitCostBob(""); setPickedWarehouse(initialWarehouseId ?? "");
   }
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline"><PackagePlus className="mr-1 size-3.5" />Movimiento</Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button size="sm" variant="outline"><PackagePlus className="size-3.5" />Movimiento</Button>
+        </DialogTrigger>
+      )}
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Registrar movimiento</DialogTitle>
-          <DialogDescription>{item.name} � Stock actual: {item.stock} {item.unit}</DialogDescription>
+          <DialogDescription>{item.name} · En este almacén: {warehouseStock} {item.unit} · Total: {item.stock} {item.unit}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          {warehouses.length > 1 && (
+            <div className="space-y-1.5">
+              <Label>Almacén</Label>
+              <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setPickedWarehouse} />
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label>Tipo *</Label>
             <Select value={type} onValueChange={(v) => { setType(v as MovementType); setAnimalId(""); }}>
@@ -92,12 +128,11 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Cantidad ({item.unit}) *</Label>
-            <input
+            <Label>{type === "ADJUSTMENT" ? `Saldo real contado (${item.unit}) *` : `Cantidad (${item.unit}) *`}</Label>
+            <Input
               type="number"
               min="0.01"
               step="0.01"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
               placeholder="Ej. 5"
@@ -107,9 +142,8 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>N° de bolsas</Label>
-                <input
+                <Input
                   type="number" min="1" step="1"
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={bagCount}
                   onChange={(e) => setBagCount(e.target.value)}
                   placeholder="Ej. 10"
@@ -117,9 +151,8 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
               </div>
               <div className="space-y-1.5">
                 <Label>Kg por bolsa</Label>
-                <input
+                <Input
                   type="number" min="0.1" step="0.1"
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={weightPerBag}
                   onChange={(e) => setWeightPerBag(e.target.value)}
                   placeholder="Ej. 40"
@@ -130,9 +163,8 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
           {type === "ENTRY" && (
             <div className="space-y-1.5">
               <Label>Costo unitario (Bs/{item.unit})</Label>
-              <input
+              <Input
                 type="number" min="0" step="0.01"
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={unitCostBob}
                 onChange={(e) => setUnitCostBob(e.target.value)}
                 placeholder="Para margen de ventas"
@@ -155,8 +187,7 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
               </div>
               <div className="space-y-1.5">
                 <Label>Diagnóstico</Label>
-                <input
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                <Input
                   value={diagnosis}
                   onChange={(e) => setDiagnosis(e.target.value)}
                   placeholder="Ej. Infección respiratoria"
@@ -166,11 +197,10 @@ export function AddMovementDialog({ farmId, item, isAdmin }: Props) {
           )}
           <div className="space-y-1.5">
             <Label>Notas</Label>
-            <input
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Información adicional⬦"
+              placeholder="Información adicional…"
             />
           </div>
         </div>

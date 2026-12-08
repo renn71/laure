@@ -9,6 +9,13 @@ export const createAnimalSchema = z.object({
   birthDate: z.string().datetime({ offset: true }).optional(),
   weight:    z.number().positive().optional(),
   notes:     z.string().max(1000).optional(),
+  line:      z.string().max(100).optional(),
+  sireId:    z.string().optional(),
+  damId:     z.string().optional(),
+  /** Reproductor comprado: fecha de ingreso y costo (inversión, no gasto del mes). */
+  origin:          z.enum(["BORN", "PURCHASED"]).optional(),
+  entryDate:       z.string().datetime({ offset: true }).optional(),
+  purchaseCostBob: z.number().nonnegative().optional(),
 });
 
 export const patchAnimalSchema = z.object({
@@ -16,11 +23,31 @@ export const patchAnimalSchema = z.object({
   birthDate: z.string().datetime({ offset: true }).optional().nullable(),
   weight:    z.number().positive().optional().nullable(),
   notes:     z.string().max(1000).optional().nullable(),
+  line:      z.string().max(100).optional().nullable(),
+  sireId:    z.string().optional().nullable(),
+  damId:     z.string().optional().nullable(),
 });
 
+export const MORTALITY_CAUSES = ["DISEASE", "CRUSHING", "LOW_WEIGHT", "ACCIDENT", "BIRTH", "UNKNOWN", "OTHER"] as const;
+
 export const statusTransitionSchema = z.object({
-  status: z.enum(["DEAD", "SOLD", "DISCARDED"]),
+  // La venta de un reproductor va por /sell (registra el ingreso); aquí solo muerte o descarte.
+  status: z.enum(["DEAD", "DISCARDED"]),
+  cause:  z.enum(MORTALITY_CAUSES).optional(),
   notes:  z.string().max(500).optional(),
+  exitDate: z.string().datetime({ offset: true }).optional(),
+});
+
+export const sellAnimalSchema = z.object({
+  soldAt:        z.string().datetime({ offset: true }),
+  amountBob:     z.number().positive().max(1_000_000),
+  weightKg:      z.number().positive().max(600).optional(),
+  customerId:    z.string().optional(),
+  /** Si se cobró en el momento: cuenta de caja donde entra el dinero. */
+  paid:          z.boolean().default(true),
+  cashAccountId: z.string().optional(),
+  paymentMethod: z.enum(["CASH", "TRANSFER", "CHECK", "DEPOSIT", "OTHER"]).optional(),
+  notes:         z.string().max(500).optional(),
 });
 
 export const moveAnimalSchema = z.object({

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
@@ -66,7 +67,7 @@ export default function SelectFarmScreen() {
   return (
     <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
-        <Text variant="h2">Seleccioná la granja</Text>
+        <Text variant="h2">Selecciona la granja</Text>
         <Text variant="muted" className="mt-1">
           Vas a trabajar con los datos de la granja que elijas (rol y permisos según membresía).
         </Text>

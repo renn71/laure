@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ export function AnimalWeightHistory({ farmId, animalId, isAdmin }: Props) {
       {records.length === 0 ? (
         <p className="text-xs text-muted-foreground">Sin registros de peso.</p>
       ) : (
-        <div className="divide-y rounded-md border text-sm">
+        <div className="divide-y rounded-lg border text-sm">
           {records.map((r) => (
             <div key={r.id} className="flex items-center justify-between px-3 py-1.5">
               <div>
@@ -89,11 +90,10 @@ export function AnimalWeightHistory({ farmId, animalId, isAdmin }: Props) {
         <div className="space-y-2 rounded-md border bg-muted/30 p-3">
           <div className="space-y-1">
             <Label className="text-xs">Peso (kg) *</Label>
-            <input
+            <Input
               type="number"
               step="0.1"
               min="0"
-              className="w-full rounded border border-input bg-background px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
               placeholder="Ej. 85.5"
@@ -101,8 +101,7 @@ export function AnimalWeightHistory({ farmId, animalId, isAdmin }: Props) {
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Notas (opcional)</Label>
-            <input
-              className="w-full rounded border border-input bg-background px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ej. pesado antes del destete"

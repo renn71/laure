@@ -117,7 +117,7 @@ export function PaginationControls({
 
 export function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
   return (
-    <div className="rounded-md border">
+    <div className="overflow-hidden rounded-lg border">
       <Table>
         <TableHeader>
           <TableRow>
@@ -161,7 +161,7 @@ export function EmptyState({
 }) {
   if (hasFilters) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-16 gap-3 text-center">
+      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-14 gap-3 text-center">
         <div className="rounded-full bg-muted p-3">
           <Search className="size-6 text-muted-foreground" />
         </div>
@@ -179,7 +179,7 @@ export function EmptyState({
   }
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-16 gap-3 text-center">
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-14 gap-3 text-center">
       <div className="rounded-full bg-muted p-3">
         <Icon className="size-6 text-muted-foreground" />
       </div>

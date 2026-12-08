@@ -55,7 +55,7 @@ export function AnimalQrDialog({ animal, onClose }: Props) {
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cerrar</Button>
           <Button type="button" variant="outline" onClick={downloadSvg}>
-            <Download className="mr-1 size-4" />Descargar SVG
+            <Download className="size-3.5" />Descargar SVG
           </Button>
         </DialogFooter>
       </DialogContent>

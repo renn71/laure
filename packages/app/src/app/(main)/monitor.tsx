@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
 import { ErrorBanner } from '@/common/components/error-banner';
+import { OfflineBanner } from '@/features/offline/components/offline-banner';
 import { BottomTabInset, Spacing } from '@/common/constants/theme';
 import { canPerform, useActiveRole, useAuth } from '@/features/auth';
 import { AlertsSheet } from '@/features/monitor/components/alerts-sheet';
@@ -52,7 +53,7 @@ import type {
 } from '@/features/monitor/types';
 import { alertPenLocation, BATCH_SECTION_TYPES } from '@/features/monitor/types';
 
-export default function MonitorScreen() {
+function MonitorScreenInner() {
   const { token, user } = useAuth();
   const role = useActiveRole();
   const { width: screenWidth } = useWindowDimensions();
@@ -363,6 +364,8 @@ export default function MonitorScreen() {
           onPressSearch={() => setSearchVisible(true)}
         />
 
+        <OfflineBanner />
+
         <EnvironmentTypePills selectedType={selectedType} onChange={handleTypeChange} />
 
         {envsError && (
@@ -531,3 +534,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
 });
+
+/** El monitor depende del permiso infrastructure.view (módulo Instalaciones y monitor). */
+export default function MonitorScreen() {
+  const role = useActiveRole();
+  if (!canPerform(role, 'view_monitor')) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: Spacing.two }}>
+        <Text style={{ fontSize: 16, fontFamily: 'GeistMono_700Bold', color: '#0f172a' }}>Sin acceso al monitor</Text>
+        <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center' }}>
+          Tus roles no incluyen este módulo, o no está activo en tu granja. Pide a un administrador que lo revise.
+        </Text>
+      </View>
+    );
+  }
+  return <MonitorScreenInner />;
+}

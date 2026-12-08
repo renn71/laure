@@ -4,6 +4,7 @@ export type FoodBag = {
   id: string;
   farmId: string;
   itemId: string;
+  warehouseId: string | null;
   bagNumber: number;
   weightKg: number;
   status: FoodBagStatus;
@@ -13,6 +14,7 @@ export type FoodBag = {
   createdAt: string;
   updatedAt: string;
   item: { id: string; name: string; unit: string };
+  warehouse?: { id: string; name: string } | null;
   consumptions?: FoodConsumption[];
 };
 
@@ -47,7 +49,7 @@ export const BAG_STATUS_LABELS: Record<FoodBagStatus, string> = {
 };
 
 export const BAG_STATUS_STYLES: Record<FoodBagStatus, string> = {
-  SEALED: "bg-blue-100 text-blue-800 border-blue-300",
-  OPEN: "bg-green-100 text-green-800 border-green-300",
-  EMPTY: "bg-slate-100 text-slate-500 border-slate-300",
+  SEALED: "bg-info-soft text-info-soft-foreground border-border",
+  OPEN: "bg-success-soft text-success-soft-foreground border-border",
+  EMPTY: "bg-muted text-muted-foreground border-border",
 };

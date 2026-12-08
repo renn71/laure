@@ -1,8 +1,11 @@
-import { prisma, AnimalType, AnimalStatus } from "@greeet/database";
+import { assertPeriodOpen } from "../../finance/services/accounting.service.js";
+import { prisma, AnimalType, AnimalStatus, CycleStatus, ReproLossType, CashDirection, CashSource, type Prisma } from "@greeet/database";
+import { postCashMovement, resolveCashAccountId } from "../../finance/services/cash.service.js";
 import { AppError } from "../../../core/errors.js";
 import { logActivity } from "../../../lib/activity-logger.js";
+import { LIMITS, assertInRange, assertNotFuture, assertRetroactiveAllowed } from "../../../lib/data-quality.js";
 import type { z } from "zod";
-import type { createAnimalSchema, patchAnimalSchema, statusTransitionSchema, moveAnimalSchema } from "../schemas/animals.schema.js";
+import type { createAnimalSchema, patchAnimalSchema, moveAnimalSchema, sellAnimalSchema } from "../schemas/animals.schema.js";
 
 export const penInclude = {
   select: {
@@ -15,6 +18,22 @@ export const penInclude = {
 export const penDetailInclude = {
   include: { barn: { select: { id: true, name: true } } },
 } as const;
+
+/** Padre debe ser un verraco y madre una madre de la misma granja; un animal no puede ser su propio padre. */
+async function assertParents(farmId: string, sireId?: string | null, damId?: string | null, selfId?: string) {
+  if (sireId) {
+    if (sireId === selfId) throw new AppError(400, "An animal cannot be its own sire", "INVALID_PARENT");
+    const sire = await prisma.animal.findFirst({ where: { id: sireId, farmId }, select: { type: true } });
+    if (!sire) throw new AppError(400, "Sire not found in this farm", "INVALID_PARENT");
+    if (sire.type !== AnimalType.BOAR) throw new AppError(400, "Sire must be a boar", "INVALID_PARENT");
+  }
+  if (damId) {
+    if (damId === selfId) throw new AppError(400, "An animal cannot be its own dam", "INVALID_PARENT");
+    const dam = await prisma.animal.findFirst({ where: { id: damId, farmId }, select: { type: true } });
+    if (!dam) throw new AppError(400, "Dam not found in this farm", "INVALID_PARENT");
+    if (dam.type !== AnimalType.MOTHER) throw new AppError(400, "Dam must be a mother", "INVALID_PARENT");
+  }
+}
 
 export async function listAnimals(
   farmId: string,
@@ -30,7 +49,7 @@ export async function listAnimals(
     ? {
         pen: penInclude,
         reproductiveCycles: {
-          where: { status: { in: ["OPEN", "GESTATING", "LACTATING"] } },
+          where: { status: { in: [CycleStatus.OPEN, CycleStatus.GESTATING, CycleStatus.LACTATING] } },
           orderBy: { createdAt: "desc" as const },
           take: 1,
           select: {
@@ -52,7 +71,14 @@ export async function listAnimals(
 }
 
 export async function createAnimal(farmId: string, data: z.infer<typeof createAnimalSchema>, userId?: string) {
-  const { penId, birthDate, ...rest } = data;
+  const { penId, birthDate, entryDate, ...rest } = data;
+  assertInRange("Peso (kg)", rest.weight, LIMITS.animalWeightKg);
+  assertNotFuture("Fecha de nacimiento", birthDate);
+  assertNotFuture("Fecha de ingreso", entryDate);
+  if (rest.purchaseCostBob != null && rest.origin !== "PURCHASED") {
+    throw new AppError(400, "El costo de compra solo aplica a animales comprados", "INVALID_ORIGIN");
+  }
+  await assertParents(farmId, rest.sireId, rest.damId);
 
   if (penId) {
     const pen = await prisma.pen.findFirst({ where: { id: penId, farmId } });
@@ -63,7 +89,13 @@ export async function createAnimal(farmId: string, data: z.infer<typeof createAn
   try {
     return await prisma.$transaction(async (tx) => {
       const a = await tx.animal.create({
-        data: { farmId, penId: penId ?? null, birthDate: birthDate ? new Date(birthDate) : null, ...rest },
+        data: {
+          farmId,
+          penId: penId ?? null,
+          birthDate: birthDate ? new Date(birthDate) : null,
+          entryDate: entryDate ? new Date(entryDate) : new Date(),
+          ...rest,
+        },
         include: { pen: penInclude },
       });
       if (penId) {
@@ -87,7 +119,7 @@ export async function createAnimal(farmId: string, data: z.infer<typeof createAn
     });
   } catch (e: unknown) {
     const err = e as { code?: string };
-    if (err.code === "P2002") throw new AppError(409, "earTag already exists in this farm", "DUPLICATE_EARTAG");
+    if (err.code === "P2002") throw new AppError(409, "Ya existe un animal con ese arete en la granja", "DUPLICATE_EARTAG");
     throw e;
   }
 }
@@ -95,7 +127,12 @@ export async function createAnimal(farmId: string, data: z.infer<typeof createAn
 export async function getAnimal(farmId: string, id: string) {
   return prisma.animal.findFirst({
     where: { id, farmId },
-    include: { pen: { include: { barn: { select: { id: true, name: true } } } } },
+    include: {
+      pen: { include: { barn: { select: { id: true, name: true } } } },
+      sire: { select: { id: true, earTag: true } },
+      dam: { select: { id: true, earTag: true } },
+      _count: { select: { offspringAsSire: true, offspringAsDam: true } },
+    },
   });
 }
 
@@ -103,6 +140,9 @@ export async function patchAnimal(farmId: string, id: string, data: z.infer<type
   const existing = await prisma.animal.findFirst({ where: { id, farmId } });
   if (!existing) return null;
   const { birthDate, ...rest } = data;
+  assertInRange("Peso (kg)", rest.weight, LIMITS.animalWeightKg);
+  assertNotFuture("Fecha de nacimiento", birthDate);
+  await assertParents(farmId, rest.sireId, rest.damId, id);
 
   const updated = await prisma.animal.update({
     where: { id },
@@ -134,8 +174,16 @@ export async function patchAnimal(farmId: string, id: string, data: z.infer<type
 }
 
 export async function deleteAnimal(farmId: string, id: string): Promise<boolean> {
-  const existing = await prisma.animal.findFirst({ where: { id, farmId } });
+  const existing = await prisma.animal.findFirst({
+    where: { id, farmId },
+    include: { _count: { select: { reproductiveCycles: true, weightRecords: true, inventoryMovements: true, weanedBatches: true, boarServices: true, cycleServices: true } } },
+  });
   if (!existing) return false;
+  const history = Object.values(existing._count).reduce((s, n) => s + n, 0) + (await prisma.animalSale.count({ where: { animalId: id } }));
+  if (history > 0) {
+    // Con historia productiva no se borra (se perderían ciclos, pesajes y costos): se da de baja.
+    throw new AppError(409, "El animal tiene historial; dale de baja como muerto o descartado en lugar de borrarlo", "HAS_HISTORY");
+  }
   if (existing.penId) {
     await prisma.$transaction(async (tx) => {
       await tx.animal.delete({ where: { id } });
@@ -148,10 +196,25 @@ export async function deleteAnimal(farmId: string, id: string): Promise<boolean>
   return true;
 }
 
-export async function transitionStatus(farmId: string, id: string, data: z.infer<typeof statusTransitionSchema>, userId?: string) {
+const EXIT_LABELS: Record<string, string> = { DEAD: "Muerte", SOLD: "Venta de descarte", DISCARDED: "Descarte" };
+const CAUSE_LABELS: Record<string, string> = {
+  DISEASE: "enfermedad", CRUSHING: "aplastamiento", LOW_WEIGHT: "bajo peso", ACCIDENT: "accidente",
+  BIRTH: "parto", UNKNOWN: "causa desconocida", OTHER: "otra causa",
+};
+
+export async function transitionStatus(
+  farmId: string,
+  id: string,
+  data: { status: "DEAD" | "SOLD" | "DISCARDED"; cause?: string; notes?: string; exitDate?: string },
+  userId?: string,
+  inTx?: (tx: Prisma.TransactionClient) => Promise<void>,
+) {
   const animal = await prisma.animal.findFirst({ where: { id, farmId }, include: { pen: penInclude } });
   if (!animal) return null;
-  if (animal.status !== "ALIVE") throw new AppError(409, "Animal is already inactive", "ALREADY_INACTIVE");
+  if (animal.status !== "ALIVE") throw new AppError(409, "El animal ya está dado de baja", "ALREADY_INACTIVE");
+  assertNotFuture("Fecha de salida", data.exitDate);
+  const exitDate = data.exitDate ? new Date(data.exitDate) : new Date();
+  const exitReason = [EXIT_LABELS[data.status], data.cause ? CAUSE_LABELS[data.cause] : null].filter(Boolean).join(" — ");
 
   return prisma.$transaction(async (tx) => {
     if (animal.penId) {
@@ -166,18 +229,40 @@ export async function transitionStatus(farmId: string, id: string, data: z.infer
     }
     const updated = await tx.animal.update({
       where: { id },
-      data: { status: data.status as AnimalStatus, penId: null },
+      data: { status: data.status as AnimalStatus, penId: null, exitDate, exitReason },
       include: { pen: penInclude },
     });
+    if (inTx) await inTx(tx);
+    if (animal.type === AnimalType.MOTHER) {
+      // Una madre fuera de la granja no puede seguir con un ciclo abierto ni generar alertas.
+      await tx.reproductiveCycle.updateMany({
+        where: {
+          farmId,
+          motherAnimalId: id,
+          status: { in: [CycleStatus.OPEN, CycleStatus.GESTATING, CycleStatus.LACTATING] },
+        },
+        data: {
+          status: CycleStatus.FAILED,
+          failureType: data.status === "DEAD" ? ReproLossType.MOTHER_DEATH : ReproLossType.OTHER,
+          failureDate: new Date(),
+        },
+      });
+      await tx.alert.updateMany({
+        where: { farmId, animalId: id, isRead: false },
+        data: { isRead: true, resolvedAt: new Date() },
+      });
+    }
     await logActivity(tx, {
       farmId,
       animalId: id,
       action: "STATUS_CHANGE",
       userId,
       notes: data.notes ?? null,
+      recordedAt: exitDate,
       details: {
         from: "ALIVE",
         to: data.status,
+        cause: data.cause ?? null,
         prevPenCode: animal.pen?.code ?? null,
       },
     });
@@ -264,6 +349,65 @@ export async function getActivityLog(farmId: string, animalId: string) {
     where: { animalId, farmId },
     include: { user: { select: { id: true, firstName: true, lastName: true } } },
     orderBy: { recordedAt: "desc" },
+    take: 500,
+  });
+}
+
+/**
+ * Venta de un reproductor de descarte (madre o verraco): da de baja al animal, registra el ingreso
+ * y, si se cobró en el momento, la entrada de dinero en caja.
+ */
+export async function sellAnimal(farmId: string, id: string, data: z.infer<typeof sellAnimalSchema>, userId?: string) {
+  const animal = await prisma.animal.findFirst({ where: { id, farmId } });
+  if (!animal) return null;
+  if (animal.type !== AnimalType.MOTHER && animal.type !== AnimalType.BOAR) {
+    throw new AppError(400, "Solo se venden así madres y verracos; los lechones y cerdos de engorde se venden por lote", "USE_BATCH_SALE");
+  }
+  const lactating = await prisma.reproductiveCycle.count({ where: { motherAnimalId: id, status: CycleStatus.LACTATING } });
+  if (lactating > 0) throw new AppError(409, "La madre está en lactancia: desteta la camada antes de venderla", "MOTHER_LACTATING");
+  if (data.customerId) {
+    const c = await prisma.customer.findFirst({ where: { id: data.customerId, farmId } });
+    if (!c) throw new AppError(400, "Cliente no encontrado", "CUSTOMER_NOT_FOUND");
+  }
+  await assertRetroactiveAllowed(farmId, data.soldAt, userId);
+  const soldAt = new Date(data.soldAt);
+  await assertPeriodOpen(prisma, farmId, soldAt);
+
+  return transitionStatus(farmId, id, { status: "SOLD", notes: data.notes, exitDate: data.soldAt }, userId, async (tx) => {
+    const cashAccountId = data.paid ? await resolveCashAccountId(tx, farmId, data.cashAccountId) : null;
+    await tx.animalSale.create({
+      data: {
+        farmId,
+        animalId: id,
+        customerId: data.customerId ?? null,
+        soldAt,
+        weightKg: data.weightKg ?? null,
+        amountBob: Number(data.amountBob.toFixed(2)),
+        paymentMethod: data.paymentMethod ?? null,
+        cashAccountId,
+        notes: data.notes ?? null,
+      },
+    });
+    if (cashAccountId) {
+      await postCashMovement(tx, {
+        farmId,
+        cashAccountId,
+        direction: CashDirection.IN,
+        source: CashSource.OTHER,
+        amountBob: Number(data.amountBob.toFixed(2)),
+        concept: `Venta de descarte — ${animal.earTag}`,
+        occurredAt: soldAt,
+        paymentMethod: data.paymentMethod ?? null,
+      });
+    }
+  });
+}
+
+export async function listAnimalSales(farmId: string, from?: Date, to?: Date) {
+  return prisma.animalSale.findMany({
+    where: { farmId, ...(from || to ? { soldAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}) },
+    include: { animal: { select: { id: true, earTag: true, type: true } }, customer: { select: { id: true, name: true } } },
+    orderBy: { soldAt: "desc" },
     take: 500,
   });
 }

@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { PageHeader } from "@/components/ds";
 import { useMemo, useState, useEffect } from "react";
 import {
   useReactTable,
@@ -139,16 +141,16 @@ export function MapView() {
   const activeFilterCount = filterStatuses.length;
 
   if (loadingMe) return <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-5 animate-spin" /> Cargando…</div>;
-  if (!me) { router.replace("/login"); return null; }
+  if (!me) return <LoginRedirect />;
   if (!farmId) return <p className="text-muted-foreground text-sm">Sin granja activa.</p>;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Jaulas</h1>
-        <p className="text-muted-foreground text-sm">Visualiza y edita el estado de cada jaula.</p>
-      </div>
+      <PageHeader
+        title="Jaulas"
+        description="Visualiza y edita el estado de cada jaula."
+      />
 
       {/* Barn selector */}
       <div className="flex flex-wrap items-center gap-3">
@@ -236,7 +238,7 @@ export function MapView() {
               onClear={() => { setSearch(""); setFilterStatuses([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
             />
           ) : (
-            <div className="rounded-md border">
+            <div className="overflow-hidden rounded-lg border">
               <Table>
                 <TableHeader>
                   {penTable.getHeaderGroups().map((hg) => (

@@ -1,3 +1,4 @@
+import { safeRedirect } from "@/lib/safe-redirect";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
@@ -8,10 +9,6 @@ function tokenPresent(request: NextRequest): boolean {
   return Boolean(raw?.trim());
 }
 
-function safeRedirect(value: string | null | undefined): string | null {
-  if (!value) return null;
-  return value.startsWith("/") && !value.startsWith("//") ? value : null;
-}
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -64,7 +61,14 @@ export function middleware(request: NextRequest) {
     pathname === "/almacen"   || pathname.startsWith("/almacen/")   ||
     pathname === "/clientes"  || pathname.startsWith("/clientes/")  ||
     pathname === "/ventas"    || pathname.startsWith("/ventas/")    ||
-    pathname === "/reportes"  || pathname.startsWith("/reportes/");
+    pathname === "/reportes"  || pathname.startsWith("/reportes/")  ||
+    pathname === "/finanzas"  || pathname.startsWith("/finanzas/")  ||
+    pathname === "/tareas"    || pathname.startsWith("/tareas/")    ||
+    pathname === "/lotes"     || pathname.startsWith("/lotes/")     ||
+    pathname === "/monitor"   || pathname.startsWith("/monitor/")   ||
+    pathname === "/configuracion" || pathname.startsWith("/configuracion/") ||
+    pathname === "/perfil"   ||
+    pathname === "/plataforma" || pathname.startsWith("/plataforma/");
 
   if (requiresAuth && !hasAuth) {
     const d = request.nextUrl.clone();
@@ -100,6 +104,19 @@ export const config = {
     "/ventas/:path*",
     "/reportes",
     "/reportes/:path*",
+    "/finanzas",
+    "/finanzas/:path*",
+    "/tareas",
+    "/tareas/:path*",
+    "/lotes",
+    "/lotes/:path*",
+    "/monitor",
+    "/monitor/:path*",
+    "/configuracion",
+    "/configuracion/:path*",
+    "/perfil",
+    "/plataforma",
+    "/plataforma/:path*",
     "/usuarios/:path*",
   ],
 };

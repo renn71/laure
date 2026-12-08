@@ -25,6 +25,9 @@ export type AnimalRow = {
   birthDate: string | null;
   weight: number | null;
   notes: string | null;
+  line?: string | null;
+  sireId?: string | null;
+  damId?: string | null;
   createdAt: string;
   updatedAt: string;
   pen: PenRef | null;
@@ -58,10 +61,10 @@ export const ANIMAL_TYPES: AnimalType[] = ["MOTHER", "PIGLET", "BOAR"];
 export const ANIMAL_STATUSES: AnimalStatus[] = ["ALIVE", "DEAD", "SOLD", "DISCARDED"];
 
 export const ANIMAL_STATUS_STYLES: Record<AnimalStatus, string> = {
-  ALIVE: "bg-green-100 text-green-800 border-green-300",
-  DEAD: "bg-slate-100 text-slate-700 border-slate-300",
-  SOLD: "bg-blue-100 text-blue-800 border-blue-300",
-  DISCARDED: "bg-amber-100 text-amber-800 border-amber-300",
+  ALIVE: "bg-success-soft text-success-soft-foreground border-border",
+  DEAD: "bg-muted text-muted-foreground border-border",
+  SOLD: "bg-info-soft text-info-soft-foreground border-border",
+  DISCARDED: "bg-warning-soft text-warning-soft-foreground border-border",
 };
 
 export type WeightRecord = {

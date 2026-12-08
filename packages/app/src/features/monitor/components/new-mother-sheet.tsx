@@ -7,7 +7,9 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { useBackToClose } from '@/common/hooks/use-back-to-close';
 import { Spacing } from '@/common/constants/theme';
+import { QueuedOfflineError } from '@/features/offline/lib/outbox';
 import { createAnimal } from '../lib/api';
 
 export function NewMotherSheet({
@@ -22,6 +24,7 @@ export function NewMotherSheet({
   onCreated: () => void;
 }) {
   const ref = useRef<BottomSheet>(null);
+  useBackToClose(onClose);
   const snapPoints = useMemo(() => ['75%'], []);
 
   const [earTag, setEarTag] = useState('');
@@ -67,7 +70,8 @@ export function NewMotherSheet({
       });
       onCreated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error al guardar');
+      if (e instanceof QueuedOfflineError) onCreated();
+      else setError(e instanceof Error ? e.message : 'Error al guardar');
     } finally {
       setSaving(false);
     }

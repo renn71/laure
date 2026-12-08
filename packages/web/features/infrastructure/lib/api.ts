@@ -1,17 +1,10 @@
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readJson as json } from "@/lib/api";
 import type { BarnDetail, BarnSummary, EnvironmentSummary, EnvironmentType, PenRow, PenStatus } from "../types";
 
 function infra(farmId: string, path: string) {
   return `/farms/${farmId}${path}`;
 }
 
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const j = await res.json().catch(() => ({}));
-    throw new Error((j as { error?: string }).error ?? `HTTP ${res.status}`);
-  }
-  return res.json() as Promise<T>;
-}
 
 // ── Environments ──────────────────────────────────────────────────────────────
 

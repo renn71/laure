@@ -30,6 +30,8 @@ export type BarnSummary = {
   rows: number;
   cols: number;
   notes: string | null;
+  /** Pasillos y puertas del galpón (editor de plano). */
+  layout?: import("@/features/site-plan/types").BarnLayout | null;
   createdAt: string;
   updatedAt: string;
   environment: { id: string; code: string; name: string | null; type: EnvironmentType };

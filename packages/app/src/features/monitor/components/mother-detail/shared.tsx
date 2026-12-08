@@ -1,5 +1,6 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { ActivityIndicator, Alert, Dimensions, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Dimensions, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
 
 import { Text } from '@/components/ui/text';
 import { Spacing } from '@/common/constants/theme';

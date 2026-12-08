@@ -7,6 +7,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { useBackToClose } from '@/common/hooks/use-back-to-close';
 import { Spacing } from '@/common/constants/theme';
 import type { AnimalRow, BatchRow, PenRow } from '../types';
 import { BatchDetail } from './batch-detail';
@@ -54,6 +55,8 @@ export function PenDetailSheet({
   const ref = useRef<BottomSheet>(null);
   const snapPoints = useMemo(() => ['50%', '90%'], []);
   const pen = target.pen;
+  // MotherDetail y BatchDetail manejan su propio "atrás" (cierran primero la acción abierta)
+  useBackToClose(onClose, target.type !== 'mother' && target.type !== 'batch');
 
   const backdrop = useCallback(
     (props: BottomSheetBackdropProps) => (

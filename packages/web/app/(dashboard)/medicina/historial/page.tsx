@@ -1,16 +1,16 @@
 "use client";
 
+import { Callout, DataSurface, MobileList, Page, PageHeader, StatusBadge, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Pill } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState, TableSkeleton } from "@/components/ui/data-table-helpers";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api";
 import type { MeResponse } from "@/features/auth/types";
 import { ANIMAL_TYPE_LABELS } from "@/features/animals/types";
@@ -84,7 +84,7 @@ export default function TreatmentHistoryPage() {
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? "";
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error } = useQuery<TreatmentRow[], Error>({
     queryKey: ["farm-treatments", farmId, applied.dateFrom, applied.dateTo],
     queryFn: () => fetchTreatments(farmId, applied),
     enabled: !!farmId,
@@ -99,98 +99,102 @@ export default function TreatmentHistoryPage() {
     setApplied({ dateFrom, dateTo });
   }
 
+  const rows = data ?? [];
+  const animalLabel = (t: TreatmentRow) =>
+    t.animal
+      ? `${t.animal.earTag} · ${ANIMAL_TYPE_LABELS[t.animal.type as keyof typeof ANIMAL_TYPE_LABELS] ?? t.animal.type}`
+      : "—";
+  const userLabel = (t: TreatmentRow) => (t.user ? `${t.user.firstName} ${t.user.lastName}` : "—");
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Historial de tratamientos</h1>
-        <p className="text-muted-foreground text-sm">Todos los tratamientos aplicados en la granja</p>
-      </div>
+    <Page>
+      <PageHeader
+        title="Historial de tratamientos"
+        description="Medicamentos y tratamientos aplicados a los animales, con diagnóstico y responsable"
+      />
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-1.5">
-              <Label>Desde</Label>
-              <Input
-                type="date"
-                className="w-40"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Hasta</Label>
-              <Input
-                type="date"
-                className="w-40"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-              />
-            </div>
-            <Button onClick={applyFilters} disabled={isLoading}>
-              {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              Filtrar
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <Toolbar className="flex-wrap">
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground">Desde</Label>
+          <Input type="date" className="w-40" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+        </div>
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground">Hasta</Label>
+          <Input type="date" className="w-40" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        </div>
+        <Button variant="outline" onClick={applyFilters} disabled={isLoading}>
+          {isLoading && <Loader2 className="size-3.5 animate-spin" />}
+          Filtrar
+        </Button>
+        {data && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            {rows.length} tratamiento{rows.length !== 1 ? "s" : ""}
+          </span>
+        )}
+      </Toolbar>
 
-      {/* Results */}
-      {error && (
-        <p className="text-sm text-destructive">Error cargando tratamientos: {(error as Error).message}</p>
-      )}
+      {error && <Callout tone="danger">Error cargando tratamientos: {error.message}</Callout>}
 
       {isLoading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
-        </div>
-      ) : data?.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-16 text-muted-foreground">
-          <Pill className="h-8 w-8" />
-          <p className="text-sm">Sin tratamientos en el período seleccionado</p>
-        </div>
+        <TableSkeleton cols={6} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={Pill}
+          title="Sin tratamientos"
+          description="No hay tratamientos registrados en el período seleccionado."
+          hasFilters={false}
+          onClear={() => {}}
+        />
       ) : (
-        <div className="space-y-2">
-          {data && (
-            <p className="text-sm text-muted-foreground">
-              {data.length} tratamiento{data.length !== 1 ? "s" : ""} encontrado{data.length !== 1 ? "s" : ""}
-            </p>
-          )}
-          <div className="divide-y border rounded-lg overflow-hidden bg-card">
-            {data?.map((t) => (
-              <div key={t.id} className="flex items-start gap-4 px-4 py-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium">{t.item.name}</span>
-                    <Badge variant="outline" className="text-xs">
-                      {CATEGORY_LABELS[t.item.category] ?? t.item.category}
-                    </Badge>
-                    {t.animal && (
-                      <span className="text-xs text-muted-foreground">
-                        · {t.animal.earTag}
-                        {" "}
-                        <span className="text-muted-foreground">
-                          ({ANIMAL_TYPE_LABELS[t.animal.type as keyof typeof ANIMAL_TYPE_LABELS] ?? t.animal.type})
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
-                    <span>{t.quantity} {t.item.unit}</span>
-                    {t.diagnosis && <span>Diagnóstico: {t.diagnosis}</span>}
-                    {t.notes && <span>Notas: {t.notes}</span>}
-                    {t.user && <span>Por: {t.user.firstName} {t.user.lastName}</span>}
-                  </div>
+        <>
+          <MobileList>
+            {rows.map((t) => (
+              <li key={t.id} className="px-3.5 py-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold">{t.item.name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{formatDate(t.recordedAt)}</span>
                 </div>
-                <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
-                  {formatDate(t.recordedAt)}
-                </span>
-              </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t.quantity} {t.item.unit} · {animalLabel(t)}
+                  {t.diagnosis ? ` · ${t.diagnosis}` : ""}
+                </p>
+              </li>
             ))}
-          </div>
-        </div>
+          </MobileList>
+
+          <DataSurface className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Insumo</TableHead>
+                  <TableHead>Animal</TableHead>
+                  <TableHead>Cantidad</TableHead>
+                  <TableHead>Diagnóstico</TableHead>
+                  <TableHead>Registrado por</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.recordedAt)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{t.item.name}</span>
+                        <StatusBadge>{CATEGORY_LABELS[t.item.category] ?? t.item.category}</StatusBadge>
+                      </div>
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">{animalLabel(t)}</TableCell>
+                    <TableCell className="tabular-nums">{t.quantity} {t.item.unit}</TableCell>
+                    <TableCell className="max-w-64 truncate text-muted-foreground" title={t.notes ?? undefined}>{t.diagnosis ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{userLabel(t)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </DataSurface>
+        </>
       )}
-    </div>
+    </Page>
   );
 }

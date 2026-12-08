@@ -19,4 +19,4 @@ export type ObservationPayload = {
   recordedAt: string;
 };
 
-export type PendingObservation = ObservationPayload & { _localId: string };
+

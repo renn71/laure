@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { Can } from "@/components/can";
+import { PageHeader } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -108,9 +110,9 @@ export function ReceivablesPage() {
         if (r.status === "PAID") return null;
         return (
           <div className="flex justify-end">
-            <Button size="sm" onClick={() => setPayTarget({ executionId: r.saleExecution.id, installmentId: r.id, amount: r.amountBob, pending })}>
+            <Can permission="sales.settle"><Button size="sm" onClick={() => setPayTarget({ executionId: r.saleExecution.id, installmentId: r.id, amount: r.amountBob, pending })}>
               Registrar pago
-            </Button>
+            </Button></Can>
           </div>
         );
       },
@@ -136,10 +138,10 @@ export function ReceivablesPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Cobros</h1>
-        <p className="text-sm text-muted-foreground">Cuotas pendientes y registro de pagos</p>
-      </div>
+      <PageHeader
+        title="Cobros"
+        description="Cuotas pendientes y registro de pagos"
+      />
 
       {/* Toolbar */}
       <div className="flex items-center gap-2">
@@ -176,7 +178,7 @@ export function ReceivablesPage() {
           onClear={clearAll}
         />
       ) : (
-        <div className="rounded-md border overflow-x-auto">
+        <div className="overflow-x-auto rounded-lg border">
           <Table className="min-w-[700px]">
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (

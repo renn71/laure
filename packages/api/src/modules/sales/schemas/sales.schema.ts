@@ -70,6 +70,19 @@ export const costReferenceQuerySchema = z.object({
   minAvgWeightKg: z.coerce.number().positive().optional(),
   pricePerKgBob: z.coerce.number().positive().optional(),
   plannedAvgWeightKg: z.coerce.number().positive().optional(),
+  /** JSON: [{ "batchId": "...", "plannedHeadCount": n }] — solo con allocationMode MANUAL_BATCHES. */
+  manualLines: z
+    .string()
+    .optional()
+    .transform((s, ctx) => {
+      if (!s) return undefined;
+      try {
+        return manualLineSchema.array().parse(JSON.parse(s));
+      } catch {
+        ctx.addIssue({ code: "custom", message: "manualLines must be valid JSON" });
+        return z.NEVER;
+      }
+    }),
 });
 
 export const weighRecordSchema = z.object({
@@ -130,12 +143,18 @@ export const settlementSchema = z.object({
   installmentDueDates: z.array(z.string().datetime({ offset: true })).optional(),
 });
 
+export const voidExecutionSchema = z.object({
+  reason: z.string().trim().min(3, "Indica el motivo").max(300),
+});
+
 export const recordPaymentSchema = z.object({
   amountBob: z.number().positive(),
   paymentMethod: z.nativeEnum(PaymentMethod),
   paymentReference: z.string().max(100).optional(),
   paidAt: z.string().datetime({ offset: true }).optional(),
   installmentId: z.string().optional(),
+  /** Cuenta de caja/banco donde ingresa el cobro; por defecto la predeterminada. */
+  cashAccountId: z.string().optional(),
   notes: z.string().max(500).optional(),
 });
 
