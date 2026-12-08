@@ -33,6 +33,7 @@ import { ZodError } from "zod";
 import { senasagModule } from "./modules/senasag/index.js";
 import { biosecurityModule } from "./modules/biosecurity/index.js";
 import { registerIdempotency } from "./plugins/idempotency.js";
+import { reportError } from "./lib/report-error.js";
 import { AppError } from "./core/errors.js";
 
 /** Fastify instance for `server.ts` or tests. */
@@ -52,7 +53,7 @@ export async function buildApp() {
   await registerAccessGuard(fastify);
 
   // Antes de registrar los módulos: Fastify copia el manejador a cada plugin al cargarlo.
-  fastify.setErrorHandler((err, _request, reply) => {
+  fastify.setErrorHandler((err, request, reply) => {
     if (err instanceof AppError) {
       return reply.code(err.status).send({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     }
@@ -77,7 +78,8 @@ export async function buildApp() {
     if (typeof statusCode === "number" && statusCode >= 400 && statusCode < 500) {
       return reply.code(statusCode).send({ error: (err as Error).message, code: (err as { code?: string }).code });
     }
-    console.error(err);
+    // La ruta con sus parámetros sin sustituir: no deja ids ni búsquedas en el registro.
+    reportError(err, `${request.method} ${request.routeOptions.url ?? "ruta desconocida"}`);
     return reply.code(500).send({ error: "Error interno del servidor", code: "INTERNAL" });
   });
 

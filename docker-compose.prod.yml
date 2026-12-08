@@ -37,6 +37,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Laurë <no-responder@laure.local>}
       TRUST_PROXY: "true"
       UPLOADS_DIR: /app/uploads
+      ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}
     volumes:
       - uploads:/app/uploads
     ports:

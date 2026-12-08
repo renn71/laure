@@ -3,6 +3,7 @@ import { sendPushToUsers } from "../../../lib/push.js";
 import { generateAlerts, type NewAlert } from "./alerts.service.js";
 import { getProductionSettings } from "../../../lib/production-settings.js";
 import { generateHealthTasks } from "../../health-protocols/index.js";
+import { reportError } from "../../../lib/report-error.js";
 
 const DAY_MS = 86400000;
 const OPEN_TASK_STATUSES = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
@@ -161,7 +162,7 @@ export function startAutomationScheduler(): () => void {
     try {
       const farms = await prisma.farm.findMany({ select: { id: true } });
       for (const f of farms) {
-        await runFarmAutomation(f.id).catch((e) => console.error(`[automation] farm ${f.id}`, e));
+        await runFarmAutomation(f.id).catch((e) => reportError(e, "automatización"));
       }
     } finally {
       running = false;
