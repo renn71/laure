@@ -24,6 +24,8 @@ const RULES: Rule[] = [
 
   // ── Configuración ──────────────────────────────────────────────────────────
   rule(["PATCH"], /^(settings|profile|production-settings|features)$/, ["settings.farm"]),
+  // Descarga completa de los datos de la granja.
+  rule(GET, /^(export|getting-started)$/, "admin"),
 
   // ── SENASAG y bioseguridad ─────────────────────────────────────────────────
   rule(GET, /^senasag\/sanitary-book(\.csv)?$/, ["medicine.view", "reports.view"]),

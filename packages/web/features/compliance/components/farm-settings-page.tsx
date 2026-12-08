@@ -11,7 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
+import { useAccess } from "@/features/access/hooks/use-access";
 import {
+  downloadFarmCsv,
   getProductionSettings,
   getProfile,
   saveProductionSettings,
@@ -233,7 +235,42 @@ function SettingsForm({ farmId, settings, defaults }: { farmId: string; settings
   );
 }
 
+/** Descarga de todos los datos: son del cliente y se los puede llevar. */
+function ExportCard({ farmId }: { farmId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [photos, setPhotos] = useState(true);
+  async function run() {
+    setBusy(true);
+    try {
+      await downloadFarmCsv(farmId, `/export${photos ? "" : "?photos=0"}`, `laure-datos-${new Date().toISOString().slice(0, 10)}.zip`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Tus datos</CardTitle>
+        <CardDescription>
+          Descarga todo lo registrado en la granja: un archivo de Excel (CSV) por cada registro, una copia completa para pasar a otro
+          sistema y las fotos. Los datos son tuyos.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-4">
+        <Button variant="outline" disabled={busy} onClick={() => void run()}>{busy ? "Preparando…" : "Descargar todos los datos"}</Button>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} />
+          Incluir fotos
+        </label>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function FarmSettingsPage() {
+  const { isAdmin } = useAccess();
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const profile = useQuery({ queryKey: ["farm-profile", farmId], queryFn: () => getProfile(farmId), enabled: !!farmId });
@@ -247,6 +284,7 @@ export function FarmSettingsPage() {
       ) : (
         <Skeleton className="h-64 w-full" />
       )}
+      {isAdmin && farmId && <ExportCard farmId={farmId} />}
     </div>
   );
 }

@@ -53,6 +53,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "senasag", module: "reports", label: "Reportes SENASAG", description: "Altas y bajas, libro sanitario y registro de servicios." },
 
   { key: "photos", module: "general", label: "Fotos", description: "Adjuntar fotos a observaciones y tratamientos.", blocks: [/^photos$/] },
+  { key: "gettingStarted", module: "general", basic: true, label: "Primeros pasos", description: "Lista en el inicio con lo que falta cargar al empezar. Se va sola cuando está todo." },
 ];
 
 export const FEATURE_KEYS = FEATURES.map((f) => f.key);

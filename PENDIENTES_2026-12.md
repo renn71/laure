@@ -11,6 +11,8 @@ Rama de trabajo: `laure` (parte de la foto de `D:\greeet` al 2026-11-06). Commit
 - Fotos en observaciones y tratamientos (web; en la app, en observaciones).
 - **Cada granja usa solo lo que necesita** (Configuración → Funciones): apaga módulos completos o funciones de detalle (lotes y vencimientos, varios almacenes, conteos, retiro, cuarentena, alimento por bolsas, etc.). Apagar no borra datos. Regla para lo nuevo: todo detalle opcional entra con su interruptor en `packages/api/src/core/features.ts`.
 - Venta simple en un paso (web y celular): lote, cabezas, precio y si se cobró; por dentro deja pedido, despacho, liquidación y cobro, así caja, márgenes y por cobrar cuadran. Se puede anular. El flujo completo (pedidos, GMA, liquidación) tiene su propio interruptor.
+- **Exportar todos los datos** (Configuración → Granja → Tus datos, solo administradores): un ZIP con un CSV por tabla, `datos.json` completo y las fotos. Cumple lo que promete el borrador legal (punto 5). Las tablas salen del esquema, así una nueva entra sola.
+- **Primeros pasos** en el inicio para el administrador de una granja nueva: datos, funciones, instalaciones, animales, lotes, almacén y equipo; se marcan solos y la tarjeta se va al completar (interruptor propio).
 - Operación: Dockerfile, compose de producción, CI, `eas.json` y respaldos de base y fotos (ver `DEPLOY.md`); migraciones desde cero; recuperar contraseña; límites del plan; importar reproductores desde CSV; sesión web en cookie `HttpOnly`; `proxy.ts`; pruebas de permisos; registro de errores con aviso opcional (`ERROR_WEBHOOK_URL`).
 - Cifras de `FLUJO_ESTANDAR_BOLIVIA_COMPLETO.md` corregidas (son valores de referencia).
 

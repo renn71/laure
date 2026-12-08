@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { canMe } from "@/features/access/lib/can";
+import { GettingStartedCard } from "@/features/access/components/getting-started-card";
+import { useAccess } from "@/features/access/hooks/use-access";
 import type { MeResponse } from "@/features/auth/types";
 import { listBatches } from "@/features/batches/lib/api";
 import { listPendingWeanings } from "@/features/batches/lib/api";
@@ -116,6 +118,7 @@ export default function DashboardHomePage() {
   const { data: me, error, isLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? "";
 
+  const { isAdmin } = useAccess();
   const can = (perm: string) => canMe(me, perm);
   const seeAnimals = can("animals.view");
   const seeBatches = can("batches.view");
@@ -203,6 +206,8 @@ export default function DashboardHomePage() {
           </>
         }
       />
+
+      {isAdmin && <GettingStartedCard farmId={farmId} />}
 
       {/* KPIs principales */}
       <StatGrid>
