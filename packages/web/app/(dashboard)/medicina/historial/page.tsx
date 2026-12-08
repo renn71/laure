@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { Callout, DataSurface, MobileList, Page, PageHeader, StatusBadge, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -84,6 +85,7 @@ export default function TreatmentHistoryPage() {
   const [dateFrom, setDateFrom] = useState(monthAgo);
   const [dateTo, setDateTo] = useState(today);
   const [applied, setApplied] = useState({ dateFrom: monthAgo, dateTo: today });
+  const { isOn } = useAccess();
 
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? "";
@@ -180,7 +182,7 @@ export default function TreatmentHistoryPage() {
                   <TableHead>Cantidad</TableHead>
                   <TableHead>Diagnóstico</TableHead>
                   <TableHead>Registrado por</TableHead>
-                  <TableHead>Fotos</TableHead>
+                  {isOn("photos") && <TableHead>Fotos</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -198,12 +200,14 @@ export default function TreatmentHistoryPage() {
                     <TableCell className="tabular-nums">{t.quantity} {t.item.unit}</TableCell>
                     <TableCell className="max-w-64 truncate text-muted-foreground" title={t.notes ?? undefined}>{t.diagnosis ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">{userLabel(t)}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <PhotoThumbs farmId={farmId} photos={t.photos} />
-                        <AttachPhotoButton farmId={farmId} movementId={t.id} onUploaded={() => void refetch()} />
-                      </div>
-                    </TableCell>
+                    {isOn("photos") && (
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <PhotoThumbs farmId={farmId} photos={t.photos} />
+                          <AttachPhotoButton farmId={farmId} movementId={t.id} onUploaded={() => void refetch()} />
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

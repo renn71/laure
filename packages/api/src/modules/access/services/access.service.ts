@@ -1,3 +1,4 @@
+import { invalidateFarmFeatures } from "../../../core/farm-features.js";
 import bcrypt from "bcryptjs";
 import { assertPlanLimit } from "../../../lib/plan-limits.js";
 import { prisma } from "@greeet/database";
@@ -61,6 +62,7 @@ export async function setFarmModules(farmId: string, modules: string[]): Promise
   const normalized = normalizeModules(modules);
   await prisma.farm.update({ where: { id: farmId }, data: { enabledModules: normalized } });
   invalidateAccess(farmId);
+  invalidateFarmFeatures(farmId);
   return normalized;
 }
 
@@ -297,6 +299,7 @@ export async function accessForSession(userId: string, farmId: string | null) {
   return {
     isAdmin: a.isAdmin,
     modules: a.modules,
+    features: a.features,
     permissions: a.permissions,
     roles: a.roles,
     subscriptionStatus: a.subscriptionStatus,

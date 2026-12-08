@@ -26,3 +26,17 @@ export const getFarmModules = async (farmId: string): Promise<{ modules: string[
 
 export const setFarmModules = async (farmId: string, modules: string[]): Promise<{ modules: string[] }> =>
   json(await apiFetch(`/admin/farms/${farmId}/modules`, { method: "PUT", json: { modules } }));
+
+export type FeaturePanel = {
+  modules: { key: string; label: string; description: string; core: boolean; dependsOn: string[]; on: boolean }[];
+  features: { key: string; module: string; label: string; description: string; requires: string | null; on: boolean }[];
+};
+
+const featuresPath = (scope: AccessScope, farmId: string) =>
+  scope === "admin" ? `/admin/farms/${farmId}/features` : `/farms/${farmId}/features`;
+
+export const getFeaturePanel = async (scope: AccessScope, farmId: string): Promise<FeaturePanel> =>
+  json(await apiFetch(featuresPath(scope, farmId)));
+
+export const saveFeaturePanel = async (scope: AccessScope, farmId: string, body: { offModules: string[]; off: string[] }): Promise<FeaturePanel> =>
+  json(await apiFetch(featuresPath(scope, farmId), { method: "PATCH", json: body }));

@@ -9,6 +9,7 @@ import { movementInclude } from "../../warehouses/services/movements.service.js"
 import { resolveUserWarehouse } from "../../warehouses/services/access.service.js";
 import { getInventorySettings } from "../../warehouses/services/settings.service.js";
 import { addToLot, consumeLots, trimLots, type LotUse } from "./lots.service.js";
+import { featureOn } from "../../../core/farm-features.js";
 
 /** Número y vencimiento van juntos: uno sin el otro no permite controlar el lote. */
 function lotOf(lotNumber?: string, expiresAt?: string) {
@@ -49,13 +50,15 @@ export async function createItem(farmId: string, data: z.infer<typeof createItem
   const whIds = (initialStock ?? []).map((l) => l.warehouseId);
   if (new Set(whIds).size !== whIds.length) throw new AppError(400, "Hay almacenes repetidos en el stock inicial", "DUPLICATE_WAREHOUSE");
 
+  const useLots = await featureOn(farmId, "lots");
+
   const itemId = await prisma.$transaction(async (tx) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const item = await tx.inventoryItem.create({ data: { farmId, ...rest, ...(specs !== undefined ? { specs: specs as any } : {}) } });
     for (const line of initialStock ?? []) {
       const warehouse = await resolveWarehouse(tx, farmId, line.warehouseId);
       const balanceAfter = await applyStockDelta(tx, { farmId, warehouseId: warehouse.id, itemId: item.id, delta: line.quantity });
-      const lot = lotOf(line.lotNumber, line.expiresAt);
+      const lot = useLots ? lotOf(line.lotNumber, line.expiresAt) : undefined;
       if (lot) await addToLot(tx, { farmId, itemId: item.id, warehouseId: warehouse.id, ...lot, quantity: line.quantity });
       await tx.inventoryMovement.create({
         data: {
@@ -148,7 +151,9 @@ export async function addMovement(
 
   const { type, quantity, animalId, batchId, unitCostBob, recordedAt, bagCount, weightPerBag, warehouseId, lotNumber, expiresAt, lotId, ...rest } = data;
   const at = recordedAt ? new Date(recordedAt) : new Date();
-  const lot = type === MovementType.ENTRY ? lotOf(lotNumber, expiresAt) : null;
+  // Sin control de lotes no se piden ni se exigen, pero se siguen descontando para que cuadren si se reactiva.
+  const useLots = await featureOn(farmId, "lots");
+  const lot = useLots && type === MovementType.ENTRY ? lotOf(lotNumber, expiresAt) : null;
 
   let cycleId: string | null = null;
   if (animalId) {
@@ -187,7 +192,8 @@ export async function addMovement(
     } else {
       if (type !== MovementType.ENTRY) {
         const treatment = type === MovementType.ANIMAL_TREATMENT || type === MovementType.BATCH_TREATMENT;
-        used = await consumeLots(tx, { itemId: id, warehouseId: warehouse.id, quantity, at, treatment, lotId });
+        used = await consumeLots(tx, { itemId: id, warehouseId: warehouse.id, quantity, at, treatment: treatment && useLots, lotId: useLots ? lotId : undefined });
+        if (!useLots) used = { lotNumber: null, detail: used.detail };
       } else if (lot) {
         await addToLot(tx, { farmId, itemId: id, warehouseId: warehouse.id, ...lot, quantity });
       }

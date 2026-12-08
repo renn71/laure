@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery } from "@tanstack/react-query";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +18,7 @@ type RationRow = {
 };
 
 export function RationCard() {
+  const featureOn = useAccess().isOn("ration");
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { data = [] } = useQuery({
@@ -24,6 +26,7 @@ export function RationCard() {
     queryFn: async () => readJson<RationRow[]>(await apiFetch(`/farms/${farmId}/food/ration`)),
     enabled: !!farmId,
   });
+  if (!featureOn) return null;
   if (data.length === 0) return null;
 
   return (

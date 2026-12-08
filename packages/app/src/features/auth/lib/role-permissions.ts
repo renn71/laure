@@ -73,6 +73,11 @@ export function hasModule(key: string): boolean {
   return currentAccess ? currentAccess.modules.includes(key) : true;
 }
 
+/** Función de detalle encendida en la granja (se apaga desde la web: Configuración → Funciones). */
+export function isFeatureOn(key: string): boolean {
+  return currentAccess?.features?.[key] !== false;
+}
+
 export const ROLE_LABELS: Record<FarmRole, string> = {
   FARM_ADMIN: 'Administrador de granja',
   CARETAKER: 'Cuidador',

@@ -21,6 +21,7 @@ import { createLot, listLots, type InventoryLot } from "../lib/api";
 const EMPTY = { itemId: "", lotNumber: "", expiresAt: "", quantity: "", warehouseId: "" };
 
 export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
+  const featureOn = useAccess().isOn("lots");
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { canAny } = useAccess();
@@ -52,6 +53,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
     onError,
   });
 
+  if (!featureOn) return null;
   return (
     <Card>
       <CardHeader>

@@ -1,6 +1,7 @@
 import { prisma } from "@greeet/database";
 import type { FarmRole } from "@greeet/database";
-import { effectiveModules, isKnownPermission, moduleOfPermission, permissionsOfModules } from "./modules.js";
+import { activeModules, featureState, resolveFeatureSettings } from "./features.js";
+import { isKnownPermission, moduleOfPermission, permissionsOfModules } from "./modules.js";
 import { ROLE_TEMPLATES } from "./role-templates.js";
 
 export type FarmAccess = {
@@ -8,6 +9,8 @@ export type FarmAccess = {
   membershipId: string;
   isAdmin: boolean;
   modules: string[];
+  /** Funciones de detalle encendidas o apagadas en la granja. */
+  features: Record<string, boolean>;
   permissions: string[];
   roles: { id: string; name: string }[];
   /** Estado de la suscripción de la granja (null = sin suscripción registrada). */
@@ -82,7 +85,7 @@ async function loadAccess(userId: string, farmId: string): Promise<FarmAccess | 
   const membership = await prisma.farmMembership.findFirst({
     where: { userId, farmId, isActive: true },
     include: {
-      farm: { select: { enabledModules: true, subscription: { select: { status: true } } } },
+      farm: { select: { enabledModules: true, featureSettings: true, subscription: { select: { status: true } } } },
       roleAssignments: { include: { role: true } },
     },
   });
@@ -93,7 +96,8 @@ async function loadAccess(userId: string, farmId: string): Promise<FarmAccess | 
     return loadAccess(userId, farmId);
   }
 
-  const modules = effectiveModules(membership.farm.enabledModules);
+  const featureSettings = resolveFeatureSettings(membership.farm.featureSettings);
+  const modules = activeModules(membership.farm.enabledModules, featureSettings);
   const moduleSet = new Set(modules);
   const roles = membership.roleAssignments.map((a) => a.role);
   const isAdmin = roles.some((r) => r.isAdmin);
@@ -114,6 +118,7 @@ async function loadAccess(userId: string, farmId: string): Promise<FarmAccess | 
     membershipId: membership.id,
     isAdmin,
     modules,
+    features: featureState(modules, featureSettings),
     permissions: [...granted].sort(),
     roles: roles.map((r) => ({ id: r.id, name: r.name })),
     subscriptionStatus: membership.farm.subscription?.status ?? null,

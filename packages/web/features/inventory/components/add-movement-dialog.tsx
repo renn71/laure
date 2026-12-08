@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -69,7 +70,8 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
     queryFn: () => listAnimals(farmId),
   });
 
-  const usesLots = item.category !== "TOOL";
+  const { isOn } = useAccess();
+  const usesLots = item.category !== "TOOL" && isOn("lots");
   const outgoing = type === "EXIT" || type === "DISCARD" || type === "ANIMAL_TREATMENT" || type === "BATCH_TREATMENT";
   const treatment = type === "ANIMAL_TREATMENT" || type === "BATCH_TREATMENT";
 
@@ -213,7 +215,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
               </div>
             </div>
           )}
-          {outgoing && lots.length > 0 && (
+          {outgoing && usesLots && lots.length > 0 && (
             <div className="space-y-1.5">
               <Label>Lote del producto</Label>
               <Select value={lotId || "__auto__"} onValueChange={(v) => setLotId(v === "__auto__" ? "" : v)}>

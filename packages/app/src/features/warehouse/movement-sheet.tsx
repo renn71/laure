@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { isFeatureOn } from '@/features/auth';
 import { apiPost, QueuedOfflineError } from '@/common/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { ChipGroup } from '@/components/ui/chip';
@@ -54,7 +55,8 @@ export function MovementSheet({
 
   const here = item.stocks.find((s) => s.warehouseId === warehouseId)?.quantity ?? 0;
   const amount = Number(quantity.replace(',', '.'));
-  const withLot = type === 'ENTRY' && item.category !== 'TOOL' && (lot.trim() !== '' || expiry.trim() !== '');
+  const useLots = isFeatureOn('lots');
+  const withLot = useLots && type === 'ENTRY' && item.category !== 'TOOL' && (lot.trim() !== '' || expiry.trim() !== '');
   const lotError = withLot && (!lot.trim() || !expiryIso(expiry)) ? 'Escribe el lote y el vencimiento como mes/año (08/2027)' : null;
   // En un conteo, cero es un saldo válido.
   const valid = quantity !== '' && (type === 'ADJUSTMENT' ? amount >= 0 : amount > 0) && !lotError;
@@ -112,7 +114,7 @@ export function MovementSheet({
         decimals={2}
         hint={type === 'ADJUSTMENT' ? 'El saldo de este almacén quedará en esta cantidad.' : null}
       />
-      {type === 'ENTRY' && item.category !== 'TOOL' ? (
+      {useLots && type === 'ENTRY' && item.category !== 'TOOL' ? (
         <>
           <TextField label="Nº de lote del envase" optional value={lot} onChangeText={setLot} autoCapitalize="characters" />
           <TextField label="Vence (mes/año)" optional value={expiry} onChangeText={setExpiry} placeholder="08/2027" keyboardType="numbers-and-punctuation" error={lotError} />

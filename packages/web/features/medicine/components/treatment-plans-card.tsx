@@ -28,6 +28,7 @@ const today = () => {
 const EMPTY = { itemId: "", target: "batch", targetId: "", diagnosis: "", dose: "", applications: "1", intervalDays: "1", startDate: "", prescribedBy: "", notes: "" };
 
 export function TreatmentPlansCard() {
+  const featureOn = useAccess().isOn("treatmentPlans");
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { canAny } = useAccess();
@@ -77,6 +78,7 @@ export function TreatmentPlansCard() {
   });
   const cancel = useMutation({ mutationFn: (id: string) => cancelTreatmentPlan(farmId, id), onSuccess: refresh, onError });
 
+  if (!featureOn) return null;
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">

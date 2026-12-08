@@ -1,3 +1,4 @@
+import { featureOn } from "../../../core/farm-features.js";
 import {
   prisma,
   AllocationMode,
@@ -535,10 +536,10 @@ export async function dispatchSalesOrder(
       if (want > left) throw new AppError(400, `Del lote ${b.code} quedan ${left} cabezas por despachar en este pedido`, "DISPATCH_EXCEEDS_LINE");
     }
     // Inocuidad: no se despacha a faena un lote en período de retiro de un medicamento.
-    if (b.quarantineUntil && b.quarantineUntil > executedAt) {
+    if (b.quarantineUntil && b.quarantineUntil > executedAt && (await featureOn(farmId, "quarantine"))) {
       throw new AppError(409, `El lote ${b.code} está en cuarentena hasta el ${b.quarantineUntil.toISOString().slice(0, 10)}`, "QUARANTINE_ACTIVE");
     }
-    if (b.withdrawalUntil && b.withdrawalUntil > executedAt) {
+    if (b.withdrawalUntil && b.withdrawalUntil > executedAt && (await featureOn(farmId, "withdrawal"))) {
       throw new AppError(
         409,
         `El lote ${b.code} está en período de retiro hasta el ${b.withdrawalUntil.toISOString().slice(0, 10)}`,

@@ -11,7 +11,7 @@ import { TextField } from '@/components/ui/fields';
 import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
-import { canPerform, useActiveRole } from '@/features/auth';
+import { canPerform, isFeatureOn, useActiveRole } from '@/features/auth';
 import { MovementSheet, type StockItem, type Warehouse } from '@/features/warehouse/movement-sheet';
 import { SyncIndicator } from '@/features/offline/components/sync-indicator';
 
@@ -62,7 +62,7 @@ export default function WarehouseScreen() {
     try {
       const [i, b] = await Promise.all([
         apiGet<Item[]>(token, `/farms/${farmId}/inventory`),
-        apiGet<BagProjection[]>(token, `/farms/${farmId}/food/projection`),
+        isFeatureOn('feedBags') ? apiGet<BagProjection[]>(token, `/farms/${farmId}/food/projection`) : Promise.resolve([]),
       ]);
       setItems(i);
       setBags(b);
@@ -117,14 +117,16 @@ export default function WarehouseScreen() {
       }}
       header={<ScreenHeader title="Almacén" back right={<SyncIndicator compact />} />}>
       <View style={{ gap: Spacing.four }}>
-        <SegmentedControl
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'stock', label: 'Existencias', icon: 'package' },
-            { value: 'food', label: 'Alimento', icon: 'utensils' },
-          ]}
-        />
+        {isFeatureOn('feedBags') ? (
+          <SegmentedControl
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'stock', label: 'Existencias', icon: 'package' },
+              { value: 'food', label: 'Alimento', icon: 'utensils' },
+            ]}
+          />
+        ) : null}
         {error ? (
           <ErrorState message={error} onRetry={() => void load()} />
         ) : loading ? (

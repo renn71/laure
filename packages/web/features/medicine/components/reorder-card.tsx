@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
@@ -9,10 +10,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { listReorder } from "../lib/api";
 
 export function ReorderCard({ category }: { category?: string }) {
+  const featureOn = useAccess().isOn("reorder");
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { data = [] } = useQuery({ queryKey: ["inventory", farmId, "reorder"], queryFn: () => listReorder(farmId), enabled: !!farmId });
   const rows = data.filter((r) => !category || r.category === category);
+  if (!featureOn) return null;
   if (rows.length === 0) return null;
 
   return (

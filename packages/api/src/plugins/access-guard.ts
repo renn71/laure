@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { getFarmAccess, hasAnyPermission } from "../core/access.js";
 import { moduleOfPermission } from "../core/modules.js";
 import { routeNeed } from "../core/route-permissions.js";
+import { blockingFeature } from "../core/features.js";
 
 const FARM_PATTERN = /^\/farms\/:farmId(?:\/(.*))?$/;
 const WRITE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
@@ -45,6 +46,13 @@ export async function registerAccessGuard(fastify: FastifyInstance): Promise<voi
 
     if (WRITE_METHODS.has(request.method) && access.subscriptionBlocked && !path.startsWith("subscription")) {
       return reply.code(402).send({ error: "Suscripción inactiva", code: "SUBSCRIPTION_INACTIVE" });
+    }
+
+    if (WRITE_METHODS.has(request.method)) {
+      const feature = blockingFeature(path, access.features);
+      if (feature) {
+        return reply.code(403).send({ error: `"${feature.label}" está apagado en esta granja`, code: "FEATURE_DISABLED", feature: feature.key });
+      }
     }
 
     const need = routeNeed(request.method, path);

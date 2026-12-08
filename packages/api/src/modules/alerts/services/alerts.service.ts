@@ -1,5 +1,6 @@
 import { prisma, AlertType, AlertSeverity, AnimalType, BatchStatus, CycleStatus, EnvironmentType } from "@greeet/database";
 import { getProductionSettings } from "../../../lib/production-settings.js";
+import { getFarmFeatures } from "../../../core/farm-features.js";
 
 const penLocationSel = {
   id: true,
@@ -23,6 +24,9 @@ export type NewAlert = { id: string; type: AlertType; severity: AlertSeverity; m
 export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   const now = new Date();
   const settings = await getProductionSettings(farmId);
+  // Lo apagado no genera avisos; al quedar la lista vacía, los pendientes se dan por resueltos.
+  const { modules, state } = await getFarmFeatures(farmId);
+  const has = (m: string) => modules.includes(m);
   const maxStayDays: Partial<Record<EnvironmentType, number>> = settings.maxStayDays;
   const created: NewAlert[] = [];
   const createAlert = async (args: Parameters<typeof prisma.alert.create>[0]) => {
@@ -35,7 +39,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   const soon = new Date(now);
   soon.setDate(soon.getDate() + 5);
 
-  const gestating = await prisma.reproductiveCycle.findMany({
+  const gestating = !has("animals") ? [] : await prisma.reproductiveCycle.findMany({
     where: {
       farmId,
       status: CycleStatus.GESTATING,
@@ -70,7 +74,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - settings.weaningUrgentDays);
 
-  const overdue = await prisma.reproductiveCycle.findMany({
+  const overdue = !has("animals") ? [] : await prisma.reproductiveCycle.findMany({
     where: {
       farmId,
       status: CycleStatus.LACTATING,
@@ -100,7 +104,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   }
 
   // 3. LOTE_LISTO: lotes en engorde que alcanzaron el peso mínimo de venta
-  const readyBatches = await prisma.animalBatch.findMany({
+  const readyBatches = !has("batches") ? [] : await prisma.animalBatch.findMany({
     where: {
       farmId,
       status: BatchStatus.ACTIVE,
@@ -141,7 +145,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   });
 
   // 4. STOCK_LOW: inventory items where currentStock <= minStock
-  const lowItems = await prisma.inventoryItem.findMany({
+  const lowItems = !has("warehouse") ? [] : await prisma.inventoryItem.findMany({
     where: { farmId, minStock: { not: null } },
     select: { id: true, name: true, stock: true, minStock: true },
   });
@@ -194,7 +198,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
 
   // 5. MADRE_VACIA: madres vivas sin ciclo productivo (días no productivos)
   const dayMs = 86400000;
-  const mothers = await prisma.animal.findMany({
+  const mothers = !has("animals") ? [] : await prisma.animal.findMany({
     where: { farmId, type: AnimalType.MOTHER, status: "ALIVE" },
     select: {
       id: true,
@@ -257,7 +261,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   });
 
   // 6. LOTE_ESTANCIA: lote que superó el tiempo estándar en su sección
-  const activeBatches = await prisma.animalBatch.findMany({
+  const activeBatches = !has("batches") ? [] : await prisma.animalBatch.findMany({
     where: { farmId, status: BatchStatus.ACTIVE, currentQuantity: { gt: 0 } },
     select: { id: true, code: true, entryDate: true, penId: true, environment: { select: { type: true } } },
   });
@@ -295,7 +299,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
   }
 
   // 7. LOT_EXPIRING: lotes de medicamento o insumo vencidos o por vencer
-  const lots = await prisma.inventoryLot.findMany({
+  const lots = !state.lots ? [] : await prisma.inventoryLot.findMany({
     where: { farmId, closedAt: null, expiresAt: { lte: new Date(now.getTime() + LOT_EXPIRY_LEAD_DAYS * dayMs) } },
     select: { lotNumber: true, expiresAt: true, item: { select: { name: true } } },
   });

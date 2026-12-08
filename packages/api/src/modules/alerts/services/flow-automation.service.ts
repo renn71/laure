@@ -4,6 +4,7 @@ import { generateAlerts, type NewAlert } from "./alerts.service.js";
 import { getProductionSettings } from "../../../lib/production-settings.js";
 import { generateHealthTasks } from "../../health-protocols/index.js";
 import { reportError } from "../../../lib/report-error.js";
+import { getFarmFeatures } from "../../../core/farm-features.js";
 
 const DAY_MS = 86400000;
 const OPEN_TASK_STATUSES = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
@@ -40,9 +41,12 @@ async function ensureTask(
 export async function generateFlowTasks(farmId: string): Promise<void> {
   const now = new Date();
   const settings = await getProductionSettings(farmId);
+  const { modules, state } = await getFarmFeatures(farmId);
+  if (!modules.includes("tasks")) return;
+  const hasAnimals = modules.includes("animals");
 
   const farrowSoon = new Date(now.getTime() + FARROW_TASK_LEAD_DAYS * DAY_MS);
-  const gestating = await prisma.reproductiveCycle.findMany({
+  const gestating = !hasAnimals ? [] : await prisma.reproductiveCycle.findMany({
     where: { farmId, status: CycleStatus.GESTATING, expectedFarrowDate: { lte: farrowSoon } },
     select: { motherAnimalId: true, expectedFarrowDate: true, mother: { select: { earTag: true } } },
   });
@@ -57,7 +61,7 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
     });
   }
 
-  const lactating = await prisma.reproductiveCycle.findMany({
+  const lactating = !hasAnimals ? [] : await prisma.reproductiveCycle.findMany({
     where: {
       farmId,
       status: CycleStatus.LACTATING,
@@ -80,7 +84,7 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
   const litterCare = [
     { day: settings.ironDay, label: "Aplicar hierro", detail: "Hierro dextrano a toda la camada. Anota si algún lechón queda sin aplicar." },
     { day: settings.castrationDay, label: "Castrar", detail: "Castración de los machos y revisión de heridas en los días siguientes." },
-  ].filter((c) => c.day > 0);
+  ].filter((c) => c.day > 0 && state.litterTasks);
   const litters = await prisma.reproductiveCycle.findMany({
     where: { farmId, status: CycleStatus.LACTATING, actualFarrowDate: { not: null } },
     select: { motherAnimalId: true, actualFarrowDate: true, mother: { select: { earTag: true } } },
@@ -101,7 +105,7 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
   }
 
   const weighCutoff = new Date(now.getTime() - settings.weighEveryDays * DAY_MS);
-  const batches = await prisma.animalBatch.findMany({
+  const batches = !state.weighing ? [] : await prisma.animalBatch.findMany({
     where: { farmId, status: BatchStatus.ACTIVE, currentQuantity: { gt: 0 }, entryDate: { lte: weighCutoff } },
     select: {
       id: true,
@@ -146,7 +150,8 @@ async function notifyNewAlerts(farmId: string, created: NewAlert[]): Promise<voi
 export async function runFarmAutomation(farmId: string): Promise<void> {
   const created = await generateAlerts(farmId);
   await generateFlowTasks(farmId);
-  await generateHealthTasks(farmId);
+  const { modules, state } = await getFarmFeatures(farmId);
+  if (modules.includes("tasks") && state.healthCalendar) await generateHealthTasks(farmId);
   await notifyNewAlerts(farmId, created);
 }
 

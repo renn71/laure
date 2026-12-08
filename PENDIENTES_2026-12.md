@@ -9,6 +9,7 @@ Rama de trabajo: `laure` (parte de la foto de `D:\greeet` al 2026-11-06). Commit
 - Almacén y medicina: varios almacenes, kardex, transferencias, conteos, mínimos, valorización; lotes con vencimiento por almacén (se descuenta el que vence primero, vencidos bloqueados); pedido de compra y recepción; sugerencia de reposición; tratamientos de varias dosis con receta imprimible; entradas, salidas, bajas, conteos y recepción de transferencias desde la app.
 - Producción: parámetros y metas por granja, fases activas, fase de crecimiento, ración de referencia contra consumo real, cerda primeriza, tareas de hierro y castración, cuarentena de animales y lotes comprados (bloquea la venta).
 - Fotos en observaciones y tratamientos (web; en la app, en observaciones).
+- **Cada granja usa solo lo que necesita** (Configuración → Funciones): apaga módulos completos o funciones de detalle (lotes y vencimientos, varios almacenes, conteos, retiro, cuarentena, alimento por bolsas, etc.). Apagar no borra datos. Regla para lo nuevo: todo detalle opcional entra con su interruptor en `packages/api/src/core/features.ts`.
 - Operación: Dockerfile, compose de producción, CI, `eas.json` y respaldos de base y fotos (ver `DEPLOY.md`); migraciones desde cero; recuperar contraseña; límites del plan; importar reproductores desde CSV; sesión web en cookie `HttpOnly`; `proxy.ts`; pruebas de permisos; registro de errores con aviso opcional (`ERROR_WEBHOOK_URL`).
 - Cifras de `FLUJO_ESTANDAR_BOLIVIA_COMPLETO.md` corregidas (son valores de referencia).
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { FeaturesEditor } from "@/features/access/components/features-editor";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Plus, Settings2 } from "lucide-react";
@@ -221,6 +222,7 @@ function ManageFarmDialog({ farm, onClose }: { farm: PlatformFarm; onClose: () =
         <Tabs defaultValue="modules">
           <TabsList>
             <TabsTrigger value="modules">Módulos</TabsTrigger>
+            <TabsTrigger value="features">Funciones</TabsTrigger>
             <TabsTrigger value="roles">Roles y permisos</TabsTrigger>
             <TabsTrigger value="inventory">Inventario</TabsTrigger>
           </TabsList>
@@ -237,6 +239,9 @@ function ManageFarmDialog({ farm, onClose }: { farm: PlatformFarm; onClose: () =
             <div className="flex justify-end">
               <Button disabled={!changed || save.isPending} onClick={() => save.mutate()}>Guardar módulos</Button>
             </div>
+          </TabsContent>
+          <TabsContent value="features" className="pt-2">
+            <FeaturesEditor farmId={farm.id} scope="admin" />
           </TabsContent>
           <TabsContent value="roles" className="pt-2">
             <RolesManager farmId={farm.id} scope="admin" />

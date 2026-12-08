@@ -3,6 +3,7 @@ import { permissionsForPath } from "@/lib/route-access";
 /** Pestañas de Configuración. `base` es el prefijo que decide si está activa y qué permiso pide. */
 export const SETTINGS_TABS = [
   { label: "Granja", href: "/configuracion/granja", base: "/configuracion/granja" },
+  { label: "Funciones", href: "/configuracion/funciones", base: "/configuracion/funciones" },
   { label: "Usuarios", href: "/configuracion/usuarios", base: "/configuracion/usuarios" },
   { label: "Roles", href: "/configuracion/roles", base: "/configuracion/roles" },
   { label: "Registros", href: "/configuracion/registros", base: "/configuracion/registros" },

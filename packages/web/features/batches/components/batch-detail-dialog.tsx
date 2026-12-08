@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, ArrowRightLeft, Gauge, Hash, MapPin, Package2, Pill, Scale, ScrollText, Trash2, Utensils, TrendingUp,
@@ -70,6 +71,7 @@ function EmptyRows({ message }: { message: string }) {
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 
 function BasicTab({ batch }: { batch: BatchRow }) {
+  const { isOn } = useAccess();
   const days = daysAgo(batch.entryDate);
   return (
     <div className="divide-y">
@@ -80,10 +82,10 @@ function BasicTab({ batch }: { batch: BatchRow }) {
         </Badge>
       } />
       <InfoRow label="Origen" value={BATCH_ORIGIN_LABELS[batch.origin]} />
-      {batch.quarantineUntil && new Date(batch.quarantineUntil) > new Date() && (
+      {isOn("quarantine") && batch.quarantineUntil && new Date(batch.quarantineUntil) > new Date() && (
         <InfoRow label="Cuarentena" value={<span className="text-amber-600">hasta el {new Date(batch.quarantineUntil).toLocaleDateString("es-BO")}</span>} />
       )}
-      {batch.withdrawalUntil && new Date(batch.withdrawalUntil) > new Date() && (
+      {isOn("withdrawal") && batch.withdrawalUntil && new Date(batch.withdrawalUntil) > new Date() && (
         <InfoRow label="Retiro sanitario" value={<span className="text-amber-600">hasta el {new Date(batch.withdrawalUntil).toLocaleDateString("es-BO")}</span>} />
       )}
       <InfoRow label="Sección" value={

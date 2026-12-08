@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Spacing } from '@/common/constants/theme';
-import { useAuth } from '@/features/auth';
+import { isFeatureOn, useAuth } from '@/features/auth';
 import { postObservation } from '@/features/observations/lib/api';
 import { PhotoCapture } from '@/features/observations/components/photo-capture';
 import { QueuedOfflineError } from '@/common/lib/api-client';
@@ -118,7 +118,7 @@ export default function ObserveScreen() {
           style={{ textAlignVertical: 'top' }}
         />
 
-        <PhotoCapture value={photo} onChange={setPhoto} />
+        {isFeatureOn('photos') ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
 
         <View style={styles.actions}>
           <Button

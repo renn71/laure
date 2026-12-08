@@ -7,12 +7,12 @@ import { Lock } from "lucide-react";
 
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useAuth } from "@/hooks/use-auth";
-import { permissionsForPath } from "@/lib/route-access";
+import { featureForPath, permissionsForPath } from "@/lib/route-access";
 
 /** Bloquea la pantalla si el usuario entra por URL a una sección que sus roles no permiten. */
 export function AccessGate({ children }: PropsWithChildren) {
   const pathname = usePathname();
-  const { ready, canAny } = useAccess();
+  const { ready, canAny, isOn } = useAccess();
   const { user } = useAuth();
   const isPlatform = pathname === "/plataforma" || pathname.startsWith("/plataforma/");
 
@@ -23,18 +23,32 @@ export function AccessGate({ children }: PropsWithChildren) {
   } else {
     if (!ready) return <>{children}</>;
     const need = permissionsForPath(pathname);
-    if (need === null || canAny(need)) return <>{children}</>;
+    if (need === null || canAny(need)) {
+      const feature = featureForPath(pathname);
+      if (feature === null || isOn(feature)) return <>{children}</>;
+      return (
+        <Blocked title="Esta función está apagada" href="/configuracion/funciones" link="Ver las funciones de la granja">
+          Tu granja no la tiene encendida. Un administrador puede activarla en Configuración → Funciones.
+        </Blocked>
+      );
+    }
   }
 
   return (
+    <Blocked title="No tienes acceso a esta sección" href="/dashboard" link="Volver al panel">
+      Tus roles no incluyen este módulo, o no está activo en tu granja. Pide a un administrador que revise tus permisos.
+    </Blocked>
+  );
+}
+
+function Blocked({ title, href, link, children }: PropsWithChildren<{ title: string; href: string; link: string }>) {
+  return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-24 text-center">
       <Lock className="size-8 text-muted-foreground" />
-      <h2 className="text-lg font-semibold">No tienes acceso a esta sección</h2>
-      <p className="text-sm text-muted-foreground">
-        Tus roles no incluyen este módulo, o no está activo en tu granja. Pide a un administrador que revise tus permisos.
-      </p>
-      <Link href="/dashboard" className="text-sm font-medium underline underline-offset-4">
-        Volver al panel
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <p className="text-sm text-muted-foreground">{children}</p>
+      <Link href={href} className="text-sm font-medium underline underline-offset-4">
+        {link}
       </Link>
     </div>
   );

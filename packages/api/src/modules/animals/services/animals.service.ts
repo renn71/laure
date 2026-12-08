@@ -1,3 +1,4 @@
+import { featureOn } from "../../../core/farm-features.js";
 import { getProductionSettings } from "../../../lib/production-settings.js";
 import { assertPeriodOpen } from "../../finance/services/accounting.service.js";
 import { assertPlanLimit } from "../../../lib/plan-limits.js";
@@ -91,7 +92,7 @@ export async function createAnimal(farmId: string, data: z.infer<typeof createAn
     if (pen.status === "maintenance") throw new AppError(400, "Pen is under maintenance", "PEN_UNDER_MAINTENANCE");
   }
 
-  const quarantine = rest.origin === "PURCHASED" && !imported ? (await getProductionSettings(farmId)).quarantineDays : 0;
+  const quarantine = rest.origin === "PURCHASED" && !imported && (await featureOn(farmId, "quarantine")) ? (await getProductionSettings(farmId)).quarantineDays : 0;
   const quarantineUntil = quarantine > 0 ? new Date(new Date(entryDate ?? Date.now()).getTime() + quarantine * 86_400_000) : null;
 
   try {
@@ -380,10 +381,10 @@ export async function sellAnimal(farmId: string, id: string, data: z.infer<typeo
   }
   await assertRetroactiveAllowed(farmId, data.soldAt, userId);
   const soldAt = new Date(data.soldAt);
-  if (animal.quarantineUntil && animal.quarantineUntil > soldAt) {
+  if (animal.quarantineUntil && animal.quarantineUntil > soldAt && (await featureOn(farmId, "quarantine"))) {
     throw new AppError(409, `El animal está en cuarentena hasta el ${animal.quarantineUntil.toISOString().slice(0, 10)}`, "QUARANTINE_ACTIVE");
   }
-  if (animal.withdrawalUntil && animal.withdrawalUntil > soldAt) {
+  if (animal.withdrawalUntil && animal.withdrawalUntil > soldAt && (await featureOn(farmId, "withdrawal"))) {
     throw new AppError(409, `El animal está en período de retiro hasta el ${animal.withdrawalUntil.toISOString().slice(0, 10)}`, "WITHDRAWAL_ACTIVE");
   }
   await assertPeriodOpen(prisma, farmId, soldAt);

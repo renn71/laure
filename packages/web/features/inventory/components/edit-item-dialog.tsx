@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ export function EditItemDialog({ farmId, item, onClose }: { farmId: string; item
   });
   const [specs, setSpecs] = useState(() => specsToForm(item.specs));
   const medicine = item.category === "MEDICINE";
+  const { isOn } = useAccess();
 
   const save = useMutation({
     mutationFn: () =>
@@ -61,7 +63,7 @@ export function EditItemDialog({ farmId, item, onClose }: { farmId: string; item
           <div className="grid gap-4 sm:grid-cols-3">
             {field("unit", "Unidad")}
             {field("minStock", "Stock mínimo", "number")}
-            {medicine && field("withdrawalDays", "Días de retiro", "number")}
+            {medicine && isOn("withdrawal") && field("withdrawalDays", "Días de retiro", "number")}
           </div>
           {medicine && <MedicineFields value={specs} onChange={setSpecs} />}
           {field("notes", "Notas")}

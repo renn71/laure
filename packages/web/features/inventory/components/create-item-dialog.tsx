@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
@@ -37,7 +38,8 @@ export function CreateItemDialog({ farmId }: Props) {
   const [stock, setStock] = useState<StockLine[]>([]);
   const [specs, setSpecs] = useState<MedicineSpecs>({});
   const [lot, setLot] = useState({ number: "", expires: "" });
-  const lotData = category !== "TOOL" && lot.number.trim() && lot.expires ? { lotNumber: lot.number.trim(), expiresAt: `${lot.expires}T12:00:00Z` } : {};
+  const { isOn } = useAccess();
+  const lotData = isOn("lots") && category !== "TOOL" && lot.number.trim() && lot.expires ? { lotNumber: lot.number.trim(), expiresAt: `${lot.expires}T12:00:00Z` } : {};
 
   const validStock = stock.filter((l) => l.warehouseId && Number(l.quantity) > 0);
 
@@ -116,7 +118,7 @@ export function CreateItemDialog({ farmId }: Props) {
               <Label htmlFor="item-min">Stock mínimo</Label>
               <Input id="item-min" type="number" min="0" step="any" value={minStock} onChange={(e) => setMinStock(e.target.value)} placeholder="Alerta" />
             </div>
-            {category === "MEDICINE" && (
+            {category === "MEDICINE" && isOn("withdrawal") && (
               <div className="space-y-1.5">
                 <Label htmlFor="item-withdrawal">Días de retiro</Label>
                 <Input id="item-withdrawal" type="number" min="0" max="365" step="1" value={withdrawalDays} onChange={(e) => setWithdrawalDays(e.target.value)} placeholder="Ej. 28" />
@@ -165,7 +167,7 @@ export function CreateItemDialog({ farmId }: Props) {
             )}
           </div>
 
-          {stock.length > 0 && category !== "TOOL" && (
+          {stock.length > 0 && category !== "TOOL" && isOn("lots") && (
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Nº de lote del envase</Label>
@@ -185,7 +187,7 @@ export function CreateItemDialog({ farmId }: Props) {
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-          <Button type="button" disabled={!name.trim() || !unit.trim() || !lot.number.trim() !== !lot.expires || save.isPending} onClick={() => save.mutate()}>
+          <Button type="button" disabled={!name.trim() || !unit.trim() || (isOn("lots") && !lot.number.trim() !== !lot.expires) || save.isPending} onClick={() => save.mutate()}>
             Crear insumo
           </Button>
         </DialogFooter>

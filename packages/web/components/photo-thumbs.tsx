@@ -1,7 +1,12 @@
+"use client";
+
+import { useAccess } from "@/features/access/hooks/use-access";
 import { getApiBase } from "@/lib/api";
 
 /** Miniaturas de las fotos de un registro; al tocarlas se abren completas. La cookie de sesión autoriza la imagen. */
 export function PhotoThumbs({ farmId, photos }: { farmId: string; photos?: { id: string }[] }) {
+  const featureOn = useAccess().isOn("photos");
+  if (!featureOn) return null;
   if (!photos?.length) return null;
   return (
     <span className="flex gap-1">

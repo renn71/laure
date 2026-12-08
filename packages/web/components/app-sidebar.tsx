@@ -68,7 +68,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { SidebarUserMenu } from "@/components/sidebar-user-menu";
 import { useAuth } from "@/hooks/use-auth";
 import { useAccess } from "@/features/access/hooks/use-access";
-import { permissionsForPath } from "@/lib/route-access";
+import { featureForPath, permissionsForPath } from "@/lib/route-access";
 import { visibleSettingsTabs } from "@/lib/settings-tabs";
 
 type SubNavItem = {
@@ -201,11 +201,16 @@ const GROUPS: { id: string; label?: string }[] = [
  * Menú según los permisos del usuario (ver lib/route-access.ts). El superadmin no opera granjas
  * (la API lo rechaza en esas rutas): solo ve Plataforma.
  */
-function getNavForAccess(isPlatformAdmin: boolean, canAny: (perms: string[]) => boolean): NavItem[] {
+function getNavForAccess(
+  isPlatformAdmin: boolean,
+  canAny: (perms: string[]) => boolean,
+  isOn: (feature: string) => boolean,
+): NavItem[] {
   if (isPlatformAdmin) return allNav.filter((item) => item.group === "platform");
   const visible = (url: string) => {
     const need = permissionsForPath(url);
-    return need === null || canAny(need);
+    const feature = featureForPath(url);
+    return (need === null || canAny(need)) && (feature === null || isOn(feature));
   };
   return allNav
     .filter((item) => item.group !== "platform")
@@ -223,11 +228,11 @@ export function AppSidebar() {
   const { user } = useAuth();
   const { isMobile, setOpenMobile, state: sidebarState } = useSidebar();
 
-  const { canAny } = useAccess();
+  const { canAny, isOn } = useAccess();
   const isPlatformAdmin = user?.platformLevel === "superadmin";
   const isCollapsed = sidebarState === "collapsed";
 
-  const nav = getNavForAccess(isPlatformAdmin, canAny);
+  const nav = getNavForAccess(isPlatformAdmin, canAny, isOn);
 
   const groups = GROUPS.map((g) => ({ ...g, items: nav.filter((i) => i.group === g.id) })).filter((g) => g.items.length > 0);
 

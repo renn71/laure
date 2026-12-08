@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ type Props = {
 };
 
 export function ReceiveOrderDialog({ farmId, order, accounts, medicineIds, onClose, onReceived }: Props) {
+  const { isOn } = useAccess();
   const { active: warehouses, defaultWarehouse } = useWarehouses(farmId);
   const [warehouseId, setWarehouseId] = useState(order.warehouseId ?? "");
   const [cashAccountId, setCashAccountId] = useState("");
@@ -95,7 +97,7 @@ export function ReceiveOrderDialog({ farmId, order, accounts, medicineIds, onClo
                 <Label className="text-xs">Costo unitario</Label>
                 <Input type="number" min="0" step="0.01" value={l.unitCostBob} onChange={(e) => edit(i, { unitCostBob: e.target.value })} />
               </div>
-              {l.itemId && medicineIds.has(l.itemId) && (
+              {isOn("lots") && l.itemId && medicineIds.has(l.itemId) && (
                 <>
                   <div className="space-y-1">
                     <Label className="text-xs">Nº de lote</Label>

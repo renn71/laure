@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Camera } from "lucide-react";
@@ -12,6 +13,7 @@ import { fileToPhoto } from "@/lib/photo";
 type Props = { farmId: string; movementId: string; onUploaded: () => void };
 
 export function AttachPhotoButton({ farmId, movementId, onUploaded }: Props) {
+  const featureOn = useAccess().isOn("photos");
   const input = useRef<HTMLInputElement>(null);
   const upload = useMutation({
     mutationFn: async (file: File) =>
@@ -22,6 +24,7 @@ export function AttachPhotoButton({ farmId, movementId, onUploaded }: Props) {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  if (!featureOn) return null;
   return (
     <>
       <input

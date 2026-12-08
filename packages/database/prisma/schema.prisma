@@ -276,6 +276,8 @@ model Farm {
   vetAccreditation      String?              @map("vet_accreditation")
   /// Parámetros productivos y metas propios de la granja (ver api/src/lib/production-settings.ts). Solo lo que difiere del estándar.
   productionSettings    Json?                @map("production_settings")
+  /// Módulos y funciones que la granja apagó (ver api/src/core/features.ts). Solo lo apagado.
+  featureSettings       Json?                @map("feature_settings")
   visitorLogs           VisitorLog[]
   biosecurityLogs       BiosecurityLog[]
   inventoryLots         InventoryLot[]

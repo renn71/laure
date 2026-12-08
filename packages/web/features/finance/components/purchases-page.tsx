@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { Can } from "@/components/can";
 import { PageHeader } from "@/components/ds";
 import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
@@ -58,6 +59,7 @@ export function PurchasesPage() {
   const [to, setTo] = useState(todayInput());
   const [open, setOpen] = useState(false);
   const [isOrder, setIsOrder] = useState(false);
+  const { isOn } = useAccess();
   const [receiveTarget, setReceiveTarget] = useState<Purchase | null>(null);
   const [payTarget, setPayTarget] = useState<Purchase | null>(null);
   const [payAmount, setPayAmount] = useState("");
@@ -313,10 +315,12 @@ export function PurchasesPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4" checked={isOrder} onChange={(e) => setIsOrder(e.target.checked)} />
-            Es un pedido: todavía no llega (no mueve stock ni caja hasta recibirlo)
-          </label>
+          {isOn("purchaseOrders") && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4" checked={isOrder} onChange={(e) => setIsOrder(e.target.checked)} />
+              Es un pedido: todavía no llega (no mueve stock ni caja hasta recibirlo)
+            </label>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5 sm:col-span-2">
@@ -520,7 +524,7 @@ export function PurchasesPage() {
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
-                  {items.find((it) => it.id === line.itemId)?.category === "MEDICINE" && (
+                  {isOn("lots") && items.find((it) => it.id === line.itemId)?.category === "MEDICINE" && (
                     <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
                       <Input
                         className="w-48"

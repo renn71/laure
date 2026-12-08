@@ -17,13 +17,13 @@ const rule = (methods: string[], path: RegExp, need: RouteNeed): Rule => ({ meth
 
 const RULES: Rule[] = [
   // ── Abiertas a cualquier miembro ───────────────────────────────────────────
-  rule(GET, /^(alerts|notifications|subscription|settings|profile|production-settings)(\/|$)/, "open"),
+  rule(GET, /^(alerts|notifications|subscription|settings|profile|production-settings|features)(\/|$)/, "open"),
   rule(["PATCH"], /^alerts\/[^/]+\/read$/, "open"),
   rule(["POST", "DELETE"], /^devices(\/|$)/, "open"),
   rule(GET, /^(environments|barns|pens|site-plan)(\/|$)/, "open"),
 
   // ── Configuración ──────────────────────────────────────────────────────────
-  rule(["PATCH"], /^(settings|profile|production-settings)$/, ["settings.farm"]),
+  rule(["PATCH"], /^(settings|profile|production-settings|features)$/, ["settings.farm"]),
 
   // ── SENASAG y bioseguridad ─────────────────────────────────────────────────
   rule(GET, /^senasag\/sanitary-book(\.csv)?$/, ["medicine.view", "reports.view"]),

@@ -1,3 +1,4 @@
+import { featureOn } from "../../../core/farm-features.js";
 import { getProductionSettings } from "../../../lib/production-settings.js";
 import { prisma, BatchOrigin, BatchStatus, CycleStatus, Prisma } from "@greeet/database";
 import { movementWarning } from "../../../lib/senasag.js";
@@ -124,7 +125,7 @@ export async function createBatch(
   const farm = await prisma.farm.findUnique({ where: { id: farmId }, select: { department: true } });
   const { entryDate, purchaseCostBob, quarantineDays, ...rest } = data;
   const external = data.origin === BatchOrigin.EXTERNAL;
-  const quarantine = external ? (quarantineDays ?? (await getProductionSettings(farmId)).quarantineDays) : 0;
+  const quarantine = external && (await featureOn(farmId, "quarantine")) ? (quarantineDays ?? (await getProductionSettings(farmId)).quarantineDays) : 0;
   const quarantineUntil = quarantine > 0 ? new Date(new Date(entryDate ?? Date.now()).getTime() + quarantine * 86_400_000) : null;
   const warning =
     [

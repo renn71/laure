@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { LoginRedirect } from "@/components/login-redirect";
 import { canMe } from "@/features/access/lib/can";
 import { Fragment, useMemo, useState } from "react";
@@ -297,6 +298,8 @@ export function AnimalsPage() {
     queryFn: () => listAnimals(farmId!),
   });
 
+  const { isOn } = useAccess();
+
   const filtered = useMemo(() => {
     let rows = animals;
     if (search.trim()) {
@@ -324,7 +327,7 @@ export function AnimalsPage() {
             >
               {a.earTag}
               {a._count?.reproductiveCycles === 0 && <span className="ml-1.5 text-xs font-normal text-muted-foreground">primeriza</span>}
-              {a.quarantineUntil && new Date(a.quarantineUntil) > new Date() && <span className="ml-1.5 text-xs font-normal text-amber-600">cuarentena</span>}
+              {isOn("quarantine") && a.quarantineUntil && new Date(a.quarantineUntil) > new Date() && <span className="ml-1.5 text-xs font-normal text-amber-600">cuarentena</span>}
             </button>
           );
         }

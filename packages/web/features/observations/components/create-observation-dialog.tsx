@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "@/features/access/hooks/use-access";
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,7 @@ export function CreateObservationDialog({ farmId }: Props) {
   const [penId, setPenId] = useState("");
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const { isOn } = useAccess();
 
   const { data: animals = [] } = useQuery({
     enabled: open,
@@ -123,10 +125,12 @@ export function CreateObservationDialog({ farmId }: Props) {
               placeholder="Describe lo observado⬦"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label>Foto (opcional)</Label>
-            <Input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </div>
+          {isOn("photos") && (
+            <div className="space-y-1.5">
+              <Label>Foto (opcional)</Label>
+              <Input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>

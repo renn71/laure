@@ -19,6 +19,7 @@ export type MembershipDto = {
 export type AccessDto = {
   isAdmin: boolean;
   modules: string[];
+  features?: Record<string, boolean>;
   permissions: string[];
   roles: { id: string; name: string }[];
 };

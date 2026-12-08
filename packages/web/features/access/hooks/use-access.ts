@@ -19,5 +19,7 @@ export function useAccess() {
     can: (permission: string) => isSuperAdmin || !!access?.permissions.includes(permission),
     canAny: (permissions: string[]) => isSuperAdmin || permissions.some((p) => access?.permissions.includes(p)),
     hasModule: (key: string) => isSuperAdmin || !!access?.modules.includes(key),
+    /** Función de detalle encendida en la granja (ver Configuración → Funciones). */
+    isOn: (feature: string) => access?.features?.[feature] !== false,
   };
 }

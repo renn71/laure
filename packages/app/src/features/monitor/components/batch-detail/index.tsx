@@ -1,3 +1,4 @@
+import { isFeatureOn } from '@/features/auth';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
@@ -39,7 +40,7 @@ export function BatchDetail({
   const role = useActiveRole();
   const permissions = {
     weight: canPerform(role, 'record_weight'),
-    food: canPerform(role, 'record_food'),
+    food: canPerform(role, 'record_food') && isFeatureOn('feedBags'),
     treatment: canPerform(role, 'apply_treatment'),
     observation: canPerform(role, 'record_observation'),
     move: canPerform(role, 'change_pen'),

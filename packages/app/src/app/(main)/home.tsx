@@ -15,7 +15,7 @@ import { EmptyState, StatTile } from '@/components/ui/feedback';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { toneColors, type Tone } from '@/components/ui/tone';
-import { canPerform, hasModule, canSwitchFarm, useActiveRole } from '@/features/auth';
+import { canPerform, hasModule, isFeatureOn, canSwitchFarm, useActiveRole } from '@/features/auth';
 import { usePendingWeanings, useUnreadAlerts } from '@/features/monitor/lib/queries';
 import { ALERT_SEVERITY_ORDER, ALERT_TYPE_LABELS, alertPenLocation } from '@/features/monitor/types';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
@@ -132,7 +132,7 @@ export default function HomeScreen() {
     {
       key: 'store',
       label: 'Almacén',
-      hint: 'Existencias y bolsas de alimento',
+      hint: isFeatureOn('feedBags') ? 'Existencias y bolsas de alimento' : 'Existencias',
       icon: 'warehouse',
       tone: 'neutral',
       onPress: () => router.push('/almacen' as Href),
@@ -145,7 +145,7 @@ export default function HomeScreen() {
       icon: 'stethoscope',
       tone: 'danger',
       onPress: () => router.push('/diagnostic' as Href),
-      show: canPerform(role, 'apply_treatment'),
+      show: canPerform(role, 'apply_treatment') && isFeatureOn('diagnosis'),
     },
   ] satisfies QuickAction[]).filter((a) => a.show);
 
