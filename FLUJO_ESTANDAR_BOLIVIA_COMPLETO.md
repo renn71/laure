@@ -3,6 +3,8 @@
 
 **Basado en**: Estándares LATAM, mejores prácticas de industria porcina
 
+> Cifras de referencia, no promedios medidos en Bolivia: cada granja las ajusta en Configuración. Revisadas en diciembre de 2026 para que pesos, edades y ganancias diarias cuadren entre sí.
+
 ---
 
 ## 1. CICLO COMPLETO DE VIDA DE UN CERDO
@@ -32,7 +34,7 @@ ENTRADA → PRODUCCIÓN → VENTA
 
 | Fase | Duración | Qué Ocurre | Pesos |
 |------|----------|-----------|-------|
-| **Cuarentena** | 14-21 días | Animal nuevo se adapta | Peso entrada |
+| **Cuarentena** | 30 días | Animal nuevo se adapta | Peso entrada |
 | **Adaptación** | 7-10 días | Se integra con grupo | Peso entrada |
 | **Ciclo sexual** | 18-21 días | Se espera celo | Peso 100-200kg |
 | **Inseminación** | 1 día | Se insemina (artificial o monta natural) | Peso 120-180kg |
@@ -52,7 +54,7 @@ ENTRADA → PRODUCCIÓN → VENTA
 
 **Típicamente**:
 - 1 madre = 10-12 lechones por camada
-- Ciclo reproductor madre = 6.5-7 meses (parto cada ~114 días preñez + 21 días lactancia + 7 días espera)
+- Ciclo reproductor madre ≈ 142-155 días (114 de preñez + 21-28 de lactancia + 7 o más de espera): unos 2,4 partos al año
 - Madres en producción continua (inseminación mientras destetan)
 
 ---
@@ -60,8 +62,8 @@ ENTRADA → PRODUCCIÓN → VENTA
 ### SECCIÓN 2: CRÍA (POST-DESTETE)
 
 **Edad**: 21-49 días de edad (aprox. 4 semanas)
-**Peso de entrada**: 6-8 kg
-**Peso de salida**: 12-18 kg
+**Peso de entrada**: 6-7 kg
+**Peso de salida**: 13-15 kg
 **Duración**: 4 semanas
 
 **Lo que ocurre**:
@@ -81,14 +83,14 @@ ENTRADA → PRODUCCIÓN → VENTA
 
 ### SECCIÓN 3: RECRÍA (CRECIMIENTO I)
 
-**Edad**: 49-120 días de edad (aprox. 7-8 semanas)
-**Peso de entrada**: 12-18 kg
-**Peso de salida**: 35-45 kg
-**Duración**: 7-8 semanas
+**Edad**: 49-105 días de edad
+**Peso de entrada**: 13-15 kg
+**Peso de salida**: 40-50 kg
+**Duración**: 8 semanas
 
 **Lo que ocurre**:
 - Animal más robusto que en cría
-- Crecimiento rápido (400-500g/día esperado)
+- Crecimiento rápido (500-600g/día esperado)
 - Posible separación machos/hembras
 - Mayor capacidad de resistir enfermedades
 
@@ -103,13 +105,13 @@ ENTRADA → PRODUCCIÓN → VENTA
 
 ### SECCIÓN 4: ENGORDE (FINALIZACIÓN)
 
-**Edad**: 120-160+ días de edad (aprox. 4-5 meses total)
-**Peso de entrada**: 35-45 kg
-**Peso de salida**: 110-130 kg (venta)
-**Duración**: 8-10 semanas
+**Edad**: 105-190 días de edad
+**Peso de entrada**: 40-50 kg
+**Peso de salida**: 100-120 kg (venta)
+**Duración**: 11-13 semanas
 
 **Lo que ocurre**:
-- Crecimiento más lento (600-700g/día esperado)
+- Mayor consumo y ganancia diaria (700-850g/día esperado)
 - Cambio de alimento (engorde = mayor energía)
 - Separación por sexo es importante (machos castrados vs hembras)
 - Preparación para venta
@@ -129,7 +131,7 @@ ENTRADA → PRODUCCIÓN → VENTA
 ```
 ENTRADA DE LOTES
     ↓
-    ├─→ CUARENTENA (14-21 días)
+    ├─→ CUARENTENA (30 días)
     │
     └─→ REPRODUCCIÓN (Madres + Verracos)
             ↓
@@ -143,11 +145,11 @@ ENTRADA DE LOTES
             │
             └─→ LECHONES → CRÍA (21-49 días edad)
                             ↓
-                        RECRÍA (49-120 días edad)
+                        RECRÍA (49-105 días edad)
                             ↓
-                        ENGORDE (120-160+ días edad)
+                        ENGORDE (105-190 días edad)
                             ↓
-                        VENTA (110-130 kg)
+                        VENTA (100-120 kg)
 
 MADRE DESPUÉS DEL DESTETE
     ↓
@@ -162,14 +164,14 @@ MADRE DESPUÉS DEL DESTETE
 
 | Sección | Animal | Edad Entrada | Edad Salida | Peso Entrada | Peso Salida | Duración | Ganancia Diaria |
 |---------|--------|-------------|------------|------------|------------|---------|----------------|
-| **Cuarentena** | Nuevo | N/A | N/A | Variable | Variable | 14-21 d | N/A |
+| **Cuarentena** | Nuevo | N/A | N/A | Variable | Variable | 30 d | N/A |
 | **Reproducción** | Madre/Verr | >6 meses | Preñez | 120-180kg | 180-220kg | Continuo | -50kg post |
 | **Maternidad** | Madre | Preñada | Parto | 180-220kg | 140-160kg | 28 días | -40kg lactancia |
-| **Maternidad** | Lechón | Nacimiento | 21 d | 1.5kg | 6-8kg | 21 d | 250g/día |
-| **Cría** | Lechón | 21 d | 49 d | 6-8kg | 12-18kg | 28 d | 250g/día |
-| **Recría** | Lechón | 49 d | 120 d | 12-18kg | 35-45kg | 51 d | 450g/día |
-| **Engorde** | Cerdo | 120 d | 160 d | 35-45kg | 110-130kg | 40 d | 650g/día |
-| **TOTAL** | Desde lechón | Nacimiento | Venta | 1.5kg | 110-130kg | **160 d** | **~400g/día** |
+| **Maternidad** | Lechón | Nacimiento | 21 d | 1.4kg | 6-7kg | 21 d | 250g/día |
+| **Cría** | Lechón | 21 d | 49 d | 6-7kg | 13-15kg | 28 d | 270g/día |
+| **Recría** | Lechón | 49 d | 105 d | 13-15kg | 40-50kg | 56 d | 550g/día |
+| **Engorde** | Cerdo | 105 d | 190 d | 40-50kg | 100-120kg | 85 d | 750g/día |
+| **TOTAL** | Desde lechón | Nacimiento | Venta | 1.4kg | 100-120kg | **190 d** | **~570g/día** |
 
 ---
 
@@ -432,19 +434,19 @@ Granja.Config {
   maternidad_dias: 28,              // 21-28 típico
   destete_edad_dias: 21,            // 19-28 típico
   cria_dias: 28,                    // Desde destete
-  recria_edad_salida_dias: 120,     // Cuando salen de recría
-  engorde_dias: 40,                 // 35-50 típico
-  edad_venta_dias: 160,             // Puede ser 155-180
+  recria_edad_salida_dias: 105,     // Cuando salen de recría
+  engorde_dias: 85,                 // 75-95 típico
+  edad_venta_dias: 190,             // Puede ser 165-200
   
   // Pesos esperados (pueden variar por genética)
   peso_destete: 7,                  // kg, 5-9 típico
-  peso_salida_recria: 40,           // kg, 35-50 típico
-  peso_venta: 120,                  // kg, 110-140 típico
+  peso_salida_recria: 45,           // kg, 40-50 típico
+  peso_venta: 110,                  // kg, 100-120 típico
   
   // Estándares de producción (pueden variar)
-  ganancia_cria_g_dia: 250,         // g/día, 200-300 típico
-  ganancia_recria_g_dia: 450,       // g/día, 400-500 típico
-  ganancia_engorde_g_dia: 650,      // g/día, 600-800 típico
+  ganancia_cria_g_dia: 270,         // g/día, 250-350 típico
+  ganancia_recria_g_dia: 550,       // g/día, 500-600 típico
+  ganancia_engorde_g_dia: 750,      // g/día, 700-850 típico
   
   conversión_alimento: 2.8,         // kg alimento / kg ganancia
   mortalidad_esperada_pct: 3.0,     // % promedio esperado
@@ -528,13 +530,13 @@ Screens:
 
 ## RESUMEN: FLUJO ESTÁNDAR BOLIVIA
 
-**Duración completa**: 160 días desde nacimiento hasta venta (~5.3 meses)
+**Duración completa**: unos 190 días desde nacimiento hasta venta (~6 meses)
 
 **Secciones principales**:
 1. Maternidad (28 días lechón + 28 lactancia madre)
-2. Cría (28 días, 6-18kg)
-3. Recría (51 días, 18-45kg)
-4. Engorde (40 días, 45-130kg)
+2. Cría (28 días, 6-14kg)
+3. Recría (56 días, 14-45kg)
+4. Engorde (85 días, 45-110kg)
 
 **Roles**: Cuidador → Vet → Guardia → Gerente
 
