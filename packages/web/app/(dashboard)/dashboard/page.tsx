@@ -293,6 +293,7 @@ export default function DashboardHomePage() {
               items={[
                 { label: "Cría", value: s?.batches.nursery ?? 0, tone: "success" },
                 { label: "Recría", value: s?.batches.rearing ?? 0, tone: "warning" },
+                ...(s?.batches.growing ? [{ label: "Crecimiento", value: s.batches.growing, tone: "warning" as const }] : []),
                 { label: "Engorde", value: s?.batches.finishing ?? 0, tone: "info" },
               ]}
             />

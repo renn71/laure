@@ -11,6 +11,7 @@ export type FarmStats = {
   batches: {
     nursery: number;
     rearing: number;
+    growing: number;
     finishing: number;
     total: number;
   };

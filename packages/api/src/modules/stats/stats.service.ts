@@ -8,6 +8,7 @@ export async function getFarmStats(farmId: string) {
     openCycles,
     nurseryBatches,
     rearingBatches,
+    growingBatches,
     finishingBatches,
     unreadAlerts,
   ] = await Promise.all([
@@ -17,6 +18,7 @@ export async function getFarmStats(farmId: string) {
     prisma.reproductiveCycle.count({ where: { farmId, status: CycleStatus.OPEN } }),
     prisma.animalBatch.count({ where: { farmId, status: BatchStatus.ACTIVE, environment: { type: "NURSERY" } } }),
     prisma.animalBatch.count({ where: { farmId, status: BatchStatus.ACTIVE, environment: { type: "REARING" } } }),
+    prisma.animalBatch.count({ where: { farmId, status: BatchStatus.ACTIVE, environment: { type: "GROWING" } } }),
     prisma.animalBatch.count({ where: { farmId, status: BatchStatus.ACTIVE, environment: { type: "FINISHING" } } }),
     prisma.alert.count({ where: { farmId, isRead: false } }),
   ]);
@@ -48,8 +50,9 @@ export async function getFarmStats(farmId: string) {
     batches: {
       nursery: nurseryBatches,
       rearing: rearingBatches,
+      growing: growingBatches,
       finishing: finishingBatches,
-      total: nurseryBatches + rearingBatches + finishingBatches,
+      total: nurseryBatches + rearingBatches + growingBatches + finishingBatches,
     },
     alerts: {
       unread: unreadAlerts,
