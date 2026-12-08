@@ -14,7 +14,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive, ChevronDown, ChevronRight, LayoutGrid, List,
-  Loader2, Plus, Search, SlidersHorizontal, Trash2, X,
+  Loader2, Pencil, Plus, Search, SlidersHorizontal, Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -37,6 +37,7 @@ import type { InventoryCategory, InventoryItem } from "../types";
 import { deleteInventoryItem, listInventory, listMovements } from "../lib/api";
 import { AddMovementDialog } from "./add-movement-dialog";
 import { CreateItemDialog } from "./create-item-dialog";
+import { EditItemDialog } from "./edit-item-dialog";
 
 //  Variants + helpers 
 
@@ -83,6 +84,8 @@ function MovementHistory({ farmId, item }: { farmId: string; item: InventoryItem
             </span>
           )}
           {m.animal && <span className="text-xs text-muted-foreground">{m.animal.earTag}</span>}
+          {m.batch && <span className="text-xs text-muted-foreground">Lote {m.batch.code}</span>}
+          {m.lotNumber && <span className="text-xs text-muted-foreground">Envase {m.lotNumber}</span>}
           {m.diagnosis && <span className="text-xs text-muted-foreground">{m.diagnosis}</span>}
           {m.notes && <span className="text-xs text-muted-foreground">{m.notes}</span>}
           <span className="ml-auto text-xs text-muted-foreground">{new Date(m.recordedAt).toLocaleDateString("es-BO")}</span>
@@ -104,7 +107,7 @@ function DeleteItemDialog({ item, farmId, onClose }: { item: InventoryItem; farm
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Eliminar {item.name}</DialogTitle>
-          <DialogDescription>Se eliminará el ítem y todo su historial. Esta acción no se puede deshacer.</DialogDescription>
+          <DialogDescription>Solo se puede eliminar un insumo sin movimientos registrados. Esta acción no se puede deshacer.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
@@ -195,7 +198,8 @@ function InventoryCard({
 
 //  Main page 
 
-export function InventoryPage() {
+/** Con `category` la pantalla muestra solo esa categoría (p. ej. Medicamentos). */
+export function InventoryPage({ category }: { category?: InventoryCategory }) {
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
   const isAdmin = canMe(me, "warehouse.manage");
@@ -208,11 +212,12 @@ export function InventoryPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InventoryItem | null>(null);
+  const [editTarget, setEditTarget] = useState<InventoryItem | null>(null);
 
   const { data: items = [], isLoading } = useQuery({
     enabled: !!farmId,
-    queryKey: ["inventory", farmId],
-    queryFn: () => listInventory(farmId!),
+    queryKey: ["inventory", farmId, category ?? "all"],
+    queryFn: () => listInventory(farmId!, category),
   });
 
   const lowStock = items.filter((i) => i.minStock != null && i.stock <= i.minStock);
@@ -267,6 +272,11 @@ export function InventoryPage() {
         <div className="flex items-center justify-end gap-1">
           {farmId && <AddMovementDialog farmId={farmId} item={row.original} isAdmin={isAdmin} />}
           {isAdmin && (
+            <Button size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label="Editar" onClick={() => setEditTarget(row.original)}>
+              <Pencil className="size-3.5" />
+            </Button>
+          )}
+          {isAdmin && (
             <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setDeleteTarget(row.original)}>
               <Trash2 className="size-3.5 text-destructive" />
             </Button>
@@ -307,8 +317,8 @@ export function InventoryPage() {
 
       {/* Header */}
       <PageHeader
-        title="Inventario"
-        description="Medicamentos, alimento y herramientas de la granja: stock, mínimos y movimientos"
+        title={category === "MEDICINE" ? "Medicamentos" : "Inventario"}
+        description={category === "MEDICINE" ? "Medicamentos y vacunas: stock, lotes, retiro y aplicaciones" : "Medicamentos, alimento y herramientas de la granja: stock, mínimos y movimientos"}
         actions={<>{isAdmin && <CreateItemDialog farmId={farmId} />}</>}
       />
 
@@ -396,6 +406,7 @@ export function InventoryPage() {
         />
       </FilterDrawer>
 
+      {editTarget && <EditItemDialog item={editTarget} farmId={farmId!} onClose={() => setEditTarget(null)} />}
       {deleteTarget && <DeleteItemDialog item={deleteTarget} farmId={farmId!} onClose={() => setDeleteTarget(null)} />}
     </div>
   );

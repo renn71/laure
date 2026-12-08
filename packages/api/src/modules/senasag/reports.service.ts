@@ -119,6 +119,7 @@ export async function getSanitaryBook(farmId: string, from: Date, to: Date) {
       fecha: boDate(r.recordedAt),
       destino: r.animal ? `Arete ${r.animal.earTag}` : r.batch ? `Lote ${r.batch.code}` : "",
       producto: r.item.name,
+      lote_producto: r.lotNumber ?? "",
       cantidad: r.quantity,
       unidad: r.item.unit,
       diagnostico: r.diagnosis ?? "",

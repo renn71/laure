@@ -35,6 +35,8 @@ export type InventoryMovement = {
   createdAt: string;
   animal: { id: string; earTag: string } | null;
   balanceAfter?: number | null;
+  lotNumber?: string | null;
+  batch?: { id: string; code: string } | null;
   warehouse?: { id: string; name: string } | null;
   targetWarehouse?: { id: string; name: string } | null;
 };

@@ -12,6 +12,11 @@ Rama de trabajo: `laure` (parte de la foto de `D:\greeet` al 2026-11-06). Commit
 - Parámetros y metas por granja, fase de crecimiento, vencimientos de insumos.
 - P1 Dockerfile, compose de producción, CI, `eas.json` (ver `DEPLOY.md`). P2 migraciones desde cero. P4 recuperar contraseña. P7 límites del plan. P11 importar reproductores desde CSV.
 
+**Almacén y medicina**
+- Completo: varios almacenes, kardex, transferencias, conteos, mínimos, valorización, compras al stock; ficha y edición de medicamentos; lotes con cantidad y vencimiento (compra, entrada, descuento del que vence primero, bloqueo de vencidos, baja); tratamiento de animal y de lote; historial y libro sanitario con el envase usado.
+- Limitación: los lotes se llevan por granja, no por almacén.
+- Falta: registrar entradas, salidas y conteos desde la app (hoy el almacén del teléfono es de consulta), orden de compra antes de recibir, receta del veterinario y tratamientos de varias dosis programadas, sugerencia de reposición.
+
 **Sin probar**
 - La imagen de Docker no se construyó (Docker estaba apagado), el CI no corrió (no hay `push`) y no se hizo ninguna compilación EAS.
 - El correo de recuperación no se probó contra un servidor SMTP real.

@@ -1,5 +1,6 @@
 import { prisma, FoodBagStatus, AnimalType, MovementType } from "@greeet/database";
 import { applyStockDelta, getDefaultWarehouse, resolveWarehouse } from "../../warehouses/services/stock.service.js";
+import { consumeLots } from "../../inventory/services/lots.service.js";
 import { getInventorySettings } from "../../warehouses/services/settings.service.js";
 import { AppError } from "../../../core/errors.js";
 import { logActivity } from "../../../lib/activity-logger.js";
@@ -36,9 +37,11 @@ async function deductFoodStock(
 
   await prisma.$transaction(async (tx) => {
     const warehouseId = bag.warehouseId ?? (await getDefaultWarehouse(tx, farmId)).id;
+    const lotNumber = await consumeLots(tx, { itemId: bag.itemId, quantity, at: new Date(), treatment: false });
     const balanceAfter = await applyStockDelta(tx, { farmId, warehouseId, itemId: bag.itemId, delta: -quantity, allowNegative: true });
     await tx.inventoryMovement.create({
       data: {
+        lotNumber,
         farmId,
         itemId: bag.itemId,
         warehouseId,

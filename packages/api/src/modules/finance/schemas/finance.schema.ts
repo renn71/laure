@@ -74,7 +74,10 @@ export const purchaseLineSchema = z.object({
   unitCostBob: z.number().min(0),
   /** Kg por bolsa: si viene y la línea es de alimento, se generan bolsas. */
   bagWeightKg: z.number().positive().optional(),
-});
+  /** Medicamentos: lote y vencimiento que vienen en el envase. */
+  lotNumber: z.string().trim().min(1).max(60).optional(),
+  expiresAt: z.string().datetime({ offset: true }).optional(),
+}).refine((l) => !l.lotNumber === !l.expiresAt, { message: "Indica el número de lote y su vencimiento", path: ["expiresAt"] });
 
 export const createPurchaseSchema = z.object({
   supplierId: z.string(),

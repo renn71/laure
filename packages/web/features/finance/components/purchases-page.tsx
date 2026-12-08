@@ -42,9 +42,11 @@ type LineDraft = {
   unit: string;
   unitCostBob: string;
   bagWeightKg: string;
+  lotNumber: string;
+  expiresAt: string;
 };
 
-const EMPTY_LINE: LineDraft = { itemId: "", description: "", quantity: "1", unit: "u", unitCostBob: "0", bagWeightKg: "" };
+const EMPTY_LINE: LineDraft = { itemId: "", description: "", quantity: "1", unit: "u", unitCostBob: "0", bagWeightKg: "", lotNumber: "", expiresAt: "" };
 
 export function PurchasesPage() {
   const { user } = useAuth();
@@ -157,6 +159,7 @@ export function PurchasesPage() {
           unit: l.unit || "u",
           unitCostBob: Number(l.unitCostBob) || 0,
           bagWeightKg: l.bagWeightKg ? Number(l.bagWeightKg) : undefined,
+          ...(l.itemId && l.lotNumber.trim() && l.expiresAt ? { lotNumber: l.lotNumber.trim(), expiresAt: `${l.expiresAt}T12:00:00Z` } : {}),
         })),
       }),
     onSuccess: () => {
@@ -491,6 +494,32 @@ export function PurchasesPage() {
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
+                  {items.find((it) => it.id === line.itemId)?.category === "MEDICINE" && (
+                    <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
+                      <Input
+                        className="w-48"
+                        placeholder="Nº de lote del envase"
+                        value={line.lotNumber}
+                        onChange={(e) => {
+                          const next = [...lines];
+                          next[i] = { ...line, lotNumber: e.target.value };
+                          setLines(next);
+                        }}
+                      />
+                      <span className="text-xs text-muted-foreground">Vence</span>
+                      <Input
+                        className="w-44"
+                        type="date"
+                        aria-label="Vencimiento"
+                        value={line.expiresAt}
+                        onChange={(e) => {
+                          const next = [...lines];
+                          next[i] = { ...line, expiresAt: e.target.value };
+                          setLines(next);
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { createCountSchema, updateCountLinesSchema } from "../schemas/warehouses.schema.js";
 import { countAdjustments, countSummary } from "../lib/count.js";
 import { applyStockDelta, checkStockLow, getWarehouseQuantity, resolveWarehouse } from "./stock.service.js";
+import { trimLots } from "../../inventory/services/lots.service.js";
 import { assertWarehouseAllowed } from "./access.service.js";
 
 const countInclude = {
@@ -111,6 +112,7 @@ export async function applyCount(farmId: string, id: string, userId: string) {
       const balanceAfter = await applyStockDelta(tx, {
         farmId, warehouseId: c.warehouseId, itemId: a.itemId, delta: a.difference, allowNegative: true,
       });
+      if (a.difference < 0) await trimLots(tx, a.itemId);
       await tx.inventoryMovement.create({
         data: {
           farmId,

@@ -23,7 +23,8 @@ export async function createInventoryItem(
     minStock?: number;
     withdrawalDays?: number | null;
     notes?: string;
-    initialStock?: { warehouseId: string; quantity: number; unitCostBob?: number }[];
+    specs?: Record<string, unknown>;
+    initialStock?: { warehouseId: string; quantity: number; unitCostBob?: number; lotNumber?: string; expiresAt?: string }[];
   },
 ): Promise<InventoryItem> {
   return json(await apiFetch(inv(farmId, ""), { method: "POST", json: body }));
@@ -32,7 +33,7 @@ export async function createInventoryItem(
 export async function updateInventoryItem(
   farmId: string,
   id: string,
-  body: { name?: string; category?: InventoryCategory; unit?: string; minStock?: number | null; withdrawalDays?: number | null; notes?: string | null },
+  body: { name?: string; category?: InventoryCategory; unit?: string; minStock?: number | null; withdrawalDays?: number | null; notes?: string | null; specs?: Record<string, unknown> },
 ): Promise<InventoryItem> {
   return json(await apiFetch(inv(farmId, `/${id}`), { method: "PATCH", json: body }));
 }
@@ -56,6 +57,10 @@ export async function addMovement(
     type: MovementType;
     quantity: number;
     animalId?: string;
+    batchId?: string;
+    lotNumber?: string;
+    expiresAt?: string;
+    lotId?: string;
     diagnosis?: string;
     notes?: string;
     bagCount?: number;

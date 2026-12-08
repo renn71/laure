@@ -4,6 +4,7 @@ import { prisma, AlertSeverity, AlertType, BiosecurityLogType } from "@greeet/da
 import { requireAuth } from "../../plugins/require-auth.js";
 import { assertTenant } from "../../core/route-authz.js";
 import { AppError } from "../../core/errors.js";
+import { addToLot } from "../inventory/services/lots.service.js";
 import { assertNotFuture, assertRetroactiveAllowed } from "../../lib/data-quality.js";
 
 const when = z.string().datetime({ offset: true });
@@ -130,10 +131,20 @@ export const biosecurityModule: FastifyPluginAsync = async (fastify) => {
   fastify.post("/:farmId/inventory-lots", async (request, reply) => {
     const { farmId } = request.params as { farmId: string };
     if (!(await assertTenant(reply, request.claims!, farmId))) return;
-    const data = z.object({ itemId: z.string(), lotNumber: z.string().trim().min(1).max(60), expiresAt: when }).parse(request.body);
-    const item = await prisma.inventoryItem.findFirst({ where: { id: data.itemId, farmId }, select: { id: true } });
-    if (!item) throw new AppError(400, "Insumo no encontrado", "ITEM_NOT_FOUND");
-    const lot = await prisma.inventoryLot.create({ data: { ...data, farmId, expiresAt: new Date(data.expiresAt) } });
+    const data = z
+      .object({ itemId: z.string(), lotNumber: z.string().trim().min(1).max(60), expiresAt: when, quantity: z.number().positive() })
+      .parse(request.body);
+    // Asigna lote a existencias que ya estaban: no suma stock.
+    const lot = await prisma.$transaction(async (tx) => {
+      const item = await tx.inventoryItem.findFirst({ where: { id: data.itemId, farmId }, select: { stock: true, unit: true } });
+      if (!item) throw new AppError(400, "Insumo no encontrado", "ITEM_NOT_FOUND");
+      const sum = await tx.inventoryLot.aggregate({ where: { itemId: data.itemId, closedAt: null }, _sum: { quantity: true } });
+      const free = Math.round((item.stock - (sum._sum.quantity ?? 0)) * 1000) / 1000;
+      if (data.quantity > free) {
+        throw new AppError(409, `Solo hay ${Math.max(free, 0)} ${item.unit} sin lote. Si es mercadería nueva, regístrala como entrada.`, "LOT_EXCEEDS_STOCK");
+      }
+      return addToLot(tx, { ...data, farmId, expiresAt: new Date(data.expiresAt) });
+    });
     return reply.code(201).send(lot);
   });
 

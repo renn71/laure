@@ -26,6 +26,8 @@ type TreatmentRow = {
   diagnosis: string | null;
   recordedAt: string;
   item: { id: string; name: string; unit: string; category: string };
+  batch: { id: string; code: string } | null;
+  lotNumber: string | null;
   animal: { id: string; earTag: string; type: string } | null;
   user: { id: string; firstName: string; lastName: string } | null;
 };
@@ -43,12 +45,9 @@ async function fetchTreatments(
   params: { dateFrom?: string; dateTo?: string },
 ): Promise<TreatmentRow[]> {
   const qs = new URLSearchParams();
-  if (params.dateFrom) qs.set("dateFrom", new Date(params.dateFrom).toISOString());
-  if (params.dateTo) {
-    const d = new Date(params.dateTo);
-    d.setHours(23, 59, 59, 999);
-    qs.set("dateTo", d.toISOString());
-  }
+  // Con la hora explícita la fecha se lee en hora local; sin ella sería UTC y en Bolivia "hasta hoy" cortaba en ayer.
+  if (params.dateFrom) qs.set("dateFrom", new Date(`${params.dateFrom}T00:00:00`).toISOString());
+  if (params.dateTo) qs.set("dateTo", new Date(`${params.dateTo}T23:59:59.999`).toISOString());
   const q = qs.toString();
   const res = await apiFetch(`/farms/${farmId}/treatments${q ? `?${q}` : ""}`);
   if (!res.ok) {
@@ -74,8 +73,9 @@ const CATEGORY_LABELS: Record<string, string> = {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function TreatmentHistoryPage() {
-  const today = new Date().toISOString().slice(0, 10);
-  const monthAgo = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
+  const localDay = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const today = localDay(new Date());
+  const monthAgo = localDay(new Date(Date.now() - 30 * 86400_000));
 
   const [dateFrom, setDateFrom] = useState(monthAgo);
   const [dateTo, setDateTo] = useState(today);
@@ -103,14 +103,16 @@ export default function TreatmentHistoryPage() {
   const animalLabel = (t: TreatmentRow) =>
     t.animal
       ? `${t.animal.earTag} · ${ANIMAL_TYPE_LABELS[t.animal.type as keyof typeof ANIMAL_TYPE_LABELS] ?? t.animal.type}`
-      : "—";
+      : t.batch
+        ? `Lote ${t.batch.code}`
+        : "—";
   const userLabel = (t: TreatmentRow) => (t.user ? `${t.user.firstName} ${t.user.lastName}` : "—");
 
   return (
     <Page>
       <PageHeader
         title="Historial de tratamientos"
-        description="Medicamentos y tratamientos aplicados a los animales, con diagnóstico y responsable"
+        description="Medicamentos aplicados a animales y lotes, con envase usado, diagnóstico y responsable"
       />
 
       <Toolbar className="flex-wrap">
@@ -168,7 +170,7 @@ export default function TreatmentHistoryPage() {
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Fecha</TableHead>
                   <TableHead>Insumo</TableHead>
-                  <TableHead>Animal</TableHead>
+                  <TableHead>Animal o lote</TableHead>
                   <TableHead>Cantidad</TableHead>
                   <TableHead>Diagnóstico</TableHead>
                   <TableHead>Registrado por</TableHead>
@@ -181,6 +183,7 @@ export default function TreatmentHistoryPage() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{t.item.name}</span>
+                        {t.lotNumber && <span className="text-xs text-muted-foreground">envase {t.lotNumber}</span>}
                         <StatusBadge>{CATEGORY_LABELS[t.item.category] ?? t.item.category}</StatusBadge>
                       </div>
                     </TableCell>

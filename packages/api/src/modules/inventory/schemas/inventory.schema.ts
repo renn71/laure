@@ -14,6 +14,8 @@ export const createItemSchema = z.object({
     warehouseId: z.string().min(1),
     quantity:    z.number().positive(),
     unitCostBob: z.number().nonnegative().optional(),
+    lotNumber:   z.string().trim().min(1).max(60).optional(),
+    expiresAt:   z.string().datetime({ offset: true }).optional(),
   })).max(50).optional(),
 });
 
@@ -33,6 +35,11 @@ export const createMovementSchema = z.object({
   diagnosis:    z.string().max(500).optional(),
   notes:        z.string().max(500).optional(),
   recordedAt:   z.string().datetime({ offset: true }).optional(),
+  /** Entrada: número y vencimiento del lote recibido. */
+  lotNumber:    z.string().trim().min(1).max(60).optional(),
+  expiresAt:    z.string().datetime({ offset: true }).optional(),
+  /** Salida o tratamiento: lote concreto (sin valor, el que vence primero). */
+  lotId:        z.string().optional(),
   bagCount:     z.number().int().positive().optional(),
   weightPerBag: z.number().positive().optional(),
 });

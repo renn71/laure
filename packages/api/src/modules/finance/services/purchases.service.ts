@@ -24,6 +24,7 @@ import type {
 } from "../schemas/finance.schema.js";
 import { periodRange, postCashMovement, resolveCashAccountId } from "./cash.service.js";
 import { applyStockDelta, resolveWarehouse } from "../../warehouses/services/stock.service.js";
+import { addToLot, trimLots } from "../../inventory/services/lots.service.js";
 
 type DbTx = Prisma.TransactionClient;
 
@@ -118,7 +119,7 @@ async function applyStock(
   farmId: string,
   warehouseId: string,
   purchaseId: string,
-  lines: Array<{ itemId: string | null; quantity: number; unitCostBob: number; bagWeightKg: number | null; description: string }>,
+  lines: Array<{ itemId: string | null; quantity: number; unitCostBob: number; bagWeightKg: number | null; description: string; lotNumber: string | null; expiresAt: Date | null }>,
   userId: string | null,
   purchasedAt: Date,
 ) {
@@ -128,8 +129,12 @@ async function applyStock(
     if (!item) throw new AppError(404, `Insumo no encontrado: ${line.description}`, "ITEM_NOT_FOUND");
 
     const balanceAfter = await applyStockDelta(tx, { farmId, warehouseId, itemId: item.id, delta: line.quantity });
+    if (line.lotNumber && line.expiresAt) {
+      await addToLot(tx, { farmId, itemId: item.id, lotNumber: line.lotNumber, expiresAt: line.expiresAt, quantity: line.quantity });
+    }
     await tx.inventoryMovement.create({
       data: {
+        lotNumber: line.lotNumber,
         farmId,
         itemId: item.id,
         warehouseId,
@@ -248,6 +253,8 @@ export async function createPurchase(
             unitCostBob: l.unitCostBob,
             totalBob: round2(l.quantity * l.unitCostBob),
             bagWeightKg: l.bagWeightKg,
+            lotNumber: l.lotNumber,
+            expiresAt: l.expiresAt ? new Date(l.expiresAt) : undefined,
           })),
         },
       },
@@ -266,6 +273,8 @@ export async function createPurchase(
           unitCostBob: Number(l.unitCostBob),
           bagWeightKg: l.bagWeightKg,
           description: l.description,
+          lotNumber: l.lotNumber,
+          expiresAt: l.expiresAt,
         })),
         userId,
         purchasedAt,
@@ -370,6 +379,15 @@ export async function cancelPurchase(farmId: string, id: string, userId: string)
         const balanceAfter = await applyStockDelta(tx, {
           farmId, warehouseId: warehouse.id, itemId: line.itemId, delta: -line.quantity, allowNegative: true,
         });
+        // La anulación saca del lote que trajo la compra.
+        if (line.lotNumber) {
+          const lot = await tx.inventoryLot.findFirst({ where: { itemId: line.itemId, lotNumber: line.lotNumber, closedAt: null } });
+          if (lot) {
+            const left = Math.max(0, lot.quantity - line.quantity);
+            await tx.inventoryLot.update({ where: { id: lot.id }, data: { quantity: left, closedAt: left === 0 ? new Date() : null } });
+          }
+        }
+        await trimLots(tx, line.itemId);
         await tx.inventoryMovement.create({
           data: {
             farmId,

@@ -664,6 +664,8 @@ model InventoryMovement {
   quantity          Float
   balanceAfter      Float?       @map("balance_after") // saldo del almacén tras el movimiento
   unitCostBob       Decimal?     @map("unit_cost_bob") @db.Decimal(14, 4)
+  /// Lote(s) del producto que entraron o salieron (trazabilidad sanitaria).
+  lotNumber         String?      @map("lot_number")
   notes             String?
   diagnosis         String?
   recordedAt        DateTime     @default(now()) @map("recorded_at")
@@ -1609,6 +1611,8 @@ model PurchaseLine {
    * Kg por bolsa cuando la línea genera bolsas de alimento.
    */
   bagWeightKg Float?  @map("bag_weight_kg")
+  lotNumber   String?   @map("lot_number")
+  expiresAt   DateTime? @map("expires_at")
 
   purchase Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
@@ -2294,6 +2298,7 @@ model InventoryLot {
   itemId    String    @map("item_id")
   lotNumber String    @map("lot_number")
   expiresAt DateTime  @map("expires_at")
+  quantity  Float     @default(0)
   /// Marcado cuando el lote se terminó o se desechó.
   closedAt  DateTime? @map("closed_at")
   createdAt DateTime  @default(now()) @map("created_at")

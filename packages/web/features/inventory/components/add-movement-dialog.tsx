@@ -13,6 +13,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listAnimals } from "@/features/animals/lib/api";
+import { listBatches } from "@/features/batches/lib/api";
+import { listLots } from "@/features/compliance/lib/api";
 import { useInventoryContext, useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
 import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import { MOVEMENT_TYPES, MOVEMENT_TYPE_LABELS } from "../types";
@@ -28,9 +30,11 @@ type Props = {
   /** Modo controlado: sin botón propio, lo abre el padre. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Valores con los que abre (p. ej. dar de baja un lote vencido). */
+  initial?: { type: MovementType; lotId?: string; quantity?: number };
 };
 
-export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialWarehouseId, open: controlledOpen, onOpenChange }: Props) {
+export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialWarehouseId, open: controlledOpen, onOpenChange, initial }: Props) {
   const qc = useQueryClient();
   const [innerOpen, setInnerOpen] = useState(false);
   const controlled = controlledOpen !== undefined;
@@ -46,8 +50,12 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
   const warehouseId = (pickedWarehouse && warehouses.some((w) => w.id === pickedWarehouse) ? pickedWarehouse : "") || fallbackId;
   const warehouseStock = item.stocks?.find((st) => st.warehouseId === warehouseId)?.quantity ?? (item.stocks ? 0 : item.stock);
 
-  const [type, setType] = useState<MovementType>("ENTRY");
-  const [quantity, setQuantity] = useState("");
+  const [type, setType] = useState<MovementType>(initial?.type ?? "ENTRY");
+  const [quantity, setQuantity] = useState(initial?.quantity?.toString() ?? "");
+  const [batchId, setBatchId] = useState("");
+  const [lotId, setLotId] = useState(initial?.lotId ?? "");
+  const [lotNumber, setLotNumber] = useState("");
+  const [expires, setExpires] = useState("");
   const [animalId, setAnimalId] = useState("");
   const [diagnosis, setDiagnosis] = useState("");
   const [notes, setNotes] = useState("");
@@ -61,6 +69,22 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
     queryFn: () => listAnimals(farmId),
   });
 
+  const usesLots = item.category !== "TOOL";
+  const outgoing = type === "EXIT" || type === "DISCARD" || type === "ANIMAL_TREATMENT" || type === "BATCH_TREATMENT";
+  const treatment = type === "ANIMAL_TREATMENT" || type === "BATCH_TREATMENT";
+
+  const { data: batches = [] } = useQuery({
+    enabled: open && type === "BATCH_TREATMENT",
+    queryKey: ["batches", farmId, "ACTIVE"],
+    queryFn: () => listBatches(farmId, { status: "ACTIVE" }),
+  });
+  const { data: allLots = [] } = useQuery({
+    enabled: open && usesLots && outgoing,
+    queryKey: ["inventory-lots", farmId],
+    queryFn: () => listLots(farmId),
+  });
+  const lots = allLots.filter((l) => l.itemId === item.id && l.quantity > 0);
+
   const aliveAnimals = animals.filter((a) => a.status === "ALIVE");
 
   const availableTypes = isAdmin
@@ -73,6 +97,9 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
         type,
         quantity: parseFloat(quantity),
         ...(animalId ? { animalId } : {}),
+        ...(type === "BATCH_TREATMENT" ? { batchId } : {}),
+        ...(outgoing && lotId ? { lotId } : {}),
+        ...(type === "ENTRY" && lotNumber.trim() && expires ? { lotNumber: lotNumber.trim(), expiresAt: `${expires}T12:00:00Z` } : {}),
         ...(diagnosis.trim() ? { diagnosis: diagnosis.trim() } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         ...(item.category === "FOOD" && type === "ENTRY" && bagCount ? { bagCount: parseInt(bagCount, 10) } : {}),
@@ -83,6 +110,8 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["inventory", farmId] });
       await qc.invalidateQueries({ queryKey: ["movements", farmId, item.id] });
+      await qc.invalidateQueries({ queryKey: ["inventory-lots", farmId] });
+      await qc.invalidateQueries({ queryKey: ["farm-treatments", farmId] });
       await qc.invalidateQueries({ queryKey: ["kardex", farmId] });
       await qc.invalidateQueries({ queryKey: ["warehouses", farmId] });
       await qc.invalidateQueries({ queryKey: ["warehouse", farmId] });
@@ -95,6 +124,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
 
   function reset() {
     setType("ENTRY"); setQuantity(""); setAnimalId(""); setDiagnosis(""); setNotes(""); setBagCount(""); setWeightPerBag(""); setUnitCostBob(""); setPickedWarehouse(initialWarehouseId ?? "");
+    setBatchId(""); setLotId(""); setLotNumber(""); setExpires("");
   }
 
   return (
@@ -104,7 +134,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
           <Button size="sm" variant="outline"><PackagePlus className="size-3.5" />Movimiento</Button>
         </DialogTrigger>
       )}
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} className="max-h-[90svh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Registrar movimiento</DialogTitle>
           <DialogDescription>{item.name} · En este almacén: {warehouseStock} {item.unit} · Total: {item.stock} {item.unit}</DialogDescription>
@@ -118,7 +148,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
           )}
           <div className="space-y-1.5">
             <Label>Tipo *</Label>
-            <Select value={type} onValueChange={(v) => { setType(v as MovementType); setAnimalId(""); }}>
+            <Select value={type} onValueChange={(v) => { setType(v as MovementType); setAnimalId(""); setBatchId(""); setLotId(""); }}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {availableTypes.map((t) => (
@@ -171,8 +201,50 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
               />
             </div>
           )}
-          {type === "ANIMAL_TREATMENT" && (
+          {type === "ENTRY" && usesLots && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Nº de lote del envase</Label>
+                <Input value={lotNumber} onChange={(e) => setLotNumber(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Vence</Label>
+                <Input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+              </div>
+            </div>
+          )}
+          {outgoing && lots.length > 0 && (
+            <div className="space-y-1.5">
+              <Label>Lote del producto</Label>
+              <Select value={lotId || "__auto__"} onValueChange={(v) => setLotId(v === "__auto__" ? "" : v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__auto__">Automático (el que vence primero)</SelectItem>
+                  {lots.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.lotNumber} · {l.quantity} {item.unit} · vence {new Date(l.expiresAt).toLocaleDateString("es-BO")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {type === "BATCH_TREATMENT" && (
+            <div className="space-y-1.5">
+              <Label>Lote de cerdos *</Label>
+              <Select value={batchId} onValueChange={setBatchId}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar…" /></SelectTrigger>
+                <SelectContent>
+                  {batches.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>{b.code} · {b.currentQuantity} cabezas</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {treatment && (
             <>
+              {type === "ANIMAL_TREATMENT" && (
               <div className="space-y-1.5">
                 <Label>Animal (opcional)</Label>
                 <Select value={animalId || "__none__"} onValueChange={(v) => setAnimalId(v === "__none__" ? "" : v)}>
@@ -185,6 +257,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
                   </SelectContent>
                 </Select>
               </div>
+              )}
               <div className="space-y-1.5">
                 <Label>Diagnóstico</Label>
                 <Input
@@ -208,7 +281,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
           <Button
             type="button"
-            disabled={!quantity || isNaN(parseFloat(quantity)) || save.isPending}
+            disabled={!quantity || isNaN(parseFloat(quantity)) || (type === "BATCH_TREATMENT" && !batchId) || (type === "ENTRY" && !lotNumber.trim() !== !expires) || save.isPending}
             onClick={() => save.mutate()}
           >
             Registrar

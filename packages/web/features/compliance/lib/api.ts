@@ -77,7 +77,7 @@ export type HerdReport = {
   closing: number;
 };
 
-export type InventoryLot = { id: string; lotNumber: string; expiresAt: string; item: { name: string; unit: string } };
+export type InventoryLot = { id: string; itemId: string; lotNumber: string; quantity: number; expiresAt: string; item: { name: string; unit: string } };
 
 const base = (farmId: string, path: string) => `/farms/${farmId}${path}`;
 const get = async <T>(farmId: string, path: string) => readJson<T>(await apiFetch(base(farmId, path)));
@@ -103,9 +103,8 @@ export const deleteLog = (f: string, id: string) => send(f, `/biosecurity/logs/$
 export const getHerdReport = (f: string, month: string) => get<HerdReport>(f, `/senasag/herd-report?month=${month}`);
 
 export const listLots = (f: string) => get<InventoryLot[]>(f, "/inventory-lots");
-export const createLot = (f: string, body: { itemId: string; lotNumber: string; expiresAt: string }) =>
+export const createLot = (f: string, body: { itemId: string; lotNumber: string; expiresAt: string; quantity: number }) =>
   send(f, "/inventory-lots", "POST", body);
-export const closeLot = (f: string, id: string) => send(f, `/inventory-lots/${id}/close`, "POST");
 
 export async function downloadFarmCsv(farmId: string, path: string, filename: string): Promise<void> {
   const res = await apiFetch(base(farmId, path));

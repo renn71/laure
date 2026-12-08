@@ -18,6 +18,7 @@ import { WarehouseSelect } from "@/features/warehouses/components/warehouse-sele
 import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS } from "../types";
 import type { InventoryCategory } from "../types";
 import { createInventoryItem } from "../lib/api";
+import { MedicineFields, type MedicineSpecs } from "./medicine-fields";
 
 type Props = { farmId: string };
 type StockLine = { warehouseId: string; quantity: string; unitCostBob: string };
@@ -34,6 +35,9 @@ export function CreateItemDialog({ farmId }: Props) {
   const [withdrawalDays, setWithdrawalDays] = useState("");
   const [notes, setNotes] = useState("");
   const [stock, setStock] = useState<StockLine[]>([]);
+  const [specs, setSpecs] = useState<MedicineSpecs>({});
+  const [lot, setLot] = useState({ number: "", expires: "" });
+  const lotData = category !== "TOOL" && lot.number.trim() && lot.expires ? { lotNumber: lot.number.trim(), expiresAt: `${lot.expires}T12:00:00Z` } : {};
 
   const validStock = stock.filter((l) => l.warehouseId && Number(l.quantity) > 0);
 
@@ -46,11 +50,13 @@ export function CreateItemDialog({ farmId }: Props) {
         ...(minStock ? { minStock: parseFloat(minStock) } : {}),
         ...(category === "MEDICINE" && withdrawalDays ? { withdrawalDays: parseInt(withdrawalDays, 10) } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...(category === "MEDICINE" ? { specs } : {}),
         ...(validStock.length > 0
           ? {
               initialStock: validStock.map((l) => ({
                 warehouseId: l.warehouseId,
                 quantity: Number(l.quantity),
+                ...lotData,
                 ...(l.unitCostBob ? { unitCostBob: Number(l.unitCostBob) } : {}),
               })),
             }
@@ -66,7 +72,7 @@ export function CreateItemDialog({ farmId }: Props) {
   });
 
   function reset() {
-    setName(""); setCategory("MEDICINE"); setUnit(""); setMinStock(""); setNotes(""); setStock([]);
+    setName(""); setCategory("MEDICINE"); setUnit(""); setMinStock(""); setNotes(""); setStock([]); setWithdrawalDays(""); setSpecs({}); setLot({ number: "", expires: "" });
   }
 
   function addStockLine() {
@@ -80,7 +86,7 @@ export function CreateItemDialog({ farmId }: Props) {
       <DialogTrigger asChild>
         <Button><Plus className="size-3.5" />Nuevo<span className="hidden sm:inline"> insumo</span></Button>
       </DialogTrigger>
-      <DialogContent showCloseButton={false} className="sm:max-w-xl">
+      <DialogContent showCloseButton={false} className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Nuevo insumo</DialogTitle>
           <DialogDescription>Agrega un producto al inventario y, si quieres, su stock inicial en cada almacén.</DialogDescription>
@@ -118,6 +124,8 @@ export function CreateItemDialog({ farmId }: Props) {
               </div>
             )}
           </div>
+
+          {category === "MEDICINE" && <MedicineFields value={specs} onChange={setSpecs} />}
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -157,6 +165,19 @@ export function CreateItemDialog({ farmId }: Props) {
             )}
           </div>
 
+          {stock.length > 0 && category !== "TOOL" && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Nº de lote del envase</Label>
+                <Input value={lot.number} onChange={(e) => setLot({ ...lot, number: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Vence</Label>
+                <Input type="date" value={lot.expires} onChange={(e) => setLot({ ...lot, expires: e.target.value })} />
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="item-notes">Notas</Label>
             <Textarea id="item-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Información adicional…" />
@@ -164,7 +185,7 @@ export function CreateItemDialog({ farmId }: Props) {
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-          <Button type="button" disabled={!name.trim() || !unit.trim() || save.isPending} onClick={() => save.mutate()}>
+          <Button type="button" disabled={!name.trim() || !unit.trim() || !lot.number.trim() !== !lot.expires || save.isPending} onClick={() => save.mutate()}>
             Crear insumo
           </Button>
         </DialogFooter>

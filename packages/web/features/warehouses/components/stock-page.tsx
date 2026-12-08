@@ -21,6 +21,7 @@ import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { listInventory } from "@/features/inventory/lib/api";
 import { AddMovementDialog } from "@/features/inventory/components/add-movement-dialog";
 import { CreateItemDialog } from "@/features/inventory/components/create-item-dialog";
+import { ExpiryLotsCard } from "@/features/compliance/components/expiry-lots-card";
 import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, type InventoryCategory, type InventoryItem } from "@/features/inventory/types";
 import { useInventoryContext, useWarehouses } from "../hooks/use-warehouses";
 import { getValuation } from "../lib/api";
@@ -293,6 +294,7 @@ export function StockPage() {
           onOpenChange={(v) => { if (!v) setTransfer(null); }}
         />
       )}
+      <ExpiryLotsCard />
     </div>
   );
 }

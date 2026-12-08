@@ -10,53 +10,61 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAccess } from "@/features/access/hooks/use-access";
+import { AddMovementDialog } from "@/features/inventory/components/add-movement-dialog";
 import { listInventory } from "@/features/inventory/lib/api";
+import type { InventoryCategory } from "@/features/inventory/types";
 import { useAuth } from "@/hooks/use-auth";
-import { closeLot, createLot, listLots } from "../lib/api";
+import { createLot, listLots, type InventoryLot } from "../lib/api";
 
-const EMPTY = { itemId: "", lotNumber: "", expiresAt: "" };
+const EMPTY = { itemId: "", lotNumber: "", expiresAt: "", quantity: "" };
 
-export function ExpiryLotsCard() {
+export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { canAny } = useAccess();
   const canManage = canAny(["warehouse.manage"]);
   const qc = useQueryClient();
   const [form, setForm] = useState(EMPTY);
+  const [discard, setDiscard] = useState<InventoryLot | null>(null);
 
-  const { data: lots = [] } = useQuery({ queryKey: ["inventory-lots", farmId], queryFn: () => listLots(farmId), enabled: !!farmId });
+  const { data: allLots = [] } = useQuery({ queryKey: ["inventory-lots", farmId], queryFn: () => listLots(farmId), enabled: !!farmId });
   const { data: items = [] } = useQuery({
     queryKey: ["inventory", farmId, "for-lots"],
     queryFn: () => listInventory(farmId),
-    enabled: !!farmId && canManage,
+    enabled: !!farmId,
   });
+  const eligible = items.filter((i) => (category ? i.category === category : i.category !== "TOOL"));
+  const lots = allLots.filter((l) => l.quantity > 0 && eligible.some((i) => i.id === l.itemId));
+  const discardItem = items.find((i) => i.id === discard?.itemId);
   const refresh = () => qc.invalidateQueries({ queryKey: ["inventory-lots", farmId] });
   const onError = (e: Error) => toast.error(e.message);
   const add = useMutation({
-    mutationFn: () => createLot(farmId, { ...form, expiresAt: `${form.expiresAt}T12:00:00Z` }),
+    mutationFn: () => createLot(farmId, { ...form, quantity: Number(form.quantity), expiresAt: `${form.expiresAt}T12:00:00Z` }),
     onSuccess: () => {
       setForm(EMPTY);
       refresh();
     },
     onError,
   });
-  const close = useMutation({ mutationFn: (id: string) => closeLot(farmId, id), onSuccess: refresh, onError });
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Vencimientos</CardTitle>
-        <CardDescription>Lotes de medicamentos, vacunas y alimento. Se avisa 30 días antes de vencer.</CardDescription>
+        <CardTitle className="text-base">Lotes y vencimientos</CardTitle>
+        <CardDescription>
+          Las compras y entradas con lote aparecen solas y se descuentan al usarlas. Aquí también puedes ponerle lote a lo que ya tenías.
+          Se avisa 30 días antes de vencer.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {canManage && (
-          <div className="grid items-end gap-3 sm:grid-cols-4">
+          <div className="grid items-end gap-3 sm:grid-cols-5">
             <div className="space-y-1.5">
               <Label>Producto</Label>
               <Select value={form.itemId} onValueChange={(itemId) => setForm({ ...form, itemId })}>
                 <SelectTrigger><SelectValue placeholder="Seleccionar…" /></SelectTrigger>
                 <SelectContent>
-                  {items.filter((i) => i.category !== "TOOL").map((i) => (
+                  {eligible.map((i) => (
                     <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>
                   ))}
                 </SelectContent>
@@ -70,7 +78,11 @@ export function ExpiryLotsCard() {
               <Label>Vence</Label>
               <Input type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
             </div>
-            <Button disabled={add.isPending || !form.itemId || !form.lotNumber.trim() || !form.expiresAt} onClick={() => add.mutate()}>
+            <div className="space-y-1.5">
+              <Label>Cantidad</Label>
+              <Input type="number" min="0" step="any" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
+            </div>
+            <Button disabled={add.isPending || !form.itemId || !form.lotNumber.trim() || !form.expiresAt || !(Number(form.quantity) > 0)} onClick={() => add.mutate()}>
               Agregar
             </Button>
           </div>
@@ -84,7 +96,7 @@ export function ExpiryLotsCard() {
               return (
                 <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                   <span>
-                    {l.item.name} · lote {l.lotNumber}
+                    {l.item.name} · lote {l.lotNumber} · {l.quantity} {l.item.unit}
                   </span>
                   <span className="flex items-center gap-3">
                     <span className={days < 0 ? "text-destructive" : days <= 30 ? "text-amber-600" : "text-muted-foreground"}>
@@ -92,7 +104,7 @@ export function ExpiryLotsCard() {
                       {days < 0 ? " (vencido)" : ""}
                     </span>
                     {canManage && (
-                      <Button size="sm" variant="outline" disabled={close.isPending} onClick={() => close.mutate(l.id)}>Terminado</Button>
+                      <Button size="sm" variant={days < 0 ? "destructive" : "outline"} onClick={() => setDiscard(l)}>Dar de baja</Button>
                     )}
                   </span>
                 </li>
@@ -101,6 +113,22 @@ export function ExpiryLotsCard() {
           </ul>
         )}
       </CardContent>
+      {discard && discardItem && (
+        <AddMovementDialog
+          key={discard.id}
+          farmId={farmId}
+          item={discardItem}
+          isAdmin={canManage}
+          open
+          onOpenChange={(v) => {
+            if (!v) {
+              setDiscard(null);
+              refresh();
+            }
+          }}
+          initial={{ type: "DISCARD", lotId: discard.id, quantity: discard.quantity }}
+        />
+      )}
     </Card>
   );
 }
