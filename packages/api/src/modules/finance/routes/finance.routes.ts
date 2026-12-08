@@ -9,7 +9,7 @@ import {
   getPurchaseHandler,
   createPurchaseHandler,
   updatePurchaseHandler,
-  cancelPurchaseHandler,
+  cancelPurchaseHandler, receivePurchaseHandler,
   purchasePaymentHandler,
   payablesHandler,
   listExpensesHandler,
@@ -60,6 +60,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/purchases/:id", getPurchaseHandler);
   fastify.patch("/purchases/:id", updatePurchaseHandler);
   fastify.post("/purchases/:id/cancel", cancelPurchaseHandler);
+  fastify.post("/purchases/:id/receive", receivePurchaseHandler);
   fastify.post("/purchases/:id/payments", purchasePaymentHandler);
 
   // Gastos

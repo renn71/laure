@@ -1,3 +1,4 @@
+import { getReorderList } from "../services/reorder.service.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { MovementType } from "@greeet/database";
 import { assertTenant, assertAdmin, assertCan } from "../../../core/route-authz.js";
@@ -72,4 +73,10 @@ export async function addMovementHandler(request: FastifyRequest, reply: Fastify
 
   const movement = await inventoryService.addMovement(farmId, id, request.claims!.sub, parsed.data);
   return reply.code(201).send(movement);
+}
+
+export async function reorderHandler(request: FastifyRequest, reply: FastifyReply) {
+  const { farmId } = request.params as { farmId: string };
+  if (!(await assertTenant(reply, request.claims!, farmId))) return;
+  return getReorderList(farmId);
 }

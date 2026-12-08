@@ -75,7 +75,8 @@ const RULES: Rule[] = [
   rule(WRITE, /^tasks(\/|$)/, ["tasks.manage"]),
 
   // ── Medicina ───────────────────────────────────────────────────────────────
-  rule(GET, /^(treatments|health-protocols)(\/|$)/, ["medicine.view"]),
+  rule(GET, /^(treatments|health-protocols|treatment-plans)(\/|$)/, ["medicine.view"]),
+  rule(["POST"], /^treatment-plans(\/|$)/, ["medicine.treat", "medicine.manage"]),
   rule(WRITE, /^health-protocols(\/|$)/, ["medicine.manage"]),
 
   // ── Almacén y alimento ─────────────────────────────────────────────────────

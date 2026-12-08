@@ -95,6 +95,8 @@ export const createPurchaseSchema = z.object({
   discountBob: z.number().min(0).default(0),
   taxBob: z.number().min(0).default(0),
   appliesToStock: z.boolean().default(true),
+  /** Pedido al proveedor que todavía no llegó: no mueve stock ni dinero. */
+  isOrder: z.boolean().default(false),
   /** Almacén donde ingresa la mercadería (sin valor: el almacén por defecto). */
   warehouseId: z.string().optional(),
   /** Contado: cuenta desde la que sale el dinero al recepcionar. */
@@ -102,6 +104,27 @@ export const createPurchaseSchema = z.object({
   paymentMethod: z.nativeEnum(PaymentMethod).default(PaymentMethod.CASH),
   notes: z.string().max(1000).optional(),
   lines: z.array(purchaseLineSchema).min(1),
+});
+
+export const receivePurchaseSchema = z.object({
+  receivedAt: z.string().datetime({ offset: true }).optional(),
+  warehouseId: z.string().optional(),
+  cashAccountId: z.string().optional(),
+  paymentMethod: z.nativeEnum(PaymentMethod).default(PaymentMethod.CASH),
+  invoiceNumber: z.string().max(80).optional(),
+  invoiceAuthCode: z.string().max(120).optional(),
+  /** Solo lo que difiere del pedido o se conoce al recibir. */
+  lines: z
+    .array(
+      z.object({
+        id: z.string(),
+        quantity: z.number().positive().optional(),
+        unitCostBob: z.number().min(0).optional(),
+        lotNumber: z.string().trim().min(1).max(60).optional(),
+        expiresAt: z.string().datetime({ offset: true }).optional(),
+      }),
+    )
+    .default([]),
 });
 
 export const updatePurchaseSchema = createPurchaseSchema.partial();

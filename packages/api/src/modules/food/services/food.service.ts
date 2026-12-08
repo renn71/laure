@@ -37,7 +37,7 @@ async function deductFoodStock(
 
   await prisma.$transaction(async (tx) => {
     const warehouseId = bag.warehouseId ?? (await getDefaultWarehouse(tx, farmId)).id;
-    const lotNumber = await consumeLots(tx, { itemId: bag.itemId, quantity, at: new Date(), treatment: false });
+    const { lotNumber } = await consumeLots(tx, { itemId: bag.itemId, warehouseId, quantity, at: new Date(), treatment: false });
     const balanceAfter = await applyStockDelta(tx, { farmId, warehouseId, itemId: bag.itemId, delta: -quantity, allowNegative: true });
     await tx.inventoryMovement.create({
       data: {

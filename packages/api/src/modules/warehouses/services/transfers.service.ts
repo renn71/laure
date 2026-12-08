@@ -5,6 +5,7 @@ import type { createTransferSchema, listTransfersQuerySchema } from "../schemas/
 import { applyStockDelta, checkStockLow, resolveWarehouse } from "./stock.service.js";
 import { assertWarehouseAllowed } from "./access.service.js";
 import { getInventorySettings } from "./settings.service.js";
+import { addPortions, consumeLots } from "../../inventory/services/lots.service.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,6 +34,13 @@ async function moveSealedBags(tx: Tx, farmId: string, itemId: string, fromId: st
   return bags.length;
 }
 
+/** Lotes que salieron del origen en esta transferencia. */
+const sentLots = (tx: Tx, transferId: string, itemId: string) =>
+  tx.inventoryMovement.findFirst({
+    where: { transferId, itemId, type: MovementType.TRANSFER_OUT },
+    select: { lotNumber: true, lotDetail: true },
+  });
+
 /** Entrada al destino de cada línea (y las bolsas de alimento). */
 async function receiveLines(
   tx: Tx,
@@ -44,6 +52,8 @@ async function receiveLines(
     const balanceAfter = await applyStockDelta(tx, {
       farmId: t.farmId, warehouseId: t.toWarehouseId, itemId: line.itemId, delta: line.quantity, allowNegative: true,
     });
+    const sent = await sentLots(tx, t.id, line.itemId);
+    await addPortions(tx, { farmId: t.farmId, itemId: line.itemId, warehouseId: t.toWarehouseId }, sent?.lotDetail);
     const bags = line.item.category === InventoryCategory.FOOD
       ? await moveSealedBags(tx, t.farmId, line.itemId, t.fromWarehouseId, t.toWarehouseId, line.quantity)
       : 0;
@@ -58,6 +68,7 @@ async function receiveLines(
         targetWarehouseId: t.fromWarehouseId,
         transferId: t.id,
         balanceAfter,
+        lotNumber: sent?.lotNumber,
         notes: bags > 0 ? `T-${t.number} · ${bags} bolsa(s)` : `T-${t.number}`,
         recordedAt: at,
       },
@@ -105,6 +116,7 @@ export async function createTransfer(farmId: string, userId: string, body: z.inf
     });
 
     for (const line of t.lines) {
+      const used = await consumeLots(tx, { itemId: line.itemId, warehouseId: from.id, quantity: line.quantity, at, treatment: false });
       const balanceAfter = await applyStockDelta(tx, {
         farmId, warehouseId: from.id, itemId: line.itemId, delta: -line.quantity, allowNegative: settings.allowNegativeStock,
       });
@@ -114,6 +126,8 @@ export async function createTransfer(farmId: string, userId: string, body: z.inf
           itemId: line.itemId,
           userId,
           type: MovementType.TRANSFER_OUT,
+          lotNumber: used.lotNumber,
+          ...(used.detail.length ? { lotDetail: used.detail } : {}),
           quantity: line.quantity,
           warehouseId: from.id,
           targetWarehouseId: to.id,
@@ -169,6 +183,8 @@ export async function cancelTransfer(farmId: string, id: string, userId: string)
       const balanceAfter = await applyStockDelta(tx, {
         farmId, warehouseId: t.fromWarehouseId, itemId: line.itemId, delta: line.quantity, allowNegative: true,
       });
+      const sent = await sentLots(tx, t.id, line.itemId);
+      await addPortions(tx, { farmId, itemId: line.itemId, warehouseId: t.fromWarehouseId }, sent?.lotDetail);
       await tx.inventoryMovement.create({
         data: {
           farmId,

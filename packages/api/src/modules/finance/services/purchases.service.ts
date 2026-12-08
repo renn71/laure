@@ -12,12 +12,13 @@ import {
   type PaymentMethod,
 } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
+import { buildInstallments, computeTotals } from "../../../lib/purchase-math.js";
 import { kgPerUnit } from "../../../lib/food-cost.js";
 import type { z } from "zod";
 import type {
   createSupplierSchema,
   updateSupplierSchema,
-  createPurchaseSchema,
+  createPurchaseSchema, receivePurchaseSchema,
   updatePurchaseSchema,
   purchasePaymentSchema,
   listPurchasesQuerySchema,
@@ -91,28 +92,6 @@ export async function deleteSupplier(farmId: string, id: string) {
 
 // ── Compras ───────────────────────────────────────────────────────────────────
 
-function computeTotals(
-  lines: z.infer<typeof createPurchaseSchema>["lines"],
-  discountBob: number,
-  taxBob: number,
-) {
-  const subtotalBob = round2(lines.reduce((acc, l) => acc + l.quantity * l.unitCostBob, 0));
-  const totalBob = round2(subtotalBob - discountBob + taxBob);
-  if (totalBob < 0) throw new AppError(400, "El descuento supera el total de la compra", "INVALID_TOTAL");
-  return { subtotalBob, totalBob };
-}
-
-function buildInstallments(total: number, count: number, from: Date, creditDays: number) {
-  const base = round2(total / count);
-  return Array.from({ length: count }, (_, i) => {
-    const dueDate = new Date(from);
-    // La primera cuota vence a `creditDays`; las siguientes, cada 30 días.
-    dueDate.setDate(dueDate.getDate() + creditDays + i * 30);
-    const amountBob = i === count - 1 ? round2(total - base * (count - 1)) : base;
-    return { installmentNumber: i + 1, dueDate, amountBob };
-  });
-}
-
 /** Ingresa la compra al inventario: stock, movimiento y bolsas de alimento. */
 async function applyStock(
   tx: DbTx,
@@ -130,7 +109,7 @@ async function applyStock(
 
     const balanceAfter = await applyStockDelta(tx, { farmId, warehouseId, itemId: item.id, delta: line.quantity });
     if (line.lotNumber && line.expiresAt) {
-      await addToLot(tx, { farmId, itemId: item.id, lotNumber: line.lotNumber, expiresAt: line.expiresAt, quantity: line.quantity });
+      await addToLot(tx, { farmId, itemId: item.id, warehouseId, lotNumber: line.lotNumber, expiresAt: line.expiresAt, quantity: line.quantity });
     }
     await tx.inventoryMovement.create({
       data: {
@@ -199,9 +178,137 @@ export async function getPurchase(farmId: string, id: string) {
   return purchase;
 }
 
+type SettlePurchase = Prisma.PurchaseGetPayload<{ include: { lines: true } }>;
+
+/** Efectos de una compra recibida: entra al stock y, según el plazo, sale de caja o queda por pagar. */
+async function settle(
+  tx: DbTx,
+  farmId: string,
+  purchase: SettlePurchase,
+  supplierName: string,
+  warehouseId: string | null,
+  cashAccountId: string | null,
+  paymentMethod: PaymentMethod,
+  userId: string,
+) {
+  const { purchasedAt } = purchase;
+  const totalBob = Number(purchase.totalBob);
+  if (warehouseId) {
+    await applyStock(
+      tx,
+      farmId,
+      warehouseId,
+      purchase.id,
+      purchase.lines.map((l) => ({
+        itemId: l.itemId,
+        quantity: l.quantity,
+        unitCostBob: Number(l.unitCostBob),
+        bagWeightKg: l.bagWeightKg,
+        description: l.description,
+        lotNumber: l.lotNumber,
+        expiresAt: l.expiresAt,
+      })),
+      userId,
+      purchasedAt,
+    );
+  }
+
+  if (purchase.terms === PaymentTerms.CASH) {
+    await tx.purchasePayment.create({
+      data: { farmId, purchaseId: purchase.id, cashAccountId, amountBob: totalBob, paymentMethod, paidAt: purchasedAt, notes: "Pago al contado" },
+    });
+    await postCashMovement(tx, {
+      farmId,
+      cashAccountId: cashAccountId!,
+      direction: CashDirection.OUT,
+      source: CashSource.PURCHASE_PAYMENT,
+      amountBob: totalBob,
+      concept: `Compra contado — ${supplierName}`,
+      occurredAt: purchasedAt,
+      purchaseId: purchase.id,
+      paymentMethod,
+      reference: purchase.invoiceNumber ?? purchase.documentNumber ?? undefined,
+      createdById: userId,
+    });
+  } else {
+    await tx.payableInstallment.createMany({
+      data: buildInstallments(totalBob, purchase.installmentCount, purchasedAt, purchase.creditDays).map((i) => ({
+        farmId,
+        purchaseId: purchase.id,
+        ...i,
+      })),
+    });
+  }
+}
+
+/** Recibe un pedido: se ajusta a lo que llegó (cantidad, costo, lote) y recién entonces mueve stock y dinero. */
+export async function receivePurchase(farmId: string, id: string, body: z.infer<typeof receivePurchaseSchema>, userId: string) {
+  const order = await prisma.purchase.findFirst({ where: { id, farmId }, include: { lines: true, supplier: true } });
+  if (!order) throw new AppError(404, "Pedido no encontrado", "PURCHASE_NOT_FOUND");
+  if (order.status !== PurchaseStatus.DRAFT) throw new AppError(409, "Este pedido ya fue recibido o anulado", "PURCHASE_NOT_PENDING");
+  const unknown = body.lines.find((l) => !order.lines.some((o) => o.id === l.id));
+  if (unknown) throw new AppError(400, "Una línea no pertenece a este pedido", "LINE_NOT_FOUND");
+
+  const purchasedAt = body.receivedAt ? new Date(body.receivedAt) : new Date();
+  const lines = order.lines.map((o) => {
+    const change = body.lines.find((l) => l.id === o.id);
+    return {
+      ...o,
+      quantity: change?.quantity ?? o.quantity,
+      unitCostBob: change?.unitCostBob ?? Number(o.unitCostBob),
+      lotNumber: change?.lotNumber ?? o.lotNumber,
+      expiresAt: change?.expiresAt ? new Date(change.expiresAt) : o.expiresAt,
+    };
+  });
+  const { subtotalBob, totalBob } = computeTotals(
+    lines.map((l) => ({ quantity: l.quantity, unitCostBob: Number(l.unitCostBob) })),
+    Number(order.discountBob),
+    Number(order.taxBob),
+  );
+
+  return prisma.$transaction(async (tx) => {
+    await assertPeriodOpen(tx, farmId, purchasedAt);
+    // Primero se toma el pedido: dos recepciones simultáneas no pueden duplicar el stock.
+    const claimed = await tx.purchase.updateMany({ where: { id, status: PurchaseStatus.DRAFT }, data: { status: PurchaseStatus.RECEIVED } });
+    if (claimed.count === 0) throw new AppError(409, "Este pedido ya fue recibido", "PURCHASE_NOT_PENDING");
+
+    const isCash = order.terms === PaymentTerms.CASH;
+    const cashAccountId = isCash ? await resolveCashAccountId(tx, farmId, body.cashAccountId) : null;
+    const warehouse = order.appliesToStock ? await resolveWarehouse(tx, farmId, body.warehouseId ?? order.warehouseId) : null;
+    for (const l of lines) {
+      await tx.purchaseLine.update({
+        where: { id: l.id },
+        data: {
+          quantity: l.quantity,
+          unitCostBob: l.unitCostBob,
+          totalBob: round2(l.quantity * Number(l.unitCostBob)),
+          lotNumber: l.lotNumber,
+          expiresAt: l.expiresAt,
+        },
+      });
+    }
+    const purchase = await tx.purchase.update({
+      where: { id },
+      data: {
+        purchasedAt,
+        subtotalBob,
+        totalBob,
+        paidBob: isCash ? totalBob : 0,
+        cashAccountId,
+        warehouseId: warehouse?.id ?? null,
+        invoiceNumber: body.invoiceNumber ?? order.invoiceNumber,
+        invoiceAuthCode: body.invoiceAuthCode ?? order.invoiceAuthCode,
+      },
+      include: { lines: true },
+    });
+    await settle(tx, farmId, purchase, order.supplier.name, warehouse?.id ?? null, cashAccountId, body.paymentMethod as PaymentMethod, userId);
+    return tx.purchase.findUniqueOrThrow({ where: { id }, include: purchaseInclude });
+  });
+}
+
 /**
- * Crea la compra ya recepcionada: suma stock, asienta caja si es contado
- * y genera cuotas por pagar si es a crédito.
+ * Crea una compra. Recibida: suma stock, asienta caja si es contado y genera cuotas si es a crédito.
+ * Con `isOrder` queda como pedido, sin efectos hasta recibirlo.
  */
 export async function createPurchase(
   farmId: string,
@@ -217,7 +324,7 @@ export async function createPurchase(
 
   return prisma.$transaction(async (tx) => {
     await assertPeriodOpen(tx, farmId, purchasedAt);
-    const cashAccountId = isCash ? await resolveCashAccountId(tx, farmId, body.cashAccountId) : null;
+    const cashAccountId = isCash && !body.isOrder ? await resolveCashAccountId(tx, farmId, body.cashAccountId) : null;
     const warehouse = body.appliesToStock ? await resolveWarehouse(tx, farmId, body.warehouseId) : null;
 
     const purchase = await tx.purchase.create({
@@ -226,7 +333,7 @@ export async function createPurchase(
         supplierId: body.supplierId,
         cashAccountId,
         category: body.category,
-        status: PurchaseStatus.RECEIVED,
+        status: body.isOrder ? PurchaseStatus.DRAFT : PurchaseStatus.RECEIVED,
         documentNumber: body.documentNumber,
         invoiceNumber: body.invoiceNumber,
         invoiceAuthCode: body.invoiceAuthCode,
@@ -239,7 +346,7 @@ export async function createPurchase(
         discountBob: body.discountBob,
         taxBob: body.taxBob,
         totalBob,
-        paidBob: isCash ? totalBob : 0,
+        paidBob: isCash && !body.isOrder ? totalBob : 0,
         appliesToStock: body.appliesToStock,
         warehouseId: warehouse?.id ?? null,
         notes: body.notes,
@@ -261,59 +368,8 @@ export async function createPurchase(
       include: { lines: true },
     });
 
-    if (warehouse) {
-      await applyStock(
-        tx,
-        farmId,
-        warehouse.id,
-        purchase.id,
-        purchase.lines.map((l) => ({
-          itemId: l.itemId,
-          quantity: l.quantity,
-          unitCostBob: Number(l.unitCostBob),
-          bagWeightKg: l.bagWeightKg,
-          description: l.description,
-          lotNumber: l.lotNumber,
-          expiresAt: l.expiresAt,
-        })),
-        userId,
-        purchasedAt,
-      );
-    }
-
-    if (isCash) {
-      await tx.purchasePayment.create({
-        data: {
-          farmId,
-          purchaseId: purchase.id,
-          cashAccountId,
-          amountBob: totalBob,
-          paymentMethod: body.paymentMethod as PaymentMethod,
-          paidAt: purchasedAt,
-          notes: "Pago al contado",
-        },
-      });
-      await postCashMovement(tx, {
-        farmId,
-        cashAccountId,
-        direction: CashDirection.OUT,
-        source: CashSource.PURCHASE_PAYMENT,
-        amountBob: totalBob,
-        concept: `Compra contado — ${supplier.name}`,
-        occurredAt: purchasedAt,
-        purchaseId: purchase.id,
-        paymentMethod: body.paymentMethod as PaymentMethod,
-        reference: body.invoiceNumber ?? body.documentNumber,
-        createdById: userId,
-      });
-    } else {
-      await tx.payableInstallment.createMany({
-        data: buildInstallments(totalBob, body.installmentCount, purchasedAt, body.creditDays).map((i) => ({
-          farmId,
-          purchaseId: purchase.id,
-          ...i,
-        })),
-      });
+    if (!body.isOrder) {
+      await settle(tx, farmId, purchase, supplier.name, warehouse?.id ?? null, cashAccountId, body.paymentMethod as PaymentMethod, userId);
     }
 
     return tx.purchase.findUniqueOrThrow({ where: { id: purchase.id }, include: purchaseInclude });
@@ -360,6 +416,9 @@ export async function cancelPurchase(farmId: string, id: string, userId: string)
   });
   if (!purchase) throw new AppError(404, "Compra no encontrada", "PURCHASE_NOT_FOUND");
   if (purchase.status === PurchaseStatus.CANCELLED) return purchase;
+  if (purchase.status === PurchaseStatus.DRAFT) {
+    return prisma.purchase.update({ where: { id }, data: { status: PurchaseStatus.CANCELLED }, include: purchaseInclude });
+  }
   await assertPeriodOpen(prisma, farmId, purchase.purchasedAt);
 
   return prisma.$transaction(async (tx) => {
@@ -381,13 +440,13 @@ export async function cancelPurchase(farmId: string, id: string, userId: string)
         });
         // La anulación saca del lote que trajo la compra.
         if (line.lotNumber) {
-          const lot = await tx.inventoryLot.findFirst({ where: { itemId: line.itemId, lotNumber: line.lotNumber, closedAt: null } });
+          const lot = await tx.inventoryLot.findFirst({ where: { itemId: line.itemId, warehouseId: warehouse.id, lotNumber: line.lotNumber, closedAt: null } });
           if (lot) {
             const left = Math.max(0, lot.quantity - line.quantity);
             await tx.inventoryLot.update({ where: { id: lot.id }, data: { quantity: left, closedAt: left === 0 ? new Date() : null } });
           }
         }
-        await trimLots(tx, line.itemId);
+        await trimLots(tx, line.itemId, warehouse.id);
         await tx.inventoryMovement.create({
           data: {
             farmId,
@@ -447,6 +506,9 @@ export async function recordPurchasePayment(
     include: { installments: { orderBy: { installmentNumber: "asc" } }, supplier: true },
   });
   if (!purchase) throw new AppError(404, "Compra no encontrada", "PURCHASE_NOT_FOUND");
+  if (purchase.status === PurchaseStatus.DRAFT) {
+    throw new AppError(409, "Es un pedido: primero recíbelo", "PURCHASE_NOT_RECEIVED");
+  }
   if (purchase.status === PurchaseStatus.CANCELLED) {
     throw new AppError(409, "La compra está anulada", "PURCHASE_CANCELLED");
   }

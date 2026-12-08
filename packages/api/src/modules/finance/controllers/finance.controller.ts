@@ -10,7 +10,7 @@ import {
   getPurchase,
   createPurchase,
   updatePurchase,
-  cancelPurchase,
+  cancelPurchase, receivePurchase,
   recordPurchasePayment,
   listPayables,
 } from "../services/purchases.service.js";
@@ -45,7 +45,7 @@ import {
   updateSupplierSchema,
   createPurchaseSchema,
   updatePurchaseSchema,
-  purchasePaymentSchema,
+  purchasePaymentSchema, receivePurchaseSchema,
   listPurchasesQuerySchema,
   createExpenseSchema,
   updateExpenseSchema,
@@ -158,6 +158,12 @@ export async function cancelPurchaseHandler(req: FastifyRequest<{ Params: IdPara
   const farmId = await adminFarm(req, reply);
   if (!farmId) return;
   return reply.send(await cancelPurchase(farmId, req.params.id, req.claims!.sub));
+}
+
+export async function receivePurchaseHandler(req: FastifyRequest<{ Params: IdParams }>, reply: FastifyReply) {
+  const farmId = await adminFarm(req, reply);
+  if (!farmId) return;
+  return reply.send(await receivePurchase(farmId, req.params.id, receivePurchaseSchema.parse(req.body ?? {}), req.claims!.sub));
 }
 
 export async function purchasePaymentHandler(req: FastifyRequest<{ Params: IdParams }>, reply: FastifyReply) {

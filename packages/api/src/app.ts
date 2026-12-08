@@ -18,6 +18,7 @@ import { salesModule } from "./modules/sales/index.js";
 import { financeModule } from "./modules/finance/index.js";
 import { tasksModule } from "./modules/tasks/index.js";
 import { healthProtocolsModule } from "./modules/health-protocols/index.js";
+import { treatmentPlansModule } from "./modules/treatment-plans/index.js";
 import { serviceGroupsModule } from "./modules/service-groups/index.js";
 import { billingModule, farmSubscriptionModule } from "./modules/billing/index.js";
 import { registerAuthContext } from "./plugins/auth-context.js";
@@ -98,6 +99,7 @@ export async function buildApp() {
   await fastify.register(financeModule, { prefix: "/farms" });
   await fastify.register(tasksModule, { prefix: "/farms" });
   await fastify.register(healthProtocolsModule, { prefix: "/farms" });
+  await fastify.register(treatmentPlansModule, { prefix: "/farms" });
   await fastify.register(serviceGroupsModule, { prefix: "/farms" });
   await fastify.register(farmSubscriptionModule, { prefix: "/farms" });
   await fastify.register(senasagModule, { prefix: "/farms" });

@@ -112,7 +112,7 @@ export async function applyCount(farmId: string, id: string, userId: string) {
       const balanceAfter = await applyStockDelta(tx, {
         farmId, warehouseId: c.warehouseId, itemId: a.itemId, delta: a.difference, allowNegative: true,
       });
-      if (a.difference < 0) await trimLots(tx, a.itemId);
+      if (a.difference < 0) await trimLots(tx, a.itemId, c.warehouseId);
       await tx.inventoryMovement.create({
         data: {
           farmId,

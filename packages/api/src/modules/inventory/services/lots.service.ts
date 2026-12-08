@@ -3,15 +3,26 @@ import { AppError } from "../../../core/errors.js";
 import { isExpired, pickLots, type LotTake } from "../../../lib/lots.js";
 
 /**
- * Lotes de un insumo (número, vencimiento y saldo). Se llevan para toda la granja, no por almacén:
- * lo que hay en un lote nunca puede superar el stock total; la diferencia es stock "sin lote".
+ * Lotes de un insumo (número, vencimiento y saldo) por almacén. Lo que suman los lotes de un almacén nunca
+ * puede superar su stock; la diferencia es stock "sin lote".
  */
 
 type Tx = Prisma.TransactionClient;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
-const openLots = (tx: Tx, itemId: string) =>
-  tx.inventoryLot.findMany({ where: { itemId, closedAt: null }, orderBy: { expiresAt: "asc" } });
+export type LotPortion = { lotNumber: string; expiresAt: string; quantity: number };
+export type LotUse = { lotNumber: string | null; detail: LotPortion[] };
+
+const openLots = (tx: Tx, itemId: string, warehouseId: string) =>
+  tx.inventoryLot.findMany({
+    where: { itemId, closedAt: null, OR: [{ warehouseId }, { warehouseId: null }] },
+    orderBy: { expiresAt: "asc" },
+  });
+
+async function warehouseQuantity(tx: Tx, itemId: string, warehouseId: string) {
+  const row = await tx.warehouseStock.findUnique({ where: { warehouseId_itemId: { warehouseId, itemId } } });
+  return row?.quantity ?? 0;
+}
 
 async function decrease(tx: Tx, taken: LotTake[]) {
   for (const t of taken) {
@@ -20,9 +31,23 @@ async function decrease(tx: Tx, taken: LotTake[]) {
   }
 }
 
-/** Ingreso con número de lote: suma al lote abierto del mismo número o lo crea. */
-export async function addToLot(tx: Tx, args: { farmId: string; itemId: string; lotNumber: string; expiresAt: Date; quantity: number }) {
-  const existing = await tx.inventoryLot.findFirst({ where: { itemId: args.itemId, lotNumber: args.lotNumber, closedAt: null } });
+function describe(taken: LotTake[], lots: { id: string; expiresAt: Date }[]): LotUse {
+  const detail = taken.map((t) => ({
+    lotNumber: t.lotNumber,
+    expiresAt: lots.find((l) => l.id === t.id)!.expiresAt.toISOString(),
+    quantity: t.quantity,
+  }));
+  return { lotNumber: detail.map((d) => d.lotNumber).join(", ") || null, detail };
+}
+
+/** Ingreso con número de lote: suma al lote abierto del mismo número en ese almacén o lo crea. */
+export async function addToLot(
+  tx: Tx,
+  args: { farmId: string; itemId: string; warehouseId: string; lotNumber: string; expiresAt: Date; quantity: number },
+) {
+  const existing = await tx.inventoryLot.findFirst({
+    where: { itemId: args.itemId, warehouseId: args.warehouseId, lotNumber: args.lotNumber, closedAt: null },
+  });
   if (existing) {
     if (existing.expiresAt.toISOString().slice(0, 10) !== args.expiresAt.toISOString().slice(0, 10)) {
       throw new AppError(409, `El lote ${args.lotNumber} ya está registrado con otro vencimiento`, "LOT_EXPIRY_MISMATCH");
@@ -33,47 +58,54 @@ export async function addToLot(tx: Tx, args: { farmId: string; itemId: string; l
 }
 
 /**
- * Descuenta una salida de los lotes. Llamar ANTES de mover el stock. Devuelve los números de lote usados.
+ * Descuenta una salida de los lotes del almacén. Llamar ANTES de mover el stock.
  * En tratamientos no se usa producto vencido; en salidas y bajas sí se puede (es como se desecha).
  */
 export async function consumeLots(
   tx: Tx,
-  args: { itemId: string; quantity: number; at: Date; treatment: boolean; lotId?: string },
-): Promise<string | null> {
-  const lots = await openLots(tx, args.itemId);
+  args: { itemId: string; warehouseId: string; quantity: number; at: Date; treatment: boolean; lotId?: string },
+): Promise<LotUse> {
+  const lots = await openLots(tx, args.itemId, args.warehouseId);
 
   if (args.lotId) {
     const lot = lots.find((l) => l.id === args.lotId);
-    if (!lot) throw new AppError(404, "El lote no existe o ya se terminó", "LOT_NOT_FOUND");
+    if (!lot) throw new AppError(404, "Ese lote no está en el almacén o ya se terminó", "LOT_NOT_FOUND");
     if (args.treatment && isExpired(lot.expiresAt, args.at)) {
       throw new AppError(409, `El lote ${lot.lotNumber} está vencido: dalo de baja en vez de aplicarlo`, "LOT_EXPIRED");
     }
     if (args.quantity > lot.quantity + 0.0005) {
       throw new AppError(409, `El lote ${lot.lotNumber} solo tiene ${lot.quantity}`, "LOT_INSUFFICIENT");
     }
-    await decrease(tx, [{ id: lot.id, lotNumber: lot.lotNumber, quantity: args.quantity }]);
-    return lot.lotNumber;
+    const taken = [{ id: lot.id, lotNumber: lot.lotNumber, quantity: args.quantity }];
+    await decrease(tx, taken);
+    return describe(taken, lots);
   }
 
   const { taken, rest } = pickLots(lots, args.quantity, { at: args.at, skipExpired: args.treatment });
   if (args.treatment && rest > 0) {
-    const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: args.itemId }, select: { stock: true } });
-    const unlotted = round(item.stock - lots.reduce((s, l) => s + l.quantity, 0));
+    const stock = await warehouseQuantity(tx, args.itemId, args.warehouseId);
+    const unlotted = round(stock - lots.reduce((s, l) => s + l.quantity, 0));
     const hasExpired = lots.some((l) => l.quantity > 0 && isExpired(l.expiresAt, args.at));
     if (hasExpired && rest > unlotted + 0.0005) {
       throw new AppError(409, "Lo que queda de este producto está vencido: dalo de baja", "LOT_EXPIRED");
     }
   }
   await decrease(tx, taken);
-  return taken.map((t) => t.lotNumber).join(", ") || null;
+  return describe(taken, lots);
 }
 
-/** Tras un conteo, ajuste o anulación: si los lotes suman más que el stock, se recortan (el más antiguo primero). */
-export async function trimLots(tx: Tx, itemId: string) {
-  const [item, lots] = await Promise.all([
-    tx.inventoryItem.findUniqueOrThrow({ where: { id: itemId }, select: { stock: true } }),
-    openLots(tx, itemId),
-  ]);
-  const excess = round(lots.reduce((s, l) => s + l.quantity, 0) - Math.max(item.stock, 0));
+/** Tras un conteo, ajuste o anulación: si los lotes suman más que el stock del almacén, se recortan. */
+export async function trimLots(tx: Tx, itemId: string, warehouseId: string) {
+  const lots = await openLots(tx, itemId, warehouseId);
+  const stock = await warehouseQuantity(tx, itemId, warehouseId);
+  const excess = round(lots.reduce((s, l) => s + l.quantity, 0) - Math.max(stock, 0));
   if (excess > 0) await decrease(tx, pickLots(lots, excess, { at: new Date(), skipExpired: false }).taken);
+}
+
+/** Repone en un almacén las porciones de lote que viajaron en una transferencia. */
+export async function addPortions(tx: Tx, args: { farmId: string; itemId: string; warehouseId: string }, detail: unknown) {
+  if (!Array.isArray(detail)) return;
+  for (const p of detail as LotPortion[]) {
+    await addToLot(tx, { ...args, lotNumber: p.lotNumber, expiresAt: new Date(p.expiresAt), quantity: p.quantity });
+  }
 }

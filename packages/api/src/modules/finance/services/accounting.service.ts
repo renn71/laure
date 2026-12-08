@@ -95,7 +95,7 @@ export async function getPurchaseBook(farmId: string, year: number, month: numbe
   const { start, end } = parsePeriod(year, month);
   const [purchases, expenses] = await Promise.all([
     prisma.purchase.findMany({
-      where: { farmId, purchasedAt: { gte: start, lte: end }, status: { not: PurchaseStatus.CANCELLED }, invoiceNumber: { not: null } },
+      where: { farmId, purchasedAt: { gte: start, lte: end }, status: PurchaseStatus.RECEIVED, invoiceNumber: { not: null } },
       include: { supplier: { select: { name: true, legalName: true, nit: true } } },
       orderBy: { purchasedAt: "asc" },
     }),

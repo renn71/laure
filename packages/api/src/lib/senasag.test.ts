@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { csfVaccineWarning } from "./senasag.js";
 import assert from "node:assert/strict";
 import { farmCategory, movementWarning } from "./senasag.js";
 import { herdBalance, type HerdMovement } from "./herd-balance.js";
@@ -43,4 +44,11 @@ test("parámetros: lo no definido toma el estándar", () => {
   assert.equal(s.gestationDays, 114);
   assert.equal(productionSettingsSchema.safeParse({ gestationDays: 80 }).success, false);
   assert.equal(productionSettingsSchema.safeParse({ otra: 1 }).success, false);
+});
+
+test("avisa de la vacuna de peste porcina clásica solo en Santa Cruz", () => {
+  assert.ok(csfVaccineWarning("Santa Cruz", "Vacuna Peste Porcina Clásica"));
+  assert.ok(csfVaccineWarning("Santa Cruz", "PPC viva"));
+  assert.equal(csfVaccineWarning("Cochabamba", "PPC viva"), null);
+  assert.equal(csfVaccineWarning("Santa Cruz", "Parvovirus"), null);
 });

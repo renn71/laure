@@ -324,6 +324,7 @@ model Farm {
   animalSales           AnimalSale[]
   salesInvoices         SalesInvoice[]
   accountingPeriods     AccountingPeriod[]
+  treatmentPlans        TreatmentPlan[]
 
   @@map("farms")
 }
@@ -448,6 +449,7 @@ model Animal {
   offspringAsSire    Animal[]                @relation("AnimalSire")
   offspringAsDam     Animal[]                @relation("AnimalDam")
   tasks              FarmTask[]
+  treatmentPlans     TreatmentPlan[]
 
   @@unique([farmId, earTag])
   @@index([farmId])
@@ -641,7 +643,8 @@ model InventoryItem {
 
   tasks FarmTask[]
 
-  lots InventoryLot[]
+  lots           InventoryLot[]
+  treatmentPlans TreatmentPlan[]
 
   @@index([farmId])
   @@index([farmId, category])
@@ -666,6 +669,8 @@ model InventoryMovement {
   unitCostBob       Decimal?     @map("unit_cost_bob") @db.Decimal(14, 4)
   /// Lote(s) del producto que entraron o salieron (trazabilidad sanitaria).
   lotNumber         String?      @map("lot_number")
+  /// Cantidad tomada de cada lote ([{lotNumber, expiresAt, quantity}]): permite que una transferencia los lleve al destino.
+  lotDetail         Json?        @map("lot_detail")
   notes             String?
   diagnosis         String?
   recordedAt        DateTime     @default(now()) @map("recorded_at")
@@ -723,6 +728,7 @@ model Warehouse {
   transfersOut      InventoryTransfer[] @relation("TransferFrom")
   transfersIn       InventoryTransfer[] @relation("TransferTo")
   counts            InventoryCount[]
+  lots              InventoryLot[]
 
   @@unique([farmId, name])
   @@index([farmId])
@@ -1016,6 +1022,7 @@ model AnimalBatch {
   salesOrderLines    SalesOrderLine[]
   saleExecutionLines SaleExecutionLine[]
   costSnapshots      BatchCostSnapshot[]
+  treatmentPlans     TreatmentPlan[]
 
   @@unique([farmId, code])
   @@index([farmId])
@@ -1599,18 +1606,18 @@ model Purchase {
 }
 
 model PurchaseLine {
-  id          String  @id @default(cuid())
-  purchaseId  String  @map("purchase_id")
-  itemId      String? @map("item_id")
+  id          String    @id @default(cuid())
+  purchaseId  String    @map("purchase_id")
+  itemId      String?   @map("item_id")
   description String
   quantity    Float
-  unit        String  @default("u")
-  unitCostBob Decimal @map("unit_cost_bob") @db.Decimal(14, 4)
-  totalBob    Decimal @map("total_bob") @db.Decimal(14, 2)
+  unit        String    @default("u")
+  unitCostBob Decimal   @map("unit_cost_bob") @db.Decimal(14, 4)
+  totalBob    Decimal   @map("total_bob") @db.Decimal(14, 2)
   /**
    * Kg por bolsa cuando la línea genera bolsas de alimento.
    */
-  bagWeightKg Float?  @map("bag_weight_kg")
+  bagWeightKg Float?    @map("bag_weight_kg")
   lotNumber   String?   @map("lot_number")
   expiresAt   DateTime? @map("expires_at")
 
@@ -1826,6 +1833,9 @@ model FarmTask {
    * Recurrencia simple en días; null = tarea única.
    */
   recurrenceDays  Int?         @map("recurrence_days")
+  /// Aplicación de un tratamiento de varias dosis: cantidad indicada en la receta.
+  treatmentPlanId String?      @map("treatment_plan_id")
+  dose            Float?
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
@@ -1836,6 +1846,7 @@ model FarmTask {
   batch         AnimalBatch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
   animal        Animal?        @relation(fields: [animalId], references: [id], onDelete: SetNull)
   inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+  treatmentPlan TreatmentPlan? @relation(fields: [treatmentPlanId], references: [id], onDelete: SetNull)
 
   @@index([farmId])
   @@index([farmId, status])
@@ -2293,20 +2304,23 @@ model BiosecurityLog {
 
 /// Lote de fabricante de un medicamento o insumo, para avisar antes de que venza. No lleva stock propio.
 model InventoryLot {
-  id        String    @id @default(cuid())
-  farmId    String    @map("farm_id")
-  itemId    String    @map("item_id")
-  lotNumber String    @map("lot_number")
-  expiresAt DateTime  @map("expires_at")
-  quantity  Float     @default(0)
+  id          String    @id @default(cuid())
+  farmId      String    @map("farm_id")
+  itemId      String    @map("item_id")
+  lotNumber   String    @map("lot_number")
+  expiresAt   DateTime  @map("expires_at")
+  quantity    Float     @default(0)
+  warehouseId String?   @map("warehouse_id")
   /// Marcado cuando el lote se terminó o se desechó.
-  closedAt  DateTime? @map("closed_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  closedAt    DateTime? @map("closed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
 
-  farm Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  item InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  farm      Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  warehouse Warehouse?    @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
 
   @@index([farmId, expiresAt])
+  @@index([itemId, warehouseId])
   @@map("inventory_lots")
 }
 
@@ -2325,4 +2339,34 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+// ─── TRATAMIENTOS DE VARIAS DOSIS (RECETA) ───────────────────────────────────
+
+model TreatmentPlan {
+  id           String    @id @default(cuid())
+  farmId       String    @map("farm_id")
+  itemId       String    @map("item_id")
+  animalId     String?   @map("animal_id")
+  batchId      String?   @map("batch_id")
+  diagnosis    String?
+  /// Cantidad total por aplicación (para un lote, la suma de todas las cabezas).
+  dose         Float
+  applications Int
+  intervalDays Int       @map("interval_days")
+  startDate    DateTime  @map("start_date")
+  prescribedBy String?   @map("prescribed_by")
+  notes        String?
+  createdById  String?   @map("created_by_id")
+  cancelledAt  DateTime? @map("cancelled_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  farm   Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  item   InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  animal Animal?       @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  batch  AnimalBatch?  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  tasks  FarmTask[]
+
+  @@index([farmId, createdAt])
+  @@map("treatment_plans")
 }

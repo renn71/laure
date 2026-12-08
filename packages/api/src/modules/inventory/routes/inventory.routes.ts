@@ -7,11 +7,13 @@ import {
   listMovementsHandler,
   addMovementHandler,
   listFarmTreatmentsHandler,
+  reorderHandler,
 } from "../controllers/inventory.controller.js";
 
 export const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/treatments", listFarmTreatmentsHandler);
   fastify.get("/inventory", listItemsHandler);
+  fastify.get("/inventory/reorder", reorderHandler);
   fastify.post("/inventory", createItemHandler);
   fastify.patch("/inventory/:id", updateItemHandler);
   fastify.delete("/inventory/:id", deleteItemHandler);

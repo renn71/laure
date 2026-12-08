@@ -12,6 +12,7 @@ import {
 import { requireAuth } from "../../plugins/require-auth.js";
 import { assertAdmin, assertTenant } from "../../core/route-authz.js";
 import { AppError } from "../../core/errors.js";
+import { csfVaccineWarning } from "../../lib/senasag.js";
 
 // ── Esquemas ──────────────────────────────────────────────────────────────────
 
@@ -73,7 +74,9 @@ async function createHandler(req: FastifyRequest<{ Params: FarmParams }>, reply:
   if (!parsed.success) return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
   await assertItem(farmId, parsed.data.inventoryItemId);
   const row = await prisma.healthProtocol.create({ data: { farmId, ...parsed.data } });
-  return reply.code(201).send(row);
+  const farm = await prisma.farm.findUniqueOrThrow({ where: { id: farmId }, select: { department: true } });
+  const item = row.inventoryItemId ? await prisma.inventoryItem.findUnique({ where: { id: row.inventoryItemId }, select: { name: true } }) : null;
+  return reply.code(201).send({ ...row, warning: csfVaccineWarning(farm.department, `${row.name} ${item?.name ?? ""}`) });
 }
 
 async function updateHandler(req: FastifyRequest<{ Params: IdParams }>, reply: FastifyReply) {

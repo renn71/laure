@@ -5,6 +5,7 @@ import { requireAuth } from "../../plugins/require-auth.js";
 import { assertTenant } from "../../core/route-authz.js";
 import { AppError } from "../../core/errors.js";
 import { addToLot } from "../inventory/services/lots.service.js";
+import { resolveWarehouse } from "../warehouses/services/stock.service.js";
 import { assertNotFuture, assertRetroactiveAllowed } from "../../lib/data-quality.js";
 
 const when = z.string().datetime({ offset: true });
@@ -123,7 +124,7 @@ export const biosecurityModule: FastifyPluginAsync = async (fastify) => {
     if (!(await assertTenant(reply, request.claims!, farmId))) return;
     return prisma.inventoryLot.findMany({
       where: { farmId, closedAt: null },
-      include: { item: { select: { name: true, unit: true } } },
+      include: { item: { select: { name: true, unit: true } }, warehouse: { select: { id: true, name: true } } },
       orderBy: { expiresAt: "asc" },
     });
   });
@@ -132,18 +133,20 @@ export const biosecurityModule: FastifyPluginAsync = async (fastify) => {
     const { farmId } = request.params as { farmId: string };
     if (!(await assertTenant(reply, request.claims!, farmId))) return;
     const data = z
-      .object({ itemId: z.string(), lotNumber: z.string().trim().min(1).max(60), expiresAt: when, quantity: z.number().positive() })
+      .object({ itemId: z.string(), lotNumber: z.string().trim().min(1).max(60), expiresAt: when, quantity: z.number().positive(), warehouseId: z.string().optional() })
       .parse(request.body);
     // Asigna lote a existencias que ya estaban: no suma stock.
     const lot = await prisma.$transaction(async (tx) => {
-      const item = await tx.inventoryItem.findFirst({ where: { id: data.itemId, farmId }, select: { stock: true, unit: true } });
+      const item = await tx.inventoryItem.findFirst({ where: { id: data.itemId, farmId }, select: { unit: true } });
       if (!item) throw new AppError(400, "Insumo no encontrado", "ITEM_NOT_FOUND");
-      const sum = await tx.inventoryLot.aggregate({ where: { itemId: data.itemId, closedAt: null }, _sum: { quantity: true } });
-      const free = Math.round((item.stock - (sum._sum.quantity ?? 0)) * 1000) / 1000;
+      const warehouse = await resolveWarehouse(tx, farmId, data.warehouseId);
+      const stock = await tx.warehouseStock.findUnique({ where: { warehouseId_itemId: { warehouseId: warehouse.id, itemId: data.itemId } } });
+      const sum = await tx.inventoryLot.aggregate({ where: { itemId: data.itemId, warehouseId: warehouse.id, closedAt: null }, _sum: { quantity: true } });
+      const free = Math.round(((stock?.quantity ?? 0) - (sum._sum.quantity ?? 0)) * 1000) / 1000;
       if (data.quantity > free) {
         throw new AppError(409, `Solo hay ${Math.max(free, 0)} ${item.unit} sin lote. Si es mercadería nueva, regístrala como entrada.`, "LOT_EXCEEDS_STOCK");
       }
-      return addToLot(tx, { ...data, farmId, expiresAt: new Date(data.expiresAt) });
+      return addToLot(tx, { ...data, farmId, warehouseId: warehouse.id, expiresAt: new Date(data.expiresAt) });
     });
     return reply.code(201).send(lot);
   });

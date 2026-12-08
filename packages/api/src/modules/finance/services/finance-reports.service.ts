@@ -33,7 +33,7 @@ export async function getProfitAndLoss(farmId: string, from?: string, to?: strin
       },
     }),
     prisma.purchase.findMany({
-      where: { farmId, purchasedAt: range, status: { not: PurchaseStatus.CANCELLED } },
+      where: { farmId, purchasedAt: range, status: PurchaseStatus.RECEIVED },
       select: { category: true, totalBob: true },
     }),
     prisma.expense.findMany({

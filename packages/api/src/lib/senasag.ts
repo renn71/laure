@@ -26,3 +26,10 @@ export function movementWarning(farmDepartment: string | null | undefined, origi
   }
   return null;
 }
+
+/** En Santa Cruz (zona libre) la vacunación contra la peste porcina clásica está prohibida. */
+export function csfVaccineWarning(department: string | null | undefined, productName: string): string | null {
+  const name = productName.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  if (department !== "Santa Cruz" || !/peste porcina|colera porcin|\bppc\b/.test(name)) return null;
+  return "En Santa Cruz está prohibido vacunar contra la peste porcina clásica (zona libre). Consulta a tu veterinario antes de aplicar.";
+}
