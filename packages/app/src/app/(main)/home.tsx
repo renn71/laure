@@ -15,7 +15,7 @@ import { EmptyState, StatTile } from '@/components/ui/feedback';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { toneColors, type Tone } from '@/components/ui/tone';
-import { canPerform, canSwitchFarm, useActiveRole } from '@/features/auth';
+import { canPerform, hasModule, canSwitchFarm, useActiveRole } from '@/features/auth';
 import { usePendingWeanings, useUnreadAlerts } from '@/features/monitor/lib/queries';
 import { ALERT_SEVERITY_ORDER, ALERT_TYPE_LABELS, alertPenLocation } from '@/features/monitor/types';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
@@ -110,6 +110,15 @@ export default function HomeScreen() {
       tone: 'warning',
       onPress: () => router.push('/observe'),
       show: canPerform(role, 'record_observation'),
+    },
+    {
+      key: 'visits',
+      label: 'Visitas',
+      hint: 'Ingreso de personas y vehículos',
+      icon: 'shield-check',
+      tone: 'info',
+      onPress: () => router.push('/visitas' as Href),
+      show: canPerform(role, 'record_visitor') && hasModule('biosecurity'),
     },
     {
       key: 'tasks',

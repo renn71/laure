@@ -122,6 +122,8 @@ export async function fetchWithTimeout(url: string, init: RequestInit): Promise<
 }
 
 const LABELS: [RegExp, string][] = [
+  [/\/biosecurity\/visitors\/[^/]+\/exit$/, 'Salida de visita'],
+  [/\/biosecurity\/visitors$/, 'Ingreso de visita'],
   [/\/tasks\/[^/]+\/complete$/, 'Tarea completada'],
   [/\/tasks\/[^/]+$/, 'Actualización de tarea'],
   [/\/tasks$/, 'Nueva tarea'],

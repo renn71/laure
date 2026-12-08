@@ -18,7 +18,8 @@ export type ActionKey =
   | 'complete_task'
   | 'manage_tasks'
   | 'view_warehouse'
-  | 'operate_warehouse';
+  | 'operate_warehouse'
+  | 'record_visitor';
 
 /** Qué permisos del servidor habilitan cada acción de la app (basta con uno). */
 const ACTION_PERMISSIONS: Record<ActionKey, string[]> = {
@@ -40,6 +41,7 @@ const ACTION_PERMISSIONS: Record<ActionKey, string[]> = {
   manage_tasks: ['tasks.manage'],
   view_warehouse: ['warehouse.view', 'warehouse.feed', 'medicine.view', 'medicine.treat'],
   operate_warehouse: ['warehouse.manage'],
+  record_visitor: ['biosecurity.record'],
 };
 
 /**
@@ -54,9 +56,9 @@ export function setCurrentAccess(access: SessionAccess | null | undefined): void
 
 const LEGACY_ACTIONS: Record<FarmRole, ActionKey[]> = {
   FARM_ADMIN: Object.keys(ACTION_PERMISSIONS) as ActionKey[],
-  CARETAKER: ['create_mother', 'create_batch', 'record_weight', 'record_food', 'change_pen', 'discard_animal', 'record_observation', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse'],
-  VETERINARIAN: ['apply_treatment', 'record_weight', 'record_observation', 'discard_animal', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse'],
-  SECURITY: ['record_observation', 'view_tasks', 'complete_task'],
+  CARETAKER: ['create_mother', 'create_batch', 'record_weight', 'record_food', 'change_pen', 'discard_animal', 'record_observation', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor'],
+  VETERINARIAN: ['apply_treatment', 'record_weight', 'record_observation', 'discard_animal', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor'],
+  SECURITY: ['record_observation', 'view_tasks', 'complete_task', 'record_visitor'],
   WAREHOUSE: ['manage_medicine_stock', 'view_tasks', 'complete_task', 'view_warehouse', 'operate_warehouse'],
 };
 

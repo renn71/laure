@@ -1,0 +1,57 @@
+# Variables en .env.production (ver env.production.example):
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+name: laure
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: laure
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}
+      POSTGRES_DB: laure
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laure"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: api }
+    command: ["pnpm", "--filter", "@greeet/database", "migrate:deploy"]
+    environment:
+      DATABASE_URL: postgresql://laure:${POSTGRES_PASSWORD}@postgres:5432/laure
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., target: api }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://laure:${POSTGRES_PASSWORD}@postgres:5432/laure
+      JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET}
+      WEB_ORIGIN: ${WEB_ORIGIN:?define WEB_ORIGIN}
+      CORS_EXTRA_ORIGINS: ${CORS_EXTRA_ORIGINS:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-Laurë <no-responder@laure.local>}
+      TRUST_PROXY: "true"
+    ports:
+      - "127.0.0.1:3020:3020"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?define PUBLIC_API_URL}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3021:3021"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:

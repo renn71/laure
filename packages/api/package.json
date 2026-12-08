@@ -7,6 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "start:prod": "tsx src/server.ts",
     "lint": "echo \"sin lint configurado\"",
     "test": "node --import tsx --test \"src/**/*.test.ts\""
   },

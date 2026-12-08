@@ -10,6 +10,7 @@ yarn-error.log*
 *.pem
 .env*.local
 .env*
+!.env.example
 
 # Expo (packages/app)
 .expo/
