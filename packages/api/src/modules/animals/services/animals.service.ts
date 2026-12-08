@@ -1,3 +1,4 @@
+import { getProductionSettings } from "../../../lib/production-settings.js";
 import { assertPeriodOpen } from "../../finance/services/accounting.service.js";
 import { assertPlanLimit } from "../../../lib/plan-limits.js";
 import { prisma, AnimalType, AnimalStatus, CycleStatus, ReproLossType, CashDirection, CashSource, type Prisma } from "@greeet/database";
@@ -49,6 +50,7 @@ export async function listAnimals(
   const include = query.type === "MOTHER"
     ? {
         pen: penInclude,
+        _count: { select: { reproductiveCycles: true } },
         reproductiveCycles: {
           where: { status: { in: [CycleStatus.OPEN, CycleStatus.GESTATING, CycleStatus.LACTATING] } },
           orderBy: { createdAt: "desc" as const },
@@ -62,7 +64,7 @@ export async function listAnimals(
           },
         },
       }
-    : { pen: penInclude };
+    : { pen: penInclude, _count: { select: { reproductiveCycles: true } } };
 
   return prisma.animal.findMany({
     where,
@@ -71,7 +73,8 @@ export async function listAnimals(
   });
 }
 
-export async function createAnimal(farmId: string, data: z.infer<typeof createAnimalSchema>, userId?: string) {
+/** `imported`: hato que ya estaba en la granja al cargar el sistema, no entra en cuarentena. */
+export async function createAnimal(farmId: string, data: z.infer<typeof createAnimalSchema>, userId?: string, imported = false) {
   const { penId, birthDate, entryDate, ...rest } = data;
   assertInRange("Peso (kg)", rest.weight, LIMITS.animalWeightKg);
   assertNotFuture("Fecha de nacimiento", birthDate);
@@ -88,6 +91,9 @@ export async function createAnimal(farmId: string, data: z.infer<typeof createAn
     if (pen.status === "maintenance") throw new AppError(400, "Pen is under maintenance", "PEN_UNDER_MAINTENANCE");
   }
 
+  const quarantine = rest.origin === "PURCHASED" && !imported ? (await getProductionSettings(farmId)).quarantineDays : 0;
+  const quarantineUntil = quarantine > 0 ? new Date(new Date(entryDate ?? Date.now()).getTime() + quarantine * 86_400_000) : null;
+
   try {
     return await prisma.$transaction(async (tx) => {
       const a = await tx.animal.create({
@@ -97,6 +103,7 @@ export async function createAnimal(farmId: string, data: z.infer<typeof createAn
           birthDate: birthDate ? new Date(birthDate) : null,
           entryDate: entryDate ? new Date(entryDate) : new Date(),
           ...rest,
+          quarantineUntil,
         },
         include: { pen: penInclude },
       });
@@ -373,6 +380,9 @@ export async function sellAnimal(farmId: string, id: string, data: z.infer<typeo
   }
   await assertRetroactiveAllowed(farmId, data.soldAt, userId);
   const soldAt = new Date(data.soldAt);
+  if (animal.quarantineUntil && animal.quarantineUntil > soldAt) {
+    throw new AppError(409, `El animal está en cuarentena hasta el ${animal.quarantineUntil.toISOString().slice(0, 10)}`, "QUARANTINE_ACTIVE");
+  }
   if (animal.withdrawalUntil && animal.withdrawalUntil > soldAt) {
     throw new AppError(409, `El animal está en período de retiro hasta el ${animal.withdrawalUntil.toISOString().slice(0, 10)}`, "WITHDRAWAL_ACTIVE");
   }

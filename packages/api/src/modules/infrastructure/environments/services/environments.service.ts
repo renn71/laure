@@ -1,5 +1,6 @@
 import { prisma } from "@greeet/database";
 import { AppError } from "../../../../core/errors.js";
+import { getProductionSettings } from "../../../../lib/production-settings.js";
 import type { z } from "zod";
 import type { envSchema } from "../schemas/environments.schema.js";
 
@@ -12,6 +13,10 @@ export async function listEnvironments(farmId: string) {
 }
 
 export async function createEnvironment(farmId: string, data: z.infer<typeof envSchema>) {
+  const phases = ["NURSERY", "REARING", "GROWING", "FINISHING"];
+  if (phases.includes(data.type) && !(await getProductionSettings(farmId)).activePhases.includes(data.type)) {
+    throw new AppError(400, "Esa fase no está activada en esta granja (Configuración → parámetros productivos)", "PHASE_DISABLED");
+  }
   return prisma.environment.create({ data: { farmId, ...data } });
 }
 

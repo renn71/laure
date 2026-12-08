@@ -25,7 +25,8 @@ import {
   updateEnvironment,
 } from "@/features/infrastructure/lib/api";
 import type { BarnSummary, EnvironmentSummary, EnvironmentType } from "@/features/infrastructure/types";
-import { ENV_TYPE_LABELS, ENV_TYPES } from "@/features/infrastructure/types";
+import { ENV_TYPE_LABELS } from "@/features/infrastructure/types";
+import { useEnvTypes } from "@/features/compliance/lib/use-env-types";
 
 // ���� Confirm Delete ������������������������������������������������������������������������������������������������������������������������
 
@@ -78,6 +79,7 @@ export function EnvDialog({
   onDone: () => void;
   children: React.ReactNode;
 }) {
+  const envTypes = useEnvTypes();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState(initial?.code ?? "");
   const [name, setName] = useState(initial?.name ?? "");
@@ -129,7 +131,7 @@ export function EnvDialog({
             <Select value={type} onValueChange={(v) => setType(v as EnvironmentType)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {ENV_TYPES.map((t) => (
+                {envTypes.map((t) => (
                   <SelectItem key={t} value={t}>{ENV_TYPE_LABELS[t]}</SelectItem>
                 ))}
               </SelectContent>

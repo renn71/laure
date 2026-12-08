@@ -200,6 +200,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
       id: true,
       earTag: true,
       createdAt: true,
+      birthDate: true,
       penId: true,
       pen: { select: { barn: { select: { environment: { select: { type: true } } } } } },
       reproductiveCycles: {
@@ -215,7 +216,10 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
     if (m.pen?.barn.environment.type === EnvironmentType.QUARANTINE) continue;
     const last = m.reproductiveCycles[0];
     let idleSince: Date | null = null;
-    if (!last) idleSince = m.createdAt;
+    // Primeriza: cuenta desde que alcanza la edad de primer servicio, no desde que se registró.
+    const giltSince = !last && m.birthDate ? new Date(m.birthDate.getTime() + settings.giltServiceAgeDays * dayMs) : null;
+    if (giltSince && giltSince > now) continue;
+    if (!last) idleSince = giltSince && giltSince > m.createdAt ? giltSince : m.createdAt;
     else if (last.status === CycleStatus.WEANED) idleSince = last.weaningDate ?? last.updatedAt;
     else if (last.status === CycleStatus.FAILED) idleSince = last.failureDate ?? last.updatedAt;
     else if (last.status === CycleStatus.OPEN && !last.serviceDate) idleSince = last.createdAt;
@@ -235,7 +239,9 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
           severity: idleDays >= 21 ? AlertSeverity.MEDIUM : AlertSeverity.LOW,
           animalId: m.id,
           penId: m.penId,
-          message: `Madre ${m.earTag} sin servicio hace ${idleDays} días — programar servicio`,
+          message: giltSince
+            ? `Primeriza ${m.earTag} en edad de primer servicio, sin servir hace ${idleDays} días`
+            : `Madre ${m.earTag} sin servicio hace ${idleDays} días — programar servicio`,
         },
       });
     }

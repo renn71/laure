@@ -25,6 +25,12 @@ export type ProductionSettings = {
   idleMotherDays: number;
   weighEveryDays: number;
   saleWeightKg: number;
+  ironDay: number;
+  castrationDay: number;
+  giltServiceAgeDays: number;
+  quarantineDays: number;
+  rationKgPerDay: Record<"NURSERY" | "REARING" | "GROWING" | "FINISHING", number>;
+  activePhases: string[];
   maxStayDays: Record<"NURSERY" | "REARING" | "GROWING" | "FINISHING", number>;
   targets: Record<
     "weanedPerMotherPerYear" | "farrowingRatePct" | "preWeaningMortalityPct" | "nonProductiveDays" | "farrowingIntervalDays",

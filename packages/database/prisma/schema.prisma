@@ -425,6 +425,8 @@ model Animal {
   exitReason      String?      @map("exit_reason")
   /// Fin del período de retiro del último tratamiento: antes no se puede vender a faena.
   withdrawalUntil DateTime?    @map("withdrawal_until")
+  /// Fin de la cuarentena de ingreso (comprados): antes no se puede vender.
+  quarantineUntil DateTime?    @map("quarantine_until")
   /// Procedencia de un animal comprado (registro de ingreso exigido por SENASAG).
   originFarmName  String?      @map("origin_farm_name")
   entryGmaNumber  String?      @map("entry_gma_number")
@@ -993,6 +995,8 @@ model AnimalBatch {
   allocatedCostBob   Decimal          @default(0) @map("allocated_cost_bob") @db.Decimal(14, 2)
   /// Último día del período de retiro de un tratamiento: antes no se puede vender a faena.
   withdrawalUntil    DateTime?        @map("withdrawal_until")
+  /// Fin de la cuarentena de ingreso (lotes comprados): antes no se puede vender.
+  quarantineUntil    DateTime?        @map("quarantine_until")
   /// Motivo del cierre manual (sin venta ni traslado).
   closeReason        String?          @map("close_reason")
   closedAt           DateTime?        @map("closed_at")

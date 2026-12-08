@@ -36,7 +36,7 @@ export async function importAnimals(farmId: string, csv: string, dryRun: boolean
       assertInRange("Peso (kg)", parsed.data.weight, LIMITS.animalWeightKg);
       assertNotFuture("Fecha de nacimiento", parsed.data.birthDate);
       assertNotFuture("Fecha de ingreso", parsed.data.entryDate);
-      if (!dryRun) await createAnimal(farmId, parsed.data, userId);
+      if (!dryRun) await createAnimal(farmId, parsed.data, userId, true);
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
       errors.push({ line: row.line, earTag: row.earTag, error: e.message });

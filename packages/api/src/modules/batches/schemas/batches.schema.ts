@@ -14,6 +14,8 @@ export const createBatchSchema = z.object({
   sourceBatchId:     z.string().optional(),
   /** Lote comprado (origen EXTERNAL): lo pagado por los animales, que entra al costo del lote. */
   purchaseCostBob:   z.number().nonnegative().max(10_000_000).optional(),
+  /** Días de cuarentena del lote comprado; sin valor, el parámetro de la granja. */
+  quarantineDays:    z.number().int().min(0).max(120).optional(),
   /** Procedencia de un lote comprado (registro de ingreso SENASAG). */
   originFarmName:    z.string().trim().max(150).optional(),
   originSenasagCode: z.string().trim().max(60).optional(),

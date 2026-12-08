@@ -1,3 +1,4 @@
+import { getProductionSettings } from "../../../lib/production-settings.js";
 import { prisma, BatchOrigin, BatchStatus, CycleStatus, Prisma } from "@greeet/database";
 import { movementWarning } from "../../../lib/senasag.js";
 import { AppError } from "../../../core/errors.js";
@@ -60,12 +61,13 @@ async function uniqueBatchCode(tx: DbTx, farmId: string, base: string) {
 }
 
 /** Datos de origen que el lote hijo hereda (madre, camada, nacimiento, retiro sanitario). */
-function lineageOf(batch: { motherAnimalId: string | null; cycleId: string | null; birthDate: Date | null; withdrawalUntil: Date | null }) {
+function lineageOf(batch: { motherAnimalId: string | null; cycleId: string | null; birthDate: Date | null; withdrawalUntil: Date | null; quarantineUntil: Date | null }) {
   return {
     motherAnimalId: batch.motherAnimalId,
     cycleId: batch.cycleId,
     birthDate: batch.birthDate,
     withdrawalUntil: batch.withdrawalUntil,
+    quarantineUntil: batch.quarantineUntil,
   };
 }
 
@@ -120,8 +122,19 @@ export async function createBatch(
 
   // El aviso de zona libre no bloquea (la autorización la da SENASAG), pero queda en las notas del lote.
   const farm = await prisma.farm.findUnique({ where: { id: farmId }, select: { department: true } });
-  const warning = data.origin === BatchOrigin.EXTERNAL ? movementWarning(farm?.department, data.originDepartment) : null;
-  const { entryDate, purchaseCostBob, ...rest } = data;
+  const { entryDate, purchaseCostBob, quarantineDays, ...rest } = data;
+  const external = data.origin === BatchOrigin.EXTERNAL;
+  const quarantine = external ? (quarantineDays ?? (await getProductionSettings(farmId)).quarantineDays) : 0;
+  const quarantineUntil = quarantine > 0 ? new Date(new Date(entryDate ?? Date.now()).getTime() + quarantine * 86_400_000) : null;
+  const warning =
+    [
+      external ? movementWarning(farm?.department, data.originDepartment) : null,
+      quarantineUntil && quarantineUntil > new Date()
+        ? `En cuarentena hasta el ${quarantineUntil.toISOString().slice(0, 10)}: mantenlo aislado`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(". ") || null;
   if (purchaseCostBob != null && data.origin !== BatchOrigin.EXTERNAL) {
     throw new AppError(400, "El costo de compra solo aplica a lotes comprados (origen externo)", "INVALID_ORIGIN");
   }
@@ -133,6 +146,7 @@ export async function createBatch(
           currentQuantity: data.initialQuantity,
           entryDate: entryDate ? new Date(entryDate) : new Date(),
           ...rest,
+          quarantineUntil,
           notes: [rest.notes, warning].filter(Boolean).join(" — ") || null,
           // El precio de compra es el costo de origen del lote (se reparte por cabeza al vender).
           ...(purchaseCostBob

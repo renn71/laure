@@ -80,6 +80,12 @@ function BasicTab({ batch }: { batch: BatchRow }) {
         </Badge>
       } />
       <InfoRow label="Origen" value={BATCH_ORIGIN_LABELS[batch.origin]} />
+      {batch.quarantineUntil && new Date(batch.quarantineUntil) > new Date() && (
+        <InfoRow label="Cuarentena" value={<span className="text-amber-600">hasta el {new Date(batch.quarantineUntil).toLocaleDateString("es-BO")}</span>} />
+      )}
+      {batch.withdrawalUntil && new Date(batch.withdrawalUntil) > new Date() && (
+        <InfoRow label="Retiro sanitario" value={<span className="text-amber-600">hasta el {new Date(batch.withdrawalUntil).toLocaleDateString("es-BO")}</span>} />
+      )}
       <InfoRow label="Sección" value={
         <span>{batch.environment.name ?? batch.environment.code}
           <span className="text-muted-foreground ml-1 text-xs">({ENV_TYPE_LABELS[batch.environment.type]})</span>

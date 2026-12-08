@@ -1,3 +1,4 @@
+import { diffFromDefaults } from "./production-settings.js";
 import { test } from "node:test";
 import { csfVaccineWarning } from "./senasag.js";
 import assert from "node:assert/strict";
@@ -51,4 +52,10 @@ test("avisa de la vacuna de peste porcina clásica solo en Santa Cruz", () => {
   assert.ok(csfVaccineWarning("Santa Cruz", "PPC viva"));
   assert.equal(csfVaccineWarning("Cochabamba", "PPC viva"), null);
   assert.equal(csfVaccineWarning("Santa Cruz", "Parvovirus"), null);
+});
+
+test("guarda las fases activas como lista y las recupera", () => {
+  const saved = diffFromDefaults(mergeProductionSettings({ activePhases: ["NURSERY", "FINISHING"], ironDay: 0 }));
+  assert.deepEqual(saved, { activePhases: ["NURSERY", "FINISHING"], ironDay: 0 });
+  assert.deepEqual(mergeProductionSettings(saved).activePhases, ["NURSERY", "FINISHING"]);
 });

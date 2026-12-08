@@ -1,3 +1,4 @@
+import { getRationReport } from "../services/ration.service.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { assertTenant } from "../../../core/route-authz.js";
 import * as foodService from "../services/food.service.js";
@@ -46,4 +47,10 @@ export async function getStockProjectionHandler(request: FastifyRequest, reply: 
   const { farmId } = request.params as { farmId: string };
   if (!(await assertTenant(reply, request.claims!, farmId))) return;
   return reply.send(await foodService.getStockProjection(farmId));
+}
+
+export async function getRationHandler(request: FastifyRequest, reply: FastifyReply) {
+  const { farmId } = request.params as { farmId: string };
+  if (!(await assertTenant(reply, request.claims!, farmId))) return;
+  return reply.send(await getRationReport(farmId));
 }

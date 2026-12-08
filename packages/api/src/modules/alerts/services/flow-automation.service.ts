@@ -75,6 +75,30 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
     });
   }
 
+  // Manejos de la camada por día de vida. La ventana evita crear tareas ya pasadas de camadas antiguas.
+  const litterCare = [
+    { day: settings.ironDay, label: "Aplicar hierro", detail: "Hierro dextrano a toda la camada. Anota si algún lechón queda sin aplicar." },
+    { day: settings.castrationDay, label: "Castrar", detail: "Castración de los machos y revisión de heridas en los días siguientes." },
+  ].filter((c) => c.day > 0);
+  const litters = await prisma.reproductiveCycle.findMany({
+    where: { farmId, status: CycleStatus.LACTATING, actualFarrowDate: { not: null } },
+    select: { motherAnimalId: true, actualFarrowDate: true, mother: { select: { earTag: true } } },
+  });
+  for (const c of litters) {
+    const age = Math.floor((now.getTime() - c.actualFarrowDate!.getTime()) / DAY_MS);
+    for (const care of litterCare) {
+      if (age < care.day - 1 || age > care.day + 7) continue;
+      await ensureTask(farmId, {
+        title: `${care.label}: camada de madre ${c.mother.earTag}`,
+        description: care.detail,
+        type: TaskType.OTHER,
+        priority: TaskPriority.NORMAL,
+        dueDate: new Date(c.actualFarrowDate!.getTime() + care.day * DAY_MS),
+        animalId: c.motherAnimalId,
+      });
+    }
+  }
+
   const weighCutoff = new Date(now.getTime() - settings.weighEveryDays * DAY_MS);
   const batches = await prisma.animalBatch.findMany({
     where: { farmId, status: BatchStatus.ACTIVE, currentQuantity: { gt: 0 }, entryDate: { lte: weighCutoff } },

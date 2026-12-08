@@ -278,6 +278,7 @@ export function AnimalsPage() {
   const [search, setSearch] = useState("");
   const [filterTypes, setFilterTypes] = useState<AnimalType[]>([]);
   const [filterStatuses, setFilterStatuses] = useState<AnimalStatus[]>([]);
+  const [filterStage, setFilterStage] = useState<"GILT"[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
 
@@ -304,8 +305,9 @@ export function AnimalsPage() {
     }
     if (filterTypes.length > 0) rows = rows.filter((a) => filterTypes.includes(a.type));
     if (filterStatuses.length > 0) rows = rows.filter((a) => filterStatuses.includes(a.status));
+    if (filterStage.length > 0) rows = rows.filter((a) => a.type === "MOTHER" && a._count?.reproductiveCycles === 0);
     return rows;
-  }, [animals, search, filterTypes, filterStatuses]);
+  }, [animals, search, filterTypes, filterStatuses, filterStage]);
 
   const columns = useMemo<ColumnDef<AnimalRow>[]>(() => [
     {
@@ -321,6 +323,8 @@ export function AnimalsPage() {
               onClick={() => setMotherTarget(a)}
             >
               {a.earTag}
+              {a._count?.reproductiveCycles === 0 && <span className="ml-1.5 text-xs font-normal text-muted-foreground">primeriza</span>}
+              {a.quarantineUntil && new Date(a.quarantineUntil) > new Date() && <span className="ml-1.5 text-xs font-normal text-amber-600">cuarentena</span>}
             </button>
           );
         }
@@ -390,7 +394,7 @@ export function AnimalsPage() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterTypes.length + filterStatuses.length;
+  const activeFilterCount = filterTypes.length + filterStatuses.length + filterStage.length;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterTypes([]); setFilterStatuses([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
@@ -533,10 +537,11 @@ export function AnimalsPage() {
       <FilterDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
-        onClear={() => { setFilterTypes([]); setFilterStatuses([]); resetPage(); }}
+        onClear={() => { setFilterTypes([]); setFilterStatuses([]); setFilterStage([]); resetPage(); }}
       >
         <FilterGroup title="Tipo" options={ANIMAL_TYPES} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(t) => ANIMAL_TYPE_LABELS[t]} />
         <FilterGroup title="Estado" options={ANIMAL_STATUSES} selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} renderLabel={(st) => <StatusLabel status={st} />} />
+        <FilterGroup title="Etapa" options={["GILT"]} selected={filterStage} onChange={(v) => { setFilterStage(v); resetPage(); }} renderLabel={() => "Primerizas (sin servicio)"} />
       </FilterDrawer>
 
       {/* Dialogs */}

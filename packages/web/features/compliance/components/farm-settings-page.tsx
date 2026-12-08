@@ -115,6 +115,9 @@ const GROUPS: { title: string; fields: Field[] }[] = [
       { path: "weaningTaskDays", label: "Programar destete desde (días de lactancia)" },
       { path: "weaningUrgentDays", label: "Destete urgente desde (días)" },
       { path: "idleMotherDays", label: "Avisar madre vacía tras (días)" },
+      { path: "giltServiceAgeDays", label: "Edad de primer servicio de primerizas (días)" },
+      { path: "ironDay", label: "Hierro a lechones al día (0 = no avisar)" },
+      { path: "castrationDay", label: "Castración al día (0 = no avisar)" },
     ],
   },
   {
@@ -126,6 +129,16 @@ const GROUPS: { title: string; fields: Field[] }[] = [
       { path: "maxStayDays.REARING", label: "Estancia máxima en recría (días)" },
       { path: "maxStayDays.GROWING", label: "Estancia máxima en crecimiento (días)" },
       { path: "maxStayDays.FINISHING", label: "Estancia máxima en engorde (días)" },
+      { path: "quarantineDays", label: "Cuarentena de animales comprados (días)" },
+    ],
+  },
+  {
+    title: "Ración de referencia (kg por cabeza al día)",
+    fields: [
+      { path: "rationKgPerDay.NURSERY", label: "Destete", step: "0.05" },
+      { path: "rationKgPerDay.REARING", label: "Recría", step: "0.05" },
+      { path: "rationKgPerDay.GROWING", label: "Crecimiento", step: "0.05" },
+      { path: "rationKgPerDay.FINISHING", label: "Engorde", step: "0.05" },
     ],
   },
   {
@@ -142,6 +155,8 @@ const GROUPS: { title: string; fields: Field[] }[] = [
 
 const FIELDS = GROUPS.flatMap((g) => g.fields);
 
+const PHASES = [["NURSERY", "Destete"], ["REARING", "Recría"], ["GROWING", "Crecimiento"], ["FINISHING", "Engorde"]] as const;
+
 const read = (s: ProductionSettings, path: string) =>
   path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], s) as number;
 
@@ -150,6 +165,7 @@ const toForm = (s: ProductionSettings) => Object.fromEntries(FIELDS.map((f) => [
 function SettingsForm({ farmId, settings, defaults }: { farmId: string; settings: ProductionSettings; defaults: ProductionSettings }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<Record<string, string>>(() => toForm(settings));
+  const [phases, setPhases] = useState(settings.activePhases);
 
   const save = useMutation({
     mutationFn: () => {
@@ -159,7 +175,7 @@ function SettingsForm({ farmId, settings, defaults }: { farmId: string; settings
         if (b) (body[a] as Record<string, number>)[b] = Number(form[f.path]);
         else body[a] = Number(form[f.path]);
       }
-      return saveProductionSettings(farmId, body as unknown as ProductionSettings);
+      return saveProductionSettings(farmId, { ...(body as unknown as ProductionSettings), activePhases: PHASES.map(([p]) => p).filter((p) => phases.includes(p)) });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["production-settings", farmId] });
@@ -192,9 +208,25 @@ function SettingsForm({ farmId, settings, defaults }: { farmId: string; settings
             </div>
           </div>
         ))}
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Fases que usa la granja</p>
+          <div className="flex flex-wrap gap-4">
+            {PHASES.map(([phase, label]) => (
+              <label key={phase} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={phases.includes(phase)}
+                  onChange={(e) => setPhases((list) => (e.target.checked ? [...list, phase] : list.filter((p) => p !== phase)))}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </div>
         <div className="flex gap-2">
-          <Button disabled={save.isPending} onClick={() => save.mutate()}>Guardar parámetros</Button>
-          <Button variant="outline" onClick={() => setForm(toForm(defaults))}>Restaurar estándar</Button>
+          <Button disabled={save.isPending || phases.length === 0} onClick={() => save.mutate()}>Guardar parámetros</Button>
+          <Button variant="outline" onClick={() => { setForm(toForm(defaults)); setPhases(defaults.activePhases); }}>Restaurar estándar</Button>
         </div>
       </CardContent>
     </Card>

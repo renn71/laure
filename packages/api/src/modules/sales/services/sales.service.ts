@@ -516,7 +516,7 @@ export async function dispatchSalesOrder(
   // Los lotes deben ser del pedido (o, si se asignan al despachar, del ambiente del pedido).
   const batches = await prisma.animalBatch.findMany({
     where: { farmId, id: { in: lineAllocations.map((l) => l.batchId) } },
-    select: { id: true, code: true, environmentId: true, status: true, withdrawalUntil: true },
+    select: { id: true, code: true, environmentId: true, status: true, withdrawalUntil: true, quarantineUntil: true },
   });
   if (batches.length !== lineAllocations.length) throw new AppError(400, "Algún lote no existe en la granja", "BATCH_NOT_FOUND");
   const executedAt = new Date(data.executedAt);
@@ -535,6 +535,9 @@ export async function dispatchSalesOrder(
       if (want > left) throw new AppError(400, `Del lote ${b.code} quedan ${left} cabezas por despachar en este pedido`, "DISPATCH_EXCEEDS_LINE");
     }
     // Inocuidad: no se despacha a faena un lote en período de retiro de un medicamento.
+    if (b.quarantineUntil && b.quarantineUntil > executedAt) {
+      throw new AppError(409, `El lote ${b.code} está en cuarentena hasta el ${b.quarantineUntil.toISOString().slice(0, 10)}`, "QUARANTINE_ACTIVE");
+    }
     if (b.withdrawalUntil && b.withdrawalUntil > executedAt) {
       throw new AppError(
         409,

@@ -5,7 +5,7 @@ import { requireAuth } from "../../plugins/require-auth.js";
 import { assertTenant } from "../../core/route-authz.js";
 import { toCsv } from "../../lib/csv.js";
 import { BOLIVIA_DEPARTMENTS, farmCategory } from "../../lib/senasag.js";
-import { mergeProductionSettings, productionSettingsSchema, PRODUCTION_DEFAULTS } from "../../lib/production-settings.js";
+import { diffFromDefaults, mergeProductionSettings, productionSettingsSchema, PRODUCTION_DEFAULTS } from "../../lib/production-settings.js";
 import { getHerdReport, getSanitaryBook, getServiceRegister } from "./reports.service.js";
 
 const text = (max: number) => z.string().trim().max(max).transform((v) => v || null).nullable();
@@ -90,15 +90,7 @@ export const senasagModule: FastifyPluginAsync = async (fastify) => {
     const { farmId } = request.params as { farmId: string };
     if (!(await assertTenant(reply, request.claims!, farmId))) return;
     const merged = mergeProductionSettings(productionSettingsSchema.parse(request.body));
-    const diff: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(merged)) {
-      const def = PRODUCTION_DEFAULTS[key as keyof typeof PRODUCTION_DEFAULTS];
-      if (typeof value === "object") {
-        const changed = Object.entries(value).filter(([k, v]) => v !== (def as Record<string, number>)[k]);
-        if (changed.length) diff[key] = Object.fromEntries(changed);
-      } else if (value !== def) diff[key] = value;
-    }
-    await prisma.farm.update({ where: { id: farmId }, data: { productionSettings: diff as object } });
+    await prisma.farm.update({ where: { id: farmId }, data: { productionSettings: diffFromDefaults(merged) as object } });
     return { settings: merged, defaults: PRODUCTION_DEFAULTS };
   });
 

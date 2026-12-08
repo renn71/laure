@@ -17,7 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { listEnvironments, listBarns, getBarn } from "@/features/infrastructure/lib/api";
 import {
-  ENV_TYPE_LABELS, ENV_TYPES, PEN_STATUS_LABELS,
+  ENV_TYPE_LABELS, PEN_STATUS_LABELS,
   type EnvironmentType, type PenRow,
 } from "@/features/infrastructure/types";
 
@@ -35,6 +35,7 @@ import { PendingWeaningsBanner } from "./pending-weanings-banner";
 import { MonitorNewBatchDialog } from "./monitor-new-batch-dialog";
 import { Barn3D } from "./barn-3d";
 import type { IsoKind, IsoPenInput } from "../lib/iso";
+import { useEnvTypes } from "@/features/compliance/lib/use-env-types";
 
 const BATCH_SECTION_TYPES: EnvironmentType[] = ["NURSERY", "REARING", "GROWING", "FINISHING"];
 
@@ -448,6 +449,7 @@ function BarnFloorPlan({
 type NewBatchTarget = { pen: PenRow; environmentId: string };
 
 export function MonitorPage() {
+  const envTypes = useEnvTypes();
   const [selectedType, setSelectedType] = useState<EnvironmentType>("MATERNITY");
   const [pickedEnvId, setSelectedEnvId] = useState<string | null>(null);
   const [pickedBarnId, setSelectedBarnId] = useState<string | null>(null);
@@ -620,7 +622,7 @@ export function MonitorPage() {
 
       <Tabs value={selectedType} onValueChange={(v) => handleTypeChange(v as EnvironmentType)}>
         <TabsList className="h-8 flex-wrap gap-0.5">
-          {ENV_TYPES.map((t) => (
+          {envTypes.map((t) => (
             <TabsTrigger key={t} value={t} className="text-xs">
               {ENV_TYPE_LABELS[t]}
             </TabsTrigger>

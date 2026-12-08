@@ -32,6 +32,8 @@ export type AnimalRow = {
   updatedAt: string;
   pen: PenRef | null;
   reproductiveCycles?: ReproductiveCycleSummary[];
+  quarantineUntil?: string | null;
+  _count?: { reproductiveCycles: number };
 };
 
 export type LocationHistoryEntry = {

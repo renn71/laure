@@ -38,6 +38,8 @@ export type BatchRow = {
   pen: BatchPen | null;
   motherAnimal: { id: string; earTag: string } | null;
   sourceBatch: { id: string; code: string } | null;
+  quarantineUntil?: string | null;
+  withdrawalUntil?: string | null;
 };
 
 export type BatchWeightRecord = {

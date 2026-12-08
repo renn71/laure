@@ -49,10 +49,10 @@ import {
   type EnvironmentSummary,
   type EnvironmentType,
   ENV_TYPE_LABELS,
-  ENV_TYPES,
 } from "@/features/infrastructure/types";
 import { useInfraData } from "@/features/infrastructure/hooks/use-infra-data";
 import { ConfirmDelete, EnvDialog } from "@/features/infrastructure/components/shared";
+import { useEnvTypes } from "@/features/compliance/lib/use-env-types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -259,6 +259,7 @@ function buildColumns(
 // ── Main View ─────────────────────────────────────────────────────────────────
 
 export function EnvironmentsView() {
+  const envTypes = useEnvTypes();
   const { farmId, isAdmin, loadingMe, me, router, qc } = useInfraData();
 
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -470,7 +471,7 @@ export function EnvironmentsView() {
             <div className="space-y-3">
               <Label className="text-sm font-medium">Tipo de ambiente</Label>
               <div className="space-y-1">
-                {ENV_TYPES.map((type) => (
+                {envTypes.map((type) => (
                   <div key={type}
                     className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
                     onClick={() => {

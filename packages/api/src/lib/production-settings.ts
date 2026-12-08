@@ -17,6 +17,17 @@ export const PRODUCTION_DEFAULTS = {
   idleMotherDays: 7,
   weighEveryDays: 14,
   saleWeightKg: 100,
+  /** Día de vida en que se crea la tarea de hierro / castración de la camada (0 = no se crea). */
+  ironDay: 3,
+  castrationDay: 7,
+  /** Edad desde la cual una primeriza sin servicio genera alerta. */
+  giltServiceAgeDays: 230,
+  /** Cuarentena de lo comprado fuera de la granja (0 = sin cuarentena). */
+  quarantineDays: 30,
+  /** Ración de referencia por cabeza y día según la sección; cada granja la ajusta con su nutricionista. */
+  rationKgPerDay: { NURSERY: 0.6, REARING: 1.4, GROWING: 2.1, FINISHING: 2.9 },
+  /** Fases por las que pasan los lotes en esta granja. */
+  activePhases: ["NURSERY", "REARING", "GROWING", "FINISHING"] as string[],
   /** Estancia máxima por sección, en días. */
   maxStayDays: { NURSERY: 35, REARING: 60, GROWING: 45, FINISHING: 90 },
   targets: {
@@ -40,6 +51,14 @@ export const productionSettingsSchema = z
     idleMotherDays: days(1, 60),
     weighEveryDays: days(1, 90),
     saleWeightKg: z.number().min(20).max(250),
+    ironDay: days(0, 20),
+    castrationDay: days(0, 30),
+    giltServiceAgeDays: days(150, 400),
+    quarantineDays: days(0, 120),
+    rationKgPerDay: z
+      .object({ NURSERY: z.number().min(0).max(10), REARING: z.number().min(0).max(10), GROWING: z.number().min(0).max(10), FINISHING: z.number().min(0).max(10) })
+      .partial(),
+    activePhases: z.array(z.enum(["NURSERY", "REARING", "GROWING", "FINISHING"])).min(1),
     maxStayDays: z.object({ NURSERY: days(7, 200), REARING: days(7, 200), GROWING: days(7, 200), FINISHING: days(7, 250) }).partial(),
     targets: z
       .object({
@@ -64,10 +83,26 @@ export function mergeProductionSettings(stored: unknown): ProductionSettings {
     ...o,
     maxStayDays: { ...PRODUCTION_DEFAULTS.maxStayDays, ...o.maxStayDays },
     targets: { ...PRODUCTION_DEFAULTS.targets, ...o.targets },
+    rationKgPerDay: { ...PRODUCTION_DEFAULTS.rationKgPerDay, ...o.rationKgPerDay },
   };
 }
 
 export async function getProductionSettings(farmId: string): Promise<ProductionSettings> {
   const farm = await prisma.farm.findUnique({ where: { id: farmId }, select: { productionSettings: true } });
   return mergeProductionSettings(farm?.productionSettings);
+}
+
+/** Lo que se guarda en la granja: solo lo que difiere del estándar. */
+export function diffFromDefaults(settings: ProductionSettings): Record<string, unknown> {
+  const diff: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(settings)) {
+    const def = PRODUCTION_DEFAULTS[key as keyof ProductionSettings];
+    if (Array.isArray(value)) {
+      if (JSON.stringify(value) !== JSON.stringify(def)) diff[key] = value;
+    } else if (typeof value === "object") {
+      const changed = Object.entries(value).filter(([k, v]) => v !== (def as Record<string, number>)[k]);
+      if (changed.length) diff[key] = Object.fromEntries(changed);
+    } else if (value !== def) diff[key] = value;
+  }
+  return diff;
 }

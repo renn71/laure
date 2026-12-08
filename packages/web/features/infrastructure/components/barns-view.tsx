@@ -23,9 +23,10 @@ import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
 
 import { deleteBarn, listBarns, listEnvironments } from "@/features/infrastructure/lib/api";
-import { type BarnSummary, type EnvironmentType, ENV_TYPE_LABELS, ENV_TYPES } from "@/features/infrastructure/types";
+import { type BarnSummary, type EnvironmentType, ENV_TYPE_LABELS } from "@/features/infrastructure/types";
 import { useInfraData } from "@/features/infrastructure/hooks/use-infra-data";
 import { BarnDialog, ConfirmDelete } from "@/features/infrastructure/components/shared";
+import { useEnvTypes } from "@/features/compliance/lib/use-env-types";
 
 const TYPE_VARIANT: Record<EnvironmentType, "default" | "secondary" | "destructive" | "outline" | "success"> = {
   MATERNITY: "success", NURSERY: "default", REARING: "secondary", GROWING: "secondary",
@@ -37,6 +38,7 @@ function formatDate(iso: string) {
 }
 
 export function BarnsView() {
+  const envTypes = useEnvTypes();
   const { farmId, isAdmin, loadingMe, me, router, qc } = useInfraData();
 
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -263,7 +265,7 @@ export function BarnsView() {
             <div className="space-y-3">
               <Label className="text-sm font-medium">Tipo de ambiente</Label>
               <div className="space-y-1">
-                {ENV_TYPES.map((type) => (
+                {envTypes.map((type) => (
                   <div key={type} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
                     onClick={() => { setFilterTypes((p) => p.includes(type) ? p.filter((t) => t !== type) : [...p, type]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
                     <Checkbox id={`ft-${type}`} checked={filterTypes.includes(type)}
