@@ -21,6 +21,7 @@ enum EnvironmentType {
   MATERNITY
   NURSERY
   REARING
+  GROWING
   FINISHING
   OTHER
 }
@@ -262,6 +263,22 @@ model Farm {
   /// Plano general de la granja (editor 2D/3D): elementos con posición y tamaño en metros. null = sin plano.
   sitePlan               Json?    @map("site_plan")
 
+  // ── Registro sanitario (SENASAG) y datos fiscales ──
+  senasagCode           String?              @map("senasag_code")
+  senasagExpiresAt      DateTime?            @map("senasag_expires_at")
+  nit                   String?
+  ownerName             String?              @map("owner_name")
+  department            String?
+  address               String?
+  latitude              Float?
+  longitude             Float?
+  vetName               String?              @map("vet_name")
+  vetAccreditation      String?              @map("vet_accreditation")
+  /// Parámetros productivos y metas propios de la granja (ver api/src/lib/production-settings.ts). Solo lo que difiere del estándar.
+  productionSettings    Json?                @map("production_settings")
+  visitorLogs           VisitorLog[]
+  biosecurityLogs       BiosecurityLog[]
+  inventoryLots         InventoryLot[]
   memberships           FarmMembership[]
   roles                 Role[]
   usersHavingActiveFarm User[]               @relation("UserActiveFarm")
@@ -405,6 +422,11 @@ model Animal {
   /// Salida: fecha y motivo (muerte, venta de descarte, descarte).
   exitDate        DateTime?    @map("exit_date")
   exitReason      String?      @map("exit_reason")
+  /// Fin del período de retiro del último tratamiento: antes no se puede vender a faena.
+  withdrawalUntil DateTime?    @map("withdrawal_until")
+  /// Procedencia de un animal comprado (registro de ingreso exigido por SENASAG).
+  originFarmName  String?      @map("origin_farm_name")
+  entryGmaNumber  String?      @map("entry_gma_number")
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
@@ -489,8 +511,9 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
+  passwordResetTokens  PasswordResetToken[]
   memberships          FarmMembership[]
-  activeFarm           Farm?               @relation("UserActiveFarm", fields: [activeFarmId], references: [id], onDelete: SetNull)
+  activeFarm           Farm?                @relation("UserActiveFarm", fields: [activeFarmId], references: [id], onDelete: SetNull)
   observations         Observation[]
   weightRecords        WeightRecord[]
   inventoryMovements   InventoryMovement[]
@@ -498,17 +521,17 @@ model User {
   animalActivityLogs   AnimalActivityLog[]
   batchWeightRecords   BatchWeightRecord[]
   batchActivityLogs    BatchActivityLog[]
-  purchasesCreated     Purchase[]          @relation("PurchaseCreatedBy")
-  warehousesManaged    Warehouse[]         @relation("WarehouseResponsible")
+  purchasesCreated     Purchase[]           @relation("PurchaseCreatedBy")
+  warehousesManaged    Warehouse[]          @relation("WarehouseResponsible")
   warehouseMemberships WarehouseMember[]
-  transfersCreated     InventoryTransfer[] @relation("TransferCreatedBy")
-  transfersReceived    InventoryTransfer[] @relation("TransferReceivedBy")
-  countsCreated        InventoryCount[]    @relation("CountCreatedBy")
-  countsApplied        InventoryCount[]    @relation("CountAppliedBy")
-  expensesCreated      Expense[]           @relation("ExpenseCreatedBy")
-  cashMovementsCreated CashMovement[]      @relation("CashMovementCreatedBy")
-  tasksAssigned        FarmTask[]          @relation("TaskAssignee")
-  tasksCreated         FarmTask[]          @relation("TaskCreator")
+  transfersCreated     InventoryTransfer[]  @relation("TransferCreatedBy")
+  transfersReceived    InventoryTransfer[]  @relation("TransferReceivedBy")
+  countsCreated        InventoryCount[]     @relation("CountCreatedBy")
+  countsApplied        InventoryCount[]     @relation("CountAppliedBy")
+  expensesCreated      Expense[]            @relation("ExpenseCreatedBy")
+  cashMovementsCreated CashMovement[]       @relation("CashMovementCreatedBy")
+  tasksAssigned        FarmTask[]           @relation("TaskAssignee")
+  tasksCreated         FarmTask[]           @relation("TaskCreator")
   deviceTokens         DeviceToken[]
   notificationLogs     NotificationLog[]
 
@@ -617,6 +640,8 @@ model InventoryItem {
   countLines    InventoryCountLine[]
 
   tasks FarmTask[]
+
+  lots InventoryLot[]
 
   @@index([farmId])
   @@index([farmId, category])
@@ -964,6 +989,11 @@ model AnimalBatch {
   closeReason        String?          @map("close_reason")
   closedAt           DateTime?        @map("closed_at")
   notes              String?
+  /// Procedencia de un lote comprado (registro de ingreso exigido por SENASAG).
+  originFarmName     String?          @map("origin_farm_name")
+  originSenasagCode  String?          @map("origin_senasag_code")
+  originDepartment   String?          @map("origin_department")
+  entryGmaNumber     String?          @map("entry_gma_number")
   createdAt          DateTime         @default(now()) @map("created_at")
   updatedAt          DateTime         @updatedAt @map("updated_at")
 
@@ -2196,4 +2226,98 @@ model AccountingPeriod {
 
   @@unique([farmId, year, month])
   @@map("accounting_periods")
+}
+
+// ─── BIOSEGURIDAD ────────────────────────────────────────────────────────────
+
+/// Bitácora de ingreso de personas y vehículos (REGENSA, infraestructura y bioseguridad).
+model VisitorLog {
+  id             String    @id @default(cuid())
+  farmId         String    @map("farm_id")
+  visitorName    String    @map("visitor_name")
+  documentId     String?   @map("document_id")
+  company        String?
+  vehiclePlate   String?   @map("vehicle_plate")
+  purpose        String
+  /// Último contacto con otros cerdos (para evaluar el vacío sanitario).
+  lastPigContact DateTime? @map("last_pig_contact")
+  disinfected    Boolean   @default(false)
+  enteredAt      DateTime  @default(now()) @map("entered_at")
+  exitedAt       DateTime? @map("exited_at")
+  notes          String?
+  userId         String?   @map("user_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, enteredAt])
+  @@map("visitor_logs")
+}
+
+enum BiosecurityLogType {
+  CLEANING_DISINFECTION
+  PEST_CONTROL
+  CARCASS_DISPOSAL
+  WASTE_MANAGEMENT
+  DISEASE_SUSPICION
+}
+
+model BiosecurityLog {
+  id          String             @id @default(cuid())
+  farmId      String             @map("farm_id")
+  type        BiosecurityLogType
+  occurredAt  DateTime           @map("occurred_at")
+  /// Zona, galpón o corral al que se refiere.
+  area        String?
+  /// Producto usado (desinfectante, raticida) o método (fosa, compostaje, incineración).
+  method      String?
+  quantity    String?
+  responsible String?
+  description String?
+  /// Solo sospechas de enfermedad: cuándo se avisó a SENASAG.
+  notifiedAt  DateTime?          @map("notified_at")
+  userId      String?            @map("user_id")
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, type, occurredAt])
+  @@map("biosecurity_logs")
+}
+
+// ─── VENCIMIENTO DE INSUMOS ──────────────────────────────────────────────────
+
+/// Lote de fabricante de un medicamento o insumo, para avisar antes de que venza. No lleva stock propio.
+model InventoryLot {
+  id        String    @id @default(cuid())
+  farmId    String    @map("farm_id")
+  itemId    String    @map("item_id")
+  lotNumber String    @map("lot_number")
+  expiresAt DateTime  @map("expires_at")
+  /// Marcado cuando el lote se terminó o se desechó.
+  closedAt  DateTime? @map("closed_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  farm Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  item InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, expiresAt])
+  @@map("inventory_lots")
+}
+
+// ─── RECUPERACIÓN DE CONTRASEÑA ──────────────────────────────────────────────
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  /// SHA-256 del token: el valor real solo viaja en el correo.
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
