@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useAccess } from "@/features/access/hooks/use-access";
+import { PageTabs } from "@/components/page-tabs";
 import {
   downloadFarmCsv,
   getProductionSettings,
@@ -277,14 +278,20 @@ export function FarmSettingsPage() {
   const production = useQuery({ queryKey: ["production-settings", farmId], queryFn: () => getProductionSettings(farmId), enabled: !!farmId });
 
   return (
-    <div className="space-y-4">
-      {profile.data ? <ProfileForm farmId={farmId} profile={profile.data} /> : <Skeleton className="h-64 w-full" />}
-      {production.data ? (
-        <SettingsForm farmId={farmId} settings={production.data.settings} defaults={production.data.defaults} />
-      ) : (
-        <Skeleton className="h-64 w-full" />
-      )}
-      {isAdmin && farmId && <ExportCard farmId={farmId} />}
-    </div>
+    <PageTabs
+      tabs={[
+        { value: "datos", label: "Datos de la granja", content: profile.data ? <ProfileForm farmId={farmId} profile={profile.data} /> : <Skeleton className="h-64 w-full" /> },
+        {
+          value: "parametros",
+          label: "Parámetros y metas",
+          content: production.data ? (
+            <SettingsForm farmId={farmId} settings={production.data.settings} defaults={production.data.defaults} />
+          ) : (
+            <Skeleton className="h-64 w-full" />
+          ),
+        },
+        { value: "exportar", label: "Tus datos", hidden: !isAdmin || !farmId, content: <ExportCard farmId={farmId} /> },
+      ]}
+    />
   );
 }

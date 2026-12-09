@@ -17,7 +17,8 @@ type RationRow = {
   deviationPct: number | null;
 };
 
-export function RationCard() {
+/** `showEmpty`: dentro de una pestaña, muestra la tarjeta aunque todavía no haya datos. */
+export function RationCard({ showEmpty }: { showEmpty?: boolean } = {}) {
   const featureOn = useAccess().isOn("ration");
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
@@ -27,7 +28,7 @@ export function RationCard() {
     enabled: !!farmId,
   });
   if (!featureOn) return null;
-  if (data.length === 0) return null;
+  if (data.length === 0 && !showEmpty) return null;
 
   return (
     <Card>
@@ -38,6 +39,7 @@ export function RationCard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {data.length === 0 ? <p className="text-sm text-muted-foreground">Sin lotes activos con consumo registrado en los últimos 7 días.</p> : (
         <ul className="divide-y rounded-lg border">
           {data.map((r) => (
             <li key={r.batchId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -58,6 +60,7 @@ export function RationCard() {
             </li>
           ))}
         </ul>
+        )}
       </CardContent>
     </Card>
   );

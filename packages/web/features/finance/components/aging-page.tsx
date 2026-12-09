@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTabs } from "@/components/page-tabs";
 import { PageHeader, StatGrid, StatTile, StatusBadge, type Tone } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -137,44 +138,11 @@ export function ReceivablesAgingPage() {
 
       {data ? <AgingSummary totals={data.totals} /> : null}
 
-      {data && data.byCustomer.length > 0 ? (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Saldo por cliente</CardTitle></CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead className="text-right">Pendiente</TableHead>
-                  <TableHead className="text-right">Vencido</TableHead>
-                  <TableHead className="w-32" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.byCustomer.map((c) => (
-                  <TableRow key={c.customerId}>
-                    <TableCell className="font-medium">{c.customerName}</TableCell>
-                    <TableCell className="text-right tabular-nums">{bob(c.pendingBob)}</TableCell>
-                    <TableCell className="text-right tabular-nums text-destructive">{bob(c.overdueBob)}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setStatementFor({ id: c.customerId, name: c.customerName })}
-                      >
-                        <FileText className="size-3.5" />
-                        Estado
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {isLoading ? (
+      <PageTabs
+        tabs={[
+          {
+            value: "cuotas", label: "Por cuota", count: data?.rows.length,
+            content: isLoading ? (
         <LoadingTable />
       ) : !data || data.rows.length === 0 ? (
         <SimpleEmpty title="Sin cobranzas pendientes" description="Todas las cuotas de venta están cobradas." />
@@ -203,7 +171,49 @@ export function ReceivablesAgingPage() {
             ))}
           </TableBody>
         </Table>
-      )}
+      ),
+          },
+          {
+            value: "clientes", label: "Por cliente", count: data?.byCustomer.length, hidden: !data || data.byCustomer.length === 0,
+            content: (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Saldo por cliente</CardTitle></CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead className="text-right">Pendiente</TableHead>
+                  <TableHead className="text-right">Vencido</TableHead>
+                  <TableHead className="w-32" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(data?.byCustomer ?? []).map((c) => (
+                  <TableRow key={c.customerId}>
+                    <TableCell className="font-medium">{c.customerName}</TableCell>
+                    <TableCell className="text-right tabular-nums">{bob(c.pendingBob)}</TableCell>
+                    <TableCell className="text-right tabular-nums text-destructive">{bob(c.overdueBob)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setStatementFor({ id: c.customerId, name: c.customerName })}
+                      >
+                        <FileText className="size-3.5" />
+                        Estado
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+            ),
+          },
+        ]}
+      />
 
       <Dialog open={Boolean(statementFor)} onOpenChange={(v) => !v && setStatementFor(null)}>
         <DialogContent className="max-h-[85vh] sm:max-w-3xl overflow-y-auto">

@@ -17,7 +17,7 @@ import { AttachPhotoButton } from "@/components/attach-photo-button";
 import { PhotoThumbs } from "@/components/photo-thumbs";
 import { TreatmentPlansCard } from "@/features/medicine/components/treatment-plans-card";
 import { listTreatmentPlans } from "@/features/medicine/lib/api";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/page-tabs";
 import type { MeResponse } from "@/features/auth/types";
 import { ANIMAL_TYPE_LABELS } from "@/features/animals/types";
 
@@ -128,25 +128,9 @@ export default function TreatmentHistoryPage() {
         description="Medicamentos aplicados a animales y lotes, con envase usado, diagnóstico y responsable"
       />
 
-      <Tabs defaultValue="applied" className="gap-4">
-      {showPlans && (
-        <TabsList className="h-auto flex-wrap">
-          <TabsTrigger value="applied">
-            Aplicados
-            {data && <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[10px] font-medium tabular-nums text-muted-foreground">{rows.length}</span>}
-          </TabsTrigger>
-          <TabsTrigger value="plans">
-            Programados
-            {activePlans > 0 && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 text-[10px] font-medium tabular-nums text-amber-700 dark:text-amber-400">{activePlans}</span>}
-          </TabsTrigger>
-        </TabsList>
-      )}
-      {showPlans && (
-        <TabsContent value="plans">
-          <TreatmentPlansCard />
-        </TabsContent>
-      )}
-      <TabsContent value="applied" className="flex flex-col gap-4">
+      <PageTabs
+        tabs={[
+          { value: "aplicados", label: "Aplicados", count: data ? rows.length : undefined, content: <>
       <Toolbar className="flex-wrap">
         <div className="flex items-center gap-2">
           <Label className="text-xs text-muted-foreground">Desde</Label>
@@ -239,8 +223,10 @@ export default function TreatmentHistoryPage() {
           </DataSurface>
         </>
       )}
-      </TabsContent>
-      </Tabs>
+          </> },
+          { value: "programados", label: "Programados", count: activePlans, tone: "warning", hidden: !showPlans, content: <TreatmentPlansCard /> },
+        ]}
+      />
     </Page>
   );
 }

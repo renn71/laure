@@ -1,5 +1,9 @@
 ﻿"use client";
 
+import { PageTabs } from "@/components/page-tabs";
+import { RationCard } from "./ration-card";
+import { useAccess } from "@/features/access/hooks/use-access";
+
 import { LoginRedirect } from "@/components/login-redirect";
 import { Callout, PageHeader } from "@/components/ds";
 import { Fragment, useMemo, useState } from "react";
@@ -302,6 +306,7 @@ function ProjectionTable({ farmId }: { farmId: string }) {
 // ���� Main page ����������������������������������������������������������������������������������������������������������������������������������
 
 export function FoodPage() {
+  const { isOn } = useAccess();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
 
@@ -312,7 +317,6 @@ export function FoodPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"bags" | "projection">("bags");
   const [warehouseFilter, setWarehouseFilter] = useState(ALL_WAREHOUSES);
   const { warehouses } = useWarehouses(farmId);
   const multiWarehouse = warehouses.filter((w) => w.isActive).length > 1;
@@ -392,21 +396,9 @@ export function FoodPage() {
         description={<>Bolsas de alimento, consumo diario y proyección · {activeCount} activas</>}
       />
 
-      {/* Tabs */}
-      <div className="flex gap-1 border-b">
-        {(["bags", "projection"] as const).map((t) => (
-          <button key={t}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${tab === t ? "border-b-2 border-primary text-primary" : "text-muted-foreground hover:text-foreground"}`}
-            onClick={() => setTab(t)}>
-            {t === "bags" ? "Bolsas" : "Proyección de stock"}
-          </button>
-        ))}
-      </div>
-
-      {tab === "projection" ? (
-        <ProjectionTable farmId={farmId} />
-      ) : (
-        <>
+      <PageTabs
+        tabs={[
+          { value: "bolsas", label: "Bolsas", content: <>
           {/* Toolbar */}
           <div className="flex items-center gap-2">
             <div className="relative flex-1 max-w-sm">
@@ -488,8 +480,11 @@ export function FoodPage() {
               onPageSizeChange={(s) => { setPagination({ pageIndex: 0, pageSize: s }); setExpandedId(null); }}
             />
           )}
-        </>
-      )}
+          </> },
+          { value: "proyeccion", label: "Proyección de stock", content: <ProjectionTable farmId={farmId} /> },
+          { value: "racion", label: "Ración esperada y real", hidden: !isOn("ration"), content: <RationCard showEmpty /> },
+        ]}
+      />
 
       {/* Filter drawer */}
       <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">

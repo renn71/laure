@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTabs } from "@/components/page-tabs";
 import { PageHeader, StatusBadge, type Tone } from "@/components/ds";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Heart, Plus } from "lucide-react";
@@ -167,28 +168,26 @@ export default function VerracosPage() {
           <Button variant="outline" size="sm" onClick={() => setShowCreate(true)}>Registrar primero</Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
-          {alive.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-xs font-medium text-muted-foreground">
-                Activos <span className="tabular-nums">({alive.length})</span>
-              </h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {alive.map((b) => <BoarCard key={b.id} boar={b} />)}
-              </div>
-            </section>
-          )}
-          {inactive.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-xs font-medium text-muted-foreground">
-                Inactivos / histórico <span className="tabular-nums">({inactive.length})</span>
-              </h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {inactive.map((b) => <BoarCard key={b.id} boar={b} />)}
-              </div>
-            </section>
-          )}
-        </div>
+        <PageTabs
+          tabs={[
+            {
+              value: "activos", label: "Activos", count: alive.length,
+              content: alive.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Sin verracos activos.</p> : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {alive.map((b) => <BoarCard key={b.id} boar={b} />)}
+                </div>
+              ),
+            },
+            {
+              value: "historico", label: "Inactivos / histórico", count: inactive.length, hidden: inactive.length === 0,
+              content: (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {inactive.map((b) => <BoarCard key={b.id} boar={b} />)}
+                </div>
+              ),
+            },
+          ]}
+        />
       )}
 
       {showCreate && <CreateBoarDialog farmId={farmId} onClose={() => setShowCreate(false)} />}
