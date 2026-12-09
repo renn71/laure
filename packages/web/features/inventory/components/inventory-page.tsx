@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { StockSectionTabs } from "./stock-section-tabs";
 import { LoginRedirect } from "@/components/login-redirect";
 import {
   Callout, ClearFiltersButton, DataSurface, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField,
@@ -322,6 +323,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
         actions={<>{isAdmin && <CreateItemDialog farmId={farmId} />}</>}
       />
 
+      <StockSectionTabs category={category}>
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por nombre o notas…" />
         <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
@@ -391,6 +393,8 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
           onPageSizeChange={(s) => { setPagination({ pageIndex: 0, pageSize: s }); setExpandedId(null); }}
         />
       )}
+
+      </StockSectionTabs>
 
       <FilterDrawer
         open={drawerOpen}

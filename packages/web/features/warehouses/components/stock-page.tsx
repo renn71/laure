@@ -21,8 +21,7 @@ import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { listInventory } from "@/features/inventory/lib/api";
 import { AddMovementDialog } from "@/features/inventory/components/add-movement-dialog";
 import { CreateItemDialog } from "@/features/inventory/components/create-item-dialog";
-import { ExpiryLotsCard } from "@/features/compliance/components/expiry-lots-card";
-import { ReorderCard } from "@/features/medicine/components/reorder-card";
+import { StockSectionTabs } from "@/features/inventory/components/stock-section-tabs";
 import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, type InventoryCategory, type InventoryItem } from "@/features/inventory/types";
 import { useInventoryContext, useWarehouses } from "../hooks/use-warehouses";
 import { getValuation } from "../lib/api";
@@ -165,6 +164,7 @@ export function StockPage() {
           {canManage && <CreateItemDialog farmId={farmId} />}</>}
       />
 
+      <StockSectionTabs>
       {canSeeValue && valuation && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-lg border p-3">
@@ -276,6 +276,8 @@ export function StockPage() {
         </>
       )}
 
+      </StockSectionTabs>
+
       {movementItem && (
         <AddMovementDialog
           farmId={farmId}
@@ -295,8 +297,6 @@ export function StockPage() {
           onOpenChange={(v) => { if (!v) setTransfer(null); }}
         />
       )}
-      <ReorderCard />
-      <ExpiryLotsCard />
     </div>
   );
 }

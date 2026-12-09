@@ -196,6 +196,8 @@ async function simulateFarm(plan: FarmPlan) {
     await api("admin", "PATCH", "/features", { offModules: ["accounting", "biosecurity"], off: FEATURES.filter((f) => !f.basic).map((f) => f.key) });
   }
   invalidateFarmFeatures(farmId);
+  // El alimento descuenta stock al consumirse (con "solo bolsas" el stock del insumo nunca baja).
+  if (!plan.simple) await api("admin", "PATCH", "/inventory-settings", { foodStockMode: "DEDUCT_ON_CONSUMPTION" });
 
   // ── Catálogo ───────────────────────────────────────────────────────────────
   const supplier = async (name: string, supplierType: string, extra: object = {}) =>
@@ -301,7 +303,7 @@ async function simulateFarm(plan: FarmPlan) {
   async function buyFeed(keys: string[], when: "auto" | "monthly") {
     const lines = keys.map((k) => {
       const it = items[k];
-      const kg = it.bagKg! * (plan.simple ? 15 : it.bagKg! >= 500 ? 14 : 60);
+      const kg = it.bagKg! * (plan.simple ? 15 : it.bagKg! >= 500 ? 10 : 40);
       return { itemId: it.id, description: it.name, quantity: kg, unit: "kg", unitCostBob: r2(it.cost * between(0.97, 1.05)), bagWeightKg: it.bagKg };
     });
     const credit = !plan.simple;
@@ -647,7 +649,7 @@ async function simulateFarm(plan: FarmPlan) {
       if (b.stage !== "FINISHING" || chance(0.5)) {
         await api("caretaker", "POST", `/batches/${b.id}/weights`, { avgWeightKg: b.weight, quantity: Math.min(b.head, int(5, 10)), recordedAt: iso() });
       }
-      await feed(FEED_KEY[b.stage], b.head * INTAKE[b.stage] * 7 * between(0.92, 1.08), { batchId: b.id, penId: b.pen?.id });
+      await feed(b.stage === "NURSERY" && b.ageDays < 38 ? "PRE" : FEED_KEY[b.stage], b.head * INTAKE[b.stage] * 7 * between(0.92, 1.08), { batchId: b.id, penId: b.pen?.id });
       // Bajas.
       const pDeath = b.stage === "NURSERY" ? 0.12 : 0.05;
       if (chance(pDeath) && b.head > 3) {
@@ -916,8 +918,14 @@ async function simulateFarm(plan: FarmPlan) {
     await restockMeds();
     // Semen: pedido que se recibe a la semana.
     await orderSemen();
-    // Alimento del mes a crédito.
-    await buyFeed(["GES", "LAC", "PRE", "INI", "CRE", "ENG"], "monthly");
+    // Alimento del mes a crédito: lo que no alcanza para unas tres semanas.
+    const low: string[] = [];
+    for (const k of ["GES", "LAC", "PRE", "INI", "CRE", "ENG"]) {
+      await refreshBags(k);
+      const left = bags[k].reduce((sum, b) => sum + b.left, 0);
+      if (left < items[k].bagKg! * (items[k].bagKg! >= 500 ? 6 : 25)) low.push(k);
+    }
+    if (low.length) await buyFeed(low, "monthly");
   }
 
   async function restockMeds() {

@@ -9,14 +9,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuth } from "@/hooks/use-auth";
 import { listReorder } from "../lib/api";
 
-export function ReorderCard({ category }: { category?: string }) {
+/** `showEmpty`: dentro de una pestaña, muestra la tarjeta aunque no haya nada que comprar. */
+export function ReorderCard({ category, showEmpty }: { category?: string; showEmpty?: boolean }) {
   const featureOn = useAccess().isOn("reorder");
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { data = [] } = useQuery({ queryKey: ["inventory", farmId, "reorder"], queryFn: () => listReorder(farmId), enabled: !!farmId });
   const rows = data.filter((r) => !category || r.category === category);
   if (!featureOn) return null;
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && !showEmpty) return null;
 
   return (
     <Card>
@@ -30,6 +31,7 @@ export function ReorderCard({ category }: { category?: string }) {
         </Button>
       </CardHeader>
       <CardContent>
+        {rows.length === 0 ? <p className="text-sm text-muted-foreground">Nada por ahora: todo está sobre el mínimo y alcanza para más de 14 días.</p> : (
         <ul className="divide-y rounded-lg border">
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -44,6 +46,7 @@ export function ReorderCard({ category }: { category?: string }) {
             </li>
           ))}
         </ul>
+        )}
       </CardContent>
     </Card>
   );
