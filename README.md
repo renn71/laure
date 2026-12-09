@@ -43,6 +43,16 @@ Estructura con [pnpm workspaces](https://pnpm.io/workspaces):
    pnpm db:seed
    ```
 
+   `pnpm db:seed` carga la base (planes, usuarios, granjas, instalaciones, almacenes y cajas) y después simula **14 meses de historia** llamando a la API real: servicios, partos, destetes, lotes, pesajes, alimento, sanidad, compras, ventas, cobros, gastos, bioseguridad, tareas y alertas. Tarda un par de minutos. Para generarla de nuevo: `pnpm db:seed:reset` (borra solo la historia de las granjas de demostración).
+
+   | Usuario | Clave | Para probar |
+   |---|---|---|
+   | `admin@farm.local` | `farmAdmin12345` | Granja San Isidro: completa, 24 madres, todos los módulos |
+   | `caretaker@`, `vet@`, `security@`, `warehouse@farm.local` | `user12345` | La misma granja con otros roles |
+   | `rosa@farm.local` | `farmAdmin12345` | Granja Doña Rosa: chica, con "Solo lo básico" y venta simple |
+   | `nueva@farm.local` | `farmAdmin12345` | Granja Nueva Esperanza: vacía, para ver "Primeros pasos" |
+   | `super@greeet.local` | `admin12345` | Plataforma (superadmin) |
+
    Si Prisma muestra **P3006** y un error tipo `syntax error at or near "﻿"`, suele ser un **UTF-8 BOM** al inicio de `prisma/migrations/**/migration.sql`: guardalo como **UTF-8 sin BOM**.
 
 4. **`packages/api`**: copiá **`.env.example`** → **`.env`**. Poné el mismo **`DATABASE_URL`** que en `packages/database` si lo usás ahí; Prisma **solo** lee el `.env` de **`packages/database`** al correr `pnpm db:*`.

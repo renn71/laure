@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "start:prod": "tsx src/server.ts",
     "lint": "echo \"sin lint configurado\"",
+    "seed:demo": "tsx scripts/seed-demo.ts",
     "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
