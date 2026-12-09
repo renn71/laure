@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,6 +24,7 @@ const EMPTY_VISITOR = { visitorName: "", documentId: "", company: "", vehiclePla
 function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
   const qc = useQueryClient();
   const [v, setV] = useState(EMPTY_VISITOR);
+  const [open, setOpen] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["visitors", farmId] });
   const { data = [] } = useQuery({ queryKey: ["visitors", farmId], queryFn: () => listVisitors(farmId), enabled: !!farmId });
 
@@ -32,6 +34,7 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
       if (r.warning) toast.warning(r.warning, { duration: 10000 });
       else toast.success("Ingreso registrado");
       setV(EMPTY_VISITOR);
+      setOpen(false);
       refresh();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -48,33 +51,39 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
   return (
     <div className="space-y-4">
       {canRecord && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Registrar ingreso</CardTitle>
-            <CardDescription>Personas y vehículos que entran con animales, alimento u otros.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {field("visitorName", "Nombre *")}
-              {field("purpose", "Motivo *")}
-              {field("documentId", "Carnet")}
-              {field("company", "Empresa")}
-              {field("vehiclePlate", "Placa del vehículo")}
-              <div className="space-y-1.5">
-                <Label>Último contacto con cerdos</Label>
-                <Input type="datetime-local" value={v.lastPigContact} onChange={(e) => setV({ ...v, lastPigContact: e.target.value })} />
-              </div>
+        <div className="flex justify-end">
+          <Button onClick={() => setOpen(true)}>Registrar ingreso</Button>
+        </div>
+      )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Registrar ingreso</DialogTitle>
+            <DialogDescription>Personas y vehículos que entran con animales, alimento u otros.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {field("visitorName", "Nombre *")}
+            {field("purpose", "Motivo *")}
+            {field("documentId", "Carnet")}
+            {field("company", "Empresa")}
+            {field("vehiclePlate", "Placa del vehículo")}
+            <div className="space-y-1.5">
+              <Label>Último contacto con cerdos</Label>
+              <Input type="datetime-local" value={v.lastPigContact} onChange={(e) => setV({ ...v, lastPigContact: e.target.value })} />
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-primary" checked={v.disinfected} onChange={(e) => setV({ ...v, disinfected: e.target.checked })} />
-              Pasó desinfección
-            </label>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-primary" checked={v.disinfected} onChange={(e) => setV({ ...v, disinfected: e.target.checked })} />
+            Pasó desinfección
+          </label>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button disabled={add.isPending || v.visitorName.trim().length < 2 || v.purpose.trim().length < 2} onClick={() => add.mutate()}>
               Registrar ingreso
             </Button>
-          </CardContent>
-        </Card>
-      )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Card>
         <CardContent className="overflow-x-auto pt-4">
           <Table>
@@ -119,6 +128,7 @@ const EMPTY_LOG = { type: "CLEANING_DISINFECTION" as LogType, area: "", method: 
 function Logs({ farmId, canRecord, canDelete }: { farmId: string; canRecord: boolean; canDelete: boolean }) {
   const qc = useQueryClient();
   const [f, setF] = useState(EMPTY_LOG);
+  const [open, setOpen] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["biosecurity-logs", farmId] });
   const { data = [] } = useQuery({ queryKey: ["biosecurity-logs", farmId], queryFn: () => listLogs(farmId), enabled: !!farmId });
   const onError = (e: Error) => toast.error(e.message);
@@ -127,6 +137,7 @@ function Logs({ farmId, canRecord, canDelete }: { farmId: string; canRecord: boo
     onSuccess: () => {
       toast.success("Registrado");
       setF({ ...EMPTY_LOG, type: f.type });
+      setOpen(false);
       refresh();
     },
     onError,
@@ -144,36 +155,44 @@ function Logs({ farmId, canRecord, canDelete }: { farmId: string; canRecord: boo
   return (
     <div className="space-y-4">
       {canRecord && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Registrar actividad</CardTitle>
-            {f.type === "DISEASE_SUSPICION" && (
-              <CardDescription>Las enfermedades de notificación obligatoria deben avisarse a SENASAG de inmediato.</CardDescription>
-            )}
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label>Tipo</Label>
-                <Select value={f.type} onValueChange={(t) => setF({ ...f, type: t as LogType })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(LOG_TYPES).map(([k, label]) => (
-                      <SelectItem key={k} value={k}>{label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {field("area", "Zona o galpón")}
-              {field("method", "Producto o método")}
-              {field("quantity", "Cantidad")}
-              {field("responsible", "Responsable")}
-              {field("description", "Detalle")}
-            </div>
-            <Button disabled={add.isPending} onClick={() => add.mutate()}>Guardar</Button>
-          </CardContent>
-        </Card>
+        <div className="flex justify-end">
+          <Button onClick={() => setOpen(true)}>Registrar actividad</Button>
+        </div>
       )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Registrar actividad</DialogTitle>
+            <DialogDescription>
+              {f.type === "DISEASE_SUSPICION"
+                ? "Las enfermedades de notificación obligatoria deben avisarse a SENASAG de inmediato."
+                : "Limpieza, desinfección, control de plagas y demás tareas de bioseguridad."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Tipo</Label>
+              <Select value={f.type} onValueChange={(t) => setF({ ...f, type: t as LogType })}>
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(LOG_TYPES).map(([k, label]) => (
+                    <SelectItem key={k} value={k}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {field("area", "Zona o galpón")}
+            {field("method", "Producto o método")}
+            {field("quantity", "Cantidad")}
+            {field("responsible", "Responsable")}
+            {field("description", "Detalle")}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button disabled={add.isPending} onClick={() => add.mutate()}>Guardar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Card>
         <CardContent className="overflow-x-auto pt-4">
           <Table>

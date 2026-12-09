@@ -9,7 +9,6 @@ import { DataSurface } from "@/components/ds/surface";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -37,6 +36,7 @@ export function QuickSalePage() {
   const farmId = user?.activeFarmId ?? "";
   const qc = useQueryClient();
   const [f, setF] = useState(EMPTY);
+  const [open, setOpen] = useState(false);
   const [voiding, setVoiding] = useState<{ id: string; reason: string } | null>(null);
   const set = (patch: Partial<typeof EMPTY>) => setF((prev) => ({ ...prev, ...patch }));
 
@@ -86,6 +86,7 @@ export function QuickSalePage() {
     onSuccess: async () => {
       toast.success(f.paid ? "Venta registrada y cobrada" : "Venta registrada; queda en cuentas por cobrar");
       setF({ ...EMPTY, date: f.date });
+      setOpen(false);
       await refresh();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -103,15 +104,23 @@ export function QuickSalePage() {
 
   return (
     <Page>
-      <PageHeader title="Venta simple" description="Cuántos, de qué lote, a qué precio y si ya cobraste. Queda en caja, márgenes y cuentas por cobrar." />
+      <PageHeader
+        title="Venta simple"
+        description="Cuántos, de qué lote, a qué precio y si ya cobraste. Queda en caja, márgenes y cuentas por cobrar."
+        actions={
+          <Can permission="sales.create">
+            <Button onClick={() => setOpen(true)}>Nueva venta</Button>
+          </Can>
+        }
+      />
 
-      <Can permission="sales.create">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Nueva venta</CardTitle>
-            <CardDescription>El costo del lote se calcula solo para mostrar el margen.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Nueva venta</DialogTitle>
+            <DialogDescription>El costo del lote se calcula solo para mostrar el margen.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label>Lote</Label>
@@ -217,11 +226,14 @@ export function QuickSalePage() {
                 Total: <span className="text-lg font-semibold tabular-nums">{bob(total)}</span>
                 {batch && heads > batch.currentQuantity && <span className="ml-2 text-xs text-destructive">El lote tiene {batch.currentQuantity} cabezas</span>}
               </p>
-              <Button disabled={!valid || !!blocked || save.isPending} onClick={() => save.mutate()}>Registrar venta</Button>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+                <Button disabled={!valid || !!blocked || save.isPending} onClick={() => save.mutate()}>Registrar venta</Button>
+              </div>
             </div>
-          </CardContent>
-        </Card>
-      </Can>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <DataSurface>
         <Table>
