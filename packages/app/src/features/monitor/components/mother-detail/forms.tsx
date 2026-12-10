@@ -6,6 +6,8 @@ import { Text } from '@/components/ui/text';
 import { Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/features/observations/types';
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
+import { PhotoCapture } from '@/features/observations/components/photo-capture';
+import { isFeatureOn } from '@/features/auth';
 import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
 import { listBoars, listFoodBags, listMedicineInventory, listMothers } from '../../lib/api';
 import type { AnimalRow, BajaReason, MortalityCause, BoarRow, FoodBag, MedicineItem, PenRow, PregnancyCheckMethod, ReproLossType, ServiceType } from '../../types';
@@ -113,6 +115,13 @@ export function MoveForm({
   );
 }
 
+/** Fecha en que termina el retiro si el tratamiento se aplica hoy. */
+function withdrawalEnd(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString('es-BO');
+}
+
 // ── Treatment form ────────────────────────────────────────────────────────────
 
 export function TreatmentForm({
@@ -122,7 +131,7 @@ export function TreatmentForm({
   token: string;
   animalId: string;
   submitting: boolean;
-  onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) => void;
+  onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) => void;
   onCancel: () => void;
 }) {
   const wh = useTreatmentWarehouse(token, farmId);
@@ -132,6 +141,8 @@ export function TreatmentForm({
   const [qty, setQty] = useState('1');
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const selected = medicines.find((m) => m.id === selectedId);
 
   // El stock mostrado es el del almacén del que se descontará (espera al contexto de inventario).
   useEffect(() => {
@@ -169,11 +180,17 @@ export function TreatmentForm({
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
           <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} className="font-mono" />
+          {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
+            <Text style={[s.fieldHint, { color: '#b45309' }]}>
+              Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
+            </Text>
+          ) : null}
           <Text style={s.fieldLabel}>Diagnóstico (opcional)</Text>
           <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Parvovirus, vitaminas…" editable={!submitting} className="font-mono" />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
-          <FormActions onCancel={onCancel} onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId)} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))} />
+          {isFeatureOn('photos') ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
+          <FormActions onCancel={onCancel} onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo)} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))} />
         </>
       )}
       {medicines.length === 0 && !loading && (
@@ -501,9 +518,11 @@ export function PartoForm({
 // ── Destete form ──────────────────────────────────────────────────────────────
 
 export function DesteteForm({
-  bornAlive, fosteredIn: fosteredInCount, fosteredOut: fosteredOutCount, actualFarrowDate, avgBirthWeightKg, submitting, onSave, onCancel,
+  bornAlive, fosteredIn: fosteredInCount, fosteredOut: fosteredOutCount, actualFarrowDate, avgBirthWeightKg, preWeaningDeaths, submitting, onSave, onCancel,
 }: {
   bornAlive: number | null;
+  /** Muertos ya registrados durante la lactancia (con «Murió un lechón»). */
+  preWeaningDeaths?: number | null;
   fosteredIn?: number | null;
   fosteredOut?: number | null;
   actualFarrowDate?: string | null;
@@ -514,9 +533,9 @@ export function DesteteForm({
 }) {
   const [date, setDate] = useState(todayDisplay());
   const [qty, setQty] = useState(
-    bornAlive != null ? String(Math.max(bornAlive + (fosteredInCount ?? 0) - (fosteredOutCount ?? 0), 0)) : '',
+    bornAlive != null ? String(Math.max(bornAlive + (fosteredInCount ?? 0) - (fosteredOutCount ?? 0) - (preWeaningDeaths ?? 0), 0)) : '',
   );
-  const [deaths, setDeaths] = useState('');
+  const [deaths, setDeaths] = useState(preWeaningDeaths ? String(preWeaningDeaths) : '');
   const [avgWeightKg, setAvgWeightKg] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -600,6 +619,48 @@ export function LossForm({
         submitting={submitting}
         disabled={type == null}
         saveLabel="Registrar pérdida"
+      />
+    </View>
+  );
+}
+
+// ── Piglet death form (muerte en lactancia) ───────────────────────────────────
+
+export function PigletDeathForm({
+  available, alreadyDead, submitting, onSave, onCancel,
+}: {
+  /** Lechones vivos que le quedan a la camada. */
+  available: number;
+  alreadyDead: number;
+  submitting: boolean;
+  onSave: (count: string) => void;
+  onCancel: () => void;
+}) {
+  const [count, setCount] = useState('1');
+  const qty = parseInt(count);
+  const valid = !isNaN(qty) && qty > 0 && qty <= available;
+  return (
+    <View style={s.formSection}>
+      <Text style={s.formTitle}>Murió un lechón</Text>
+      <Text style={s.fieldHint}>
+        La camada tiene {available} lechones vivos{alreadyDead ? ` (ya murieron ${alreadyDead} en esta lactancia)` : ''}. Se descuentan al destetar.
+      </Text>
+      <Text style={s.fieldLabel}>Cantidad *</Text>
+      <View style={s.chipRow}>
+        {[1, 2, 3].filter((n) => n <= available).map((n) => (
+          <Pressable key={n} style={[s.chip, count === String(n) && s.chipSelected]} onPress={() => setCount(String(n))} disabled={submitting}>
+            <Text style={[s.chipText, count === String(n) && s.chipTextSelected]}>{n}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="1" editable={!submitting} className="font-mono" />
+      {!isNaN(qty) && qty > available ? <Text style={[s.fieldHint, { color: '#dc2626' }]}>La camada tiene {available} lechones.</Text> : null}
+      <FormActions
+        onCancel={onCancel}
+        onSave={() => onSave(count)}
+        submitting={submitting}
+        disabled={!valid}
+        saveLabel="Registrar"
       />
     </View>
   );

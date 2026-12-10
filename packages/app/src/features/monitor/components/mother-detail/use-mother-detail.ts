@@ -8,6 +8,7 @@ import type { ObservationType } from '@/features/observations/types';
 import {
   addAnimalWeight,
   applyTreatment,
+  attachTreatmentPhoto,
   createCycle,
   fosterPiglets,
   getActiveCycle,
@@ -49,7 +50,8 @@ export type ActiveAction =
   | { kind: 'parto' }
   | { kind: 'destete' }
   | { kind: 'loss' }
-  | { kind: 'foster' };
+  | { kind: 'foster' }
+  | { kind: 'piglet-death' };
 
 export function useMotherDetail({
   animal: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd,
@@ -195,9 +197,9 @@ export function useMotherDetail({
     });
   }
 
-  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) {
+  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) {
     await withSubmit(async () => {
-      await applyTreatment(token, farmId, itemId, {
+      const movement = await applyTreatment(token, farmId, itemId, {
         type: 'ANIMAL_TREATMENT',
         quantity: parseFloat(qty),
         animalId: basic.id,
@@ -206,6 +208,13 @@ export function useMotherDetail({
         recordedAt: todayISO(),
         ...(warehouseId ? { warehouseId } : {}),
       });
+      if (photo && movement?.id) {
+        try {
+          await attachTreatmentPhoto(token, farmId, movement.id, photo);
+        } catch {
+          showError('El tratamiento se guardó, pero la foto no se pudo subir');
+        }
+      }
       showSuccess('Tratamiento registrado');
       deactivateAction();
     });
@@ -333,6 +342,19 @@ export function useMotherDetail({
     });
   }
 
+  /** Lechones muertos durante la lactancia: se suman al total del ciclo (el destete los descuenta). */
+  async function handlePigletDeath(count: string) {
+    if (!cycle) return;
+    const n = parseInt(count);
+    if (isNaN(n) || n <= 0) return;
+    await withSubmit(async () => {
+      await patchCycle(token, farmId, basic.id, cycle.id, { preWeaningDeaths: (cycle.preWeaningDeaths ?? 0) + n });
+      await loadCycle();
+      showSuccess(n === 1 ? 'Muerte de lechón registrada' : `${n} lechones muertos registrados`);
+      deactivateAction();
+    });
+  }
+
   async function handleFoster(nurseId: string, count: string) {
     if (!cycle) return;
     await withSubmit(async () => {
@@ -349,6 +371,6 @@ export function useMotherDetail({
     activateAction, goBackToMain, deactivateAction,
     handleWeight, handleBaja, handleMove, handleTreatment, handleObservation,
     handleFood, handleNewCycle, handleService,
-    handlePregnancyCheck, handleParto, handleDestete, handleLoss, handleFoster,
+    handlePregnancyCheck, handleParto, handleDestete, handleLoss, handleFoster, handlePigletDeath,
   };
 }

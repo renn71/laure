@@ -12,7 +12,7 @@ import { ANIMAL_STATUS_LABELS } from '../../types';
 import { CyclesTab } from './cycles-tab';
 import { FoodTab } from './food-tab';
 import {
-  BajaForm, DesteteForm, FoodForm, FosterForm, LossForm, MoveForm, NewCycleForm, ObservationForm, PregnancyCheckForm,
+  BajaForm, DesteteForm, FoodForm, FosterForm, LossForm, PigletDeathForm, MoveForm, NewCycleForm, ObservationForm, PregnancyCheckForm,
   PartoForm, ServiceForm, TreatmentForm, WeightForm,
 } from './forms';
 import { Divider, ErrorBanner, s, StatusBadge, SuccessBanner, TabBar, type ActiveTab } from './shared';
@@ -61,7 +61,7 @@ export function MotherDetail({
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
     handleWeight, handleBaja, handleMove, handleTreatment, handleObservation,
-    handleFood, handleNewCycle, handlePregnancyCheck, handleService, handleParto, handleDestete, handleLoss, handleFoster,
+    handleFood, handleNewCycle, handlePregnancyCheck, handleService, handleParto, handleDestete, handleLoss, handleFoster, handlePigletDeath,
   } = useMotherDetail({ animal: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd });
 
   const animalStatus = animal?.status ?? basic.status;
@@ -156,6 +156,7 @@ export function MotherDetail({
               fosteredOut={cycle.fosteredOut}
               actualFarrowDate={cycle.actualFarrowDate}
               avgBirthWeightKg={cycle.avgBirthWeightKg}
+              preWeaningDeaths={cycle.preWeaningDeaths}
               submitting={submitting}
               onSave={handleDestete}
               onCancel={deactivateAction}
@@ -170,6 +171,14 @@ export function MotherDetail({
               available={Math.max((cycle.bornAlive ?? 0) + (cycle.fosteredIn ?? 0) - (cycle.fosteredOut ?? 0) - (cycle.preWeaningDeaths ?? 0), 0)}
               submitting={submitting}
               onSave={(id, c) => void handleFoster(id, c)}
+              onCancel={deactivateAction}
+            />
+          ) : activeAction.kind === 'piglet-death' && cycle ? (
+            <PigletDeathForm
+              available={Math.max((cycle.bornAlive ?? 0) + (cycle.fosteredIn ?? 0) - (cycle.fosteredOut ?? 0) - (cycle.preWeaningDeaths ?? 0), 0)}
+              alreadyDead={cycle.preWeaningDeaths ?? 0}
+              submitting={submitting}
+              onSave={(c) => void handlePigletDeath(c)}
               onCancel={deactivateAction}
             />
           ) : null}

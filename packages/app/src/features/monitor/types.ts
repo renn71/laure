@@ -178,6 +178,8 @@ export type MedicineItem = {
   name: string;
   unit: string;
   currentStock: number;
+  /** Días de retiro antes de vender (si el medicamento lo tiene cargado). */
+  withdrawalDays?: number | null;
 };
 
 /** GET /farms/:farmId/warehouses/context */

@@ -19,6 +19,82 @@ type Contact = 'none' | 'today' | 'yesterday';
 
 const EMPTY = { visitorName: '', purpose: '', vehiclePlate: '', company: '' };
 
+type LogType = 'CLEANING_DISINFECTION' | 'PEST_CONTROL' | 'CARCASS_DISPOSAL' | 'WASTE_MANAGEMENT' | 'DISEASE_SUSPICION';
+type Log = { id: string; type: LogType; occurredAt: string; area: string | null; method: string | null; description: string | null; notifiedAt: string | null };
+const LOG_TYPES: Record<LogType, string> = {
+  CLEANING_DISINFECTION: 'Limpieza y desinfección',
+  PEST_CONTROL: 'Control de plagas',
+  CARCASS_DISPOSAL: 'Disposición de mortalidad',
+  WASTE_MANAGEMENT: 'Manejo de residuos',
+  DISEASE_SUSPICION: 'Sospecha de enfermedad',
+};
+const EMPTY_LOG = { area: '', method: '', quantity: '', description: '' };
+
+/** Bitácora de bioseguridad desde el teléfono: limpieza, plagas, mortalidad, residuos y sospechas. */
+function Activities({ token, farmId, ready }: { token: string; farmId: string; ready: boolean }) {
+  const qc = useQueryClient();
+  const [type, setType] = useState<LogType>('CLEANING_DISINFECTION');
+  const [form, setForm] = useState(EMPTY_LOG);
+  const [saving, setSaving] = useState(false);
+  const logs = useQuery({
+    queryKey: ['biosecurity-logs', farmId],
+    queryFn: () => apiGet<Log[]>(token, `/farms/${farmId}/biosecurity/logs`),
+    enabled: ready,
+  });
+  const field = (key: keyof typeof EMPTY_LOG) => ({ value: form[key], onChangeText: (t: string) => setForm((f) => ({ ...f, [key]: t })) });
+
+  async function save() {
+    setSaving(true);
+    try {
+      await apiPost(token, `/farms/${farmId}/biosecurity/logs`, { type, ...form, occurredAt: new Date().toISOString() });
+      toast.success(type === 'DISEASE_SUSPICION' ? 'Registrado. Si es de notificación obligatoria, avisa a SENASAG.' : 'Actividad registrada');
+    } catch (e) {
+      toast.fromError(e);
+      if (!(e instanceof QueuedOfflineError)) return setSaving(false);
+    }
+    setForm(EMPTY_LOG);
+    setSaving(false);
+    void qc.invalidateQueries({ queryKey: ['biosecurity-logs', farmId] });
+  }
+
+  const recent = (logs.data ?? []).slice(0, 15);
+  return (
+    <View style={{ gap: Spacing.four }}>
+      <View style={{ gap: Spacing.three }}>
+        <FormField label="Tipo">
+          <ChipGroup<LogType>
+            value={type}
+            onChange={(v) => setType(v ?? 'CLEANING_DISINFECTION')}
+            options={(Object.keys(LOG_TYPES) as LogType[]).map((k) => ({ value: k, label: LOG_TYPES[k] }))}
+          />
+        </FormField>
+        {type === 'DISEASE_SUSPICION' ? (
+          <Text variant="muted">Las enfermedades de notificación obligatoria deben avisarse a SENASAG de inmediato.</Text>
+        ) : null}
+        <TextField label="Zona o galpón" optional {...field('area')} />
+        <TextField label="Producto o método" optional {...field('method')} />
+        <TextField label="Cantidad" optional {...field('quantity')} />
+        <TextField label="Detalle" optional {...field('description')} />
+        <Button disabled={saving} onPress={() => void save()}>
+          <Text>Guardar actividad</Text>
+        </Button>
+      </View>
+      <Section title="Últimas actividades">
+        {recent.length === 0 ? <Text variant="muted">Sin actividades registradas.</Text> : null}
+        {recent.map((l, i) => (
+          <ListItem
+            key={l.id}
+            first={i === 0}
+            title={LOG_TYPES[l.type]}
+            subtitle={[formatShortDate(l.occurredAt), l.area, l.method, l.description].filter(Boolean).join(' · ')}
+            chevron={false}
+          />
+        ))}
+      </Section>
+    </View>
+  );
+}
+
 /** Registro de ingreso de personas y vehículos (bioseguridad). Sin señal queda en cola. */
 export default function VisitasScreen() {
   const { token, farmId, ready } = useFarm();
@@ -27,6 +103,7 @@ export default function VisitasScreen() {
   const [contact, setContact] = useState<Contact>('none');
   const [disinfected, setDisinfected] = useState<'yes' | 'no'>('no');
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<'visits' | 'logs'>('visits');
 
   const visitors = useQuery({
     queryKey: ['visitors', farmId],
@@ -72,8 +149,18 @@ export default function VisitasScreen() {
   }
 
   return (
-    <Screen tabs={false} keyboard refreshing={visitors.isRefetching} onRefresh={() => void visitors.refetch()} header={<ScreenHeader title="Visitas" back />}>
+    <Screen tabs={false} keyboard refreshing={visitors.isRefetching} onRefresh={() => void visitors.refetch()} header={<ScreenHeader title="Bioseguridad" back />}>
       <View style={{ gap: Spacing.four }}>
+        <ChipGroup<'visits' | 'logs'>
+          value={tab}
+          onChange={(v) => setTab(v ?? 'visits')}
+          options={[
+            { value: 'visits', label: 'Visitas y vehículos' },
+            { value: 'logs', label: 'Actividades' },
+          ]}
+        />
+        {tab === 'logs' ? <Activities token={token!} farmId={farmId!} ready={ready} /> : (
+        <View style={{ gap: Spacing.four }}>
         <View style={{ gap: Spacing.three }}>
           <TextField label="Nombre" {...field('visitorName')} />
           <TextField label="Motivo" {...field('purpose')} />
@@ -122,6 +209,8 @@ export default function VisitasScreen() {
             />
           ))}
         </Section>
+        </View>
+        )}
       </View>
     </Screen>
   );

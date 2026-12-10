@@ -134,8 +134,13 @@ export async function applyTreatment(
     recordedAt?: string;
     warehouseId?: string;
   },
-): Promise<void> {
+): Promise<{ id?: string } | undefined> {
   return post(token, `/farms/${farmId}/inventory/${inventoryItemId}/movements`, payload);
+}
+
+/** Foto de un tratamiento ya registrado (necesita señal: sin conexión no hay id del movimiento). */
+export async function attachTreatmentPhoto(token: string, farmId: string, movementId: string, base64: string): Promise<void> {
+  await post(token, `/farms/${farmId}/photos`, { movementId, data: base64 });
 }
 
 // ── Ciclo reproductivo ────────────────────────────────────────────────────────
@@ -262,7 +267,7 @@ export async function applyBatchTreatment(
     recordedAt?: string;
     warehouseId?: string;
   },
-): Promise<void> {
+): Promise<{ id?: string } | undefined> {
   return post(token, `/farms/${farmId}/inventory/${inventoryItemId}/movements`, {
     type: 'BATCH_TREATMENT',
     ...payload,

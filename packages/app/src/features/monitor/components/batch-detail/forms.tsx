@@ -6,6 +6,8 @@ import { Text } from '@/components/ui/text';
 import { Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from '@/features/observations/types';
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
+import { PhotoCapture } from '@/features/observations/components/photo-capture';
+import { isFeatureOn } from '@/features/auth';
 import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
 import { listFoodBags, listMedicineInventory } from '../../lib/api';
 import type { FoodBag, MedicineItem, MortalityCause, PenRow } from '../../types';
@@ -167,6 +169,13 @@ export function FoodForm({
   );
 }
 
+/** Fecha en que termina el retiro si el tratamiento se aplica hoy. */
+function withdrawalEnd(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString('es-BO');
+}
+
 // ── Treatment form ────────────────────────────────────────────────────────────
 
 export function TreatmentForm({
@@ -176,7 +185,7 @@ export function TreatmentForm({
   token: string;
   batchId: string;
   submitting: boolean;
-  onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) => void;
+  onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) => void;
   onCancel: () => void;
 }) {
   const wh = useTreatmentWarehouse(token, farmId);
@@ -186,6 +195,8 @@ export function TreatmentForm({
   const [qty, setQty] = useState('1');
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const selected = medicines.find((m) => m.id === selectedId);
 
   // El stock mostrado es el del almacén del que se descontará (espera al contexto de inventario).
   useEffect(() => {
@@ -228,13 +239,19 @@ export function TreatmentForm({
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad total ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
           <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} className="font-mono" />
+          {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
+            <Text style={[s.fieldHint, { color: '#b45309' }]}>
+              Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
+            </Text>
+          ) : null}
           <Text style={s.fieldLabel}>Diagnóstico (opcional)</Text>
           <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Vitaminas, vacuna Mycoplasma…" editable={!submitting} className="font-mono" />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+          {isFeatureOn('photos') ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
           <FormActions
             onCancel={onCancel}
-            onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId)}
+            onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo)}
             submitting={submitting}
             disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))}
           />

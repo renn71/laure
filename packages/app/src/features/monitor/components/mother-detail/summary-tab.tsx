@@ -142,6 +142,12 @@ export function CycleSection({
                     Nacidos vivos: {cycle.bornAlive ?? '—'}
                     {cycle.bornDead ? `  ·  Muertos: ${cycle.bornDead}` : ''}
                   </Text>
+                  {cycle.bornAlive != null && (
+                    <Text style={s.cycleInfo}>
+                      Lechones al pie: {Math.max(cycle.bornAlive + (cycle.fosteredIn ?? 0) - (cycle.fosteredOut ?? 0) - (cycle.preWeaningDeaths ?? 0), 0)}
+                      {cycle.preWeaningDeaths ? `  ·  Muertos en lactancia: ${cycle.preWeaningDeaths}` : ''}
+                    </Text>
+                  )}
                 </>
               );
             })()}
@@ -163,7 +169,10 @@ export function CycleSection({
               <ActionButton label="Registrar pérdida" onPress={() => onAction('loss')} danger />
             )}
             {cycle.status === 'LACTATING' && (
-              <ActionButton label="Pasar lechones a una nodriza" onPress={() => onAction('foster')} />
+              <>
+                <ActionButton label="Murió un lechón" onPress={() => onAction('piglet-death')} danger />
+                <ActionButton label="Pasar lechones a una nodriza" onPress={() => onAction('foster')} />
+              </>
             )}
           </>
         ) : null}

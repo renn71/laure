@@ -9,6 +9,7 @@ import type { ObservationType } from '@/features/observations/types';
 import {
   addBatchWeight,
   applyBatchTreatment,
+  attachTreatmentPhoto,
   getBatchWeights,
   getFullBatch,
   listPenFoodToday,
@@ -178,9 +179,9 @@ export function useBatchDetail({
     });
   }
 
-  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string) {
+  async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) {
     await withSubmit(async () => {
-      await applyBatchTreatment(token, farmId, itemId, {
+      const movement = await applyBatchTreatment(token, farmId, itemId, {
         quantity: parseFloat(qty),
         batchId: basic.id,
         diagnosis: diagnosis.trim() || undefined,
@@ -188,6 +189,13 @@ export function useBatchDetail({
         recordedAt: todayISO(),
         ...(warehouseId ? { warehouseId } : {}),
       });
+      if (photo && movement?.id) {
+        try {
+          await attachTreatmentPhoto(token, farmId, movement.id, photo);
+        } catch {
+          showError('El tratamiento se guardó, pero la foto no se pudo subir');
+        }
+      }
       showSuccess('Tratamiento registrado');
       deactivateAction();
     });

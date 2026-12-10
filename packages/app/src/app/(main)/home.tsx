@@ -113,8 +113,8 @@ export default function HomeScreen() {
     },
     {
       key: 'visits',
-      label: 'Visitas',
-      hint: 'Ingreso de personas y vehículos',
+      label: 'Bioseguridad',
+      hint: 'Visitas, limpieza y plagas',
       icon: 'shield-check',
       tone: 'info',
       onPress: () => router.push('/visitas' as Href),
