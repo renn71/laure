@@ -45,6 +45,8 @@ Estructura con [pnpm workspaces](https://pnpm.io/workspaces):
 
    `pnpm db:seed` carga la base (planes, usuarios, granjas, instalaciones, almacenes y cajas) y después simula **14 meses de historia** llamando a la API real: servicios, partos, destetes, lotes, pesajes, alimento, sanidad, compras, ventas, cobros, gastos, bioseguridad, tareas y alertas. Tarda un par de minutos. Para generarla de nuevo: `pnpm db:seed:reset` (borra solo la historia de las granjas de demostración).
 
+   También cubre: muertes de lechones con causa, rezagados separados en otro lote, tratamientos en varias dosis, fotos en observaciones y tratamientos, verraco comprado con cuarentena, transferencias entre almacenes (la última queda en tránsito para recibirla desde el celular), pedidos y ventas anulados, facturas anuladas, sospechas de enfermedad avisadas a SENASAG, parámetros propios de la granja (ración de madres) y avisos al celular (tareas asignadas, resumen de la mañana y eventos sanitarios, visibles en la bandeja Avisos de la app).
+
    | Usuario | Clave | Para probar |
    |---|---|---|
    | `admin@farm.local` | `farmAdmin12345` | Granja San Isidro: completa, 24 madres, todos los módulos |

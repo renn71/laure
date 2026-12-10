@@ -13,6 +13,8 @@
  * con la misma fecha de hoy sale lo mismo.
  */
 
+import { deflateSync } from "node:zlib";
+
 // ── Reloj falso (antes de cargar la API) ─────────────────────────────────────
 const RealDate = Date;
 let clock = RealDate.now();
@@ -126,6 +128,61 @@ function makeClient(farmId: string, users: Record<string, U>) {
   return call;
 }
 
+// ── Fotos de prueba ───────────────────────────────────────────────────────────
+// PNG chicos generados acá (sin archivos): un degradé del color de cada tipo de foto.
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (b: Buffer) => {
+  let c = 0xffffffff;
+  for (const x of b) c = CRC[(c ^ x) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+function makePng(r: number, g: number, b: number, w = 160, h = 120): string {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const k = 0.55 + 0.45 * ((x + y) / (w + h));
+      const o = y * (w * 3 + 1) + 1 + x * 3;
+      raw[o] = Math.round(r * k);
+      raw[o + 1] = Math.round(g * k);
+      raw[o + 2] = Math.round(b * k);
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(td));
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+  return png.toString("base64");
+}
+const PHOTOS = { skin: makePng(214, 120, 110), feces: makePng(176, 150, 70), wound: makePng(190, 70, 70), pen: makePng(120, 140, 150) };
+
+const PIGLET_NOTES: Record<string, string[]> = {
+  CRUSHING: ["Aplastado por la madre en la madrugada", "Aplastado, la madre se echó encima", "Aplastado al acostarse la madre"],
+  LOW_WEIGHT: ["Nació débil, no alcanzaba la teta", "Muy chico, no ganó peso", "Rezagado, no mamaba"],
+  DISEASE: ["Diarrea amarilla, deshidratado", "Diarrea y fiebre", "Tos y respiración agitada"],
+  BIRTH: ["Malformación (paladar hendido)", "Nació con patas abiertas, no se paraba"],
+  UNKNOWN: ["Se encontró muerto en la mañana"],
+};
+
 // ── Textos ────────────────────────────────────────────────────────────────────
 const OBS_NOTES: Record<string, string[]> = {
   GENERAL: ["Animales tranquilos, buen estado general", "Bebederos revisados, funcionan bien", "Cama seca, corral limpio", "Se reforzó la cortina por el viento", "Temperatura alta a mediodía, se mojó el piso"],
@@ -197,7 +254,16 @@ async function simulateFarm(plan: FarmPlan) {
   }
   invalidateFarmFeatures(farmId);
   // El alimento descuenta stock al consumirse (con "solo bolsas" el stock del insumo nunca baja).
-  if (!plan.simple) await api("admin", "PATCH", "/inventory-settings", { foodStockMode: "DEDUCT_ON_CONSUMPTION" });
+  // Las transferencias entre almacenes quedan en tránsito hasta que alguien las recibe en el destino.
+  if (!plan.simple) await api("admin", "PATCH", "/inventory-settings", { foodStockMode: "DEDUCT_ON_CONSUMPTION", transferMode: "WITH_RECEIPT" });
+  // Parámetros propios de la granja (lo ajustó con su nutricionista).
+  if (!plan.simple) {
+    const ps = await api("admin", "GET", "/production-settings");
+    await api("admin", "PATCH", "/production-settings", {
+      ...ps.settings,
+      rationKgPerDay: { ...ps.settings.rationKgPerDay, GESTATION: 2.6, LACTATION: 6.5, FINISHING: 2.8 },
+    });
+  }
 
   // ── Catálogo ───────────────────────────────────────────────────────────────
   const supplier = async (name: string, supplierType: string, extra: object = {}) =>
@@ -380,8 +446,12 @@ async function simulateFarm(plan: FarmPlan) {
   }
 
   // ── Tratamientos ───────────────────────────────────────────────────────────
+  /** Foto de un tratamiento (la función Fotos está apagada en la granja chica). */
+  const treatmentPhoto = async (movement: { id?: string } | null, data: string) => {
+    if (!plan.simple && movement?.id) await soft("vet", "POST", "/photos", { movementId: movement.id, data });
+  };
   const treat = async (key: string, qty: number, target: { animalId?: string; batchId?: string }, diagnosis: string) =>
-    !items[key] ? null : soft("vet", "POST", `/inventory/${items[key].id}/movements`, {
+    !items[key] ? null : soft<{ id: string }>("vet", "POST", `/inventory/${items[key].id}/movements`, {
       type: target.batchId ? "BATCH_TREATMENT" : "ANIMAL_TREATMENT",
       quantity: qty,
       warehouseId: medWh.id,
@@ -524,18 +594,23 @@ async function simulateFarm(plan: FarmPlan) {
         nurse.lactating!.alive += n;
       });
     }
-    // Mortalidad en lactancia.
-    schedule(clock + int(6, 12) * DAY, `bajas lactancia ${s.tag}`, async () => {
-      if (s.lactating?.cycleId !== cycleId) return;
-      const deaths = Math.min(int(0, 2), s.lactating.alive - 5);
-      if (deaths <= 0) return;
-      await api("caretaker", "PATCH", `/animals/${s.id}/cycles/${cycleId}`, { preWeaningDeaths: deaths });
-      s.lactating.alive -= deaths;
-    });
+    // Mortalidad en lactancia, una por una con su causa (los primeros días casi todo es aplastamiento).
+    const deathEvents = int(0, 3);
+    for (let k = 0; k < deathEvents; k++) {
+      const day = int(1, 18);
+      schedule(clock + day * DAY + int(0, 10) * 3_600_000, `muerte de lechón ${s.tag}`, async () => {
+        if (s.lactating?.cycleId !== cycleId || s.lactating.alive <= 6) return;
+        const cause = day <= 4 ? pick(["CRUSHING", "CRUSHING", "CRUSHING", "LOW_WEIGHT", "BIRTH"]) : pick(["CRUSHING", "LOW_WEIGHT", "DISEASE", "DISEASE", "UNKNOWN"]);
+        const count = cause === "DISEASE" && chance(0.3) ? 2 : 1;
+        await api("caretaker", "POST", `/animals/${s.id}/cycles/${cycleId}/piglet-deaths`, { count, cause, notes: pick(PIGLET_NOTES[cause]), recordedAt: iso() });
+        s.lactating.alive -= count;
+        if (cause === "DISEASE" && !plan.simple) await treat("AMOX", s.lactating.alive, { animalId: s.id }, "Diarrea en la camada");
+      });
+    }
     // Mastitis ocasional con tratamiento programado.
     if (!plan.simple && chance(0.08)) {
       schedule(clock + int(2, 6) * DAY, `mastitis ${s.tag}`, async () => {
-        await api("vet", "POST", "/observations", { animalId: s.id, penId: s.matPen?.id, type: "DISEASE", notes: "Mastitis en dos tetas, fiebre 40,2 °C", recordedAt: iso() });
+        await api("vet", "POST", "/observations", { animalId: s.id, penId: s.matPen?.id, type: "DISEASE", notes: "Mastitis en dos tetas, fiebre 40,2 °C", recordedAt: iso(), photo: { data: PHOTOS.skin } });
         await soft("vet", "POST", "/treatment-plans", {
           itemId: items.OXI.id, animalId: s.id, diagnosis: "Mastitis", dose: 10, applications: 3, intervalDays: 2,
           startDate: iso(), prescribedBy: "Dra. María Flores", notes: "Intramuscular profunda",
@@ -582,7 +657,7 @@ async function simulateFarm(plan: FarmPlan) {
 
     // Descarte de madres viejas o con camadas chicas; se repone con primerizas.
     if (s.parity >= 6 || (s.parity >= 3 && head < 8 && chance(0.5))) {
-      schedule(clock + int(3, 10) * DAY, `descarte ${s.tag}`, async () => {
+      const cull = async () => {
         const kg = int(200, 240);
         await api("admin", "POST", `/animals/${s.id}/sell`, {
           soldAt: iso(), amountBob: r2(kg * between(8.5, 10)), weightKg: kg, customerId: cust.local[0], paid: true,
@@ -592,7 +667,18 @@ async function simulateFarm(plan: FarmPlan) {
         releasePen("REPRODUCTION", s.pen);
         const gilt = await addSow({ purchased: true, gilt: true });
         serviceAt(gilt, clock + int(30, 40) * DAY);
-      });
+      };
+      // Si está en retiro por un tratamiento, se vende cuando termina.
+      const tryCull = async () => {
+        try {
+          await cull();
+        } catch (e) {
+          const m = /retiro hasta el (\d{4}-\d{2}-\d{2})/.exec((e as Error).message);
+          if (!m) throw e;
+          schedule(new RealDate(`${m[1]}T14:00:00Z`).getTime() + DAY, `descarte ${s.tag}`, tryCull);
+        }
+      };
+      schedule(clock + int(3, 10) * DAY, `descarte ${s.tag}`, tryCull);
       return;
     }
     if (s.pen) await api("caretaker", "POST", `/animals/${s.id}/move`, { penId: s.pen.id, notes: "Destete, vuelve a reproducción" });
@@ -656,11 +742,37 @@ async function simulateFarm(plan: FarmPlan) {
         const cause = pick(["DISEASE", "DISEASE", "ACCIDENT", "LOW_WEIGHT", "UNKNOWN"]);
         await api("caretaker", "POST", `/batches/${b.id}/events`, { type: "MORTALITY", count: 1, cause, notes: cause === "DISEASE" ? "Diarrea / neumonía" : undefined, recordedAt: iso() });
         b.head -= 1;
+        // A veces queda también como observación con foto (le llega aviso a la veterinaria).
+        if (!plan.simple && cause === "DISEASE" && chance(0.3)) {
+          await soft("caretaker", "POST", "/observations", { penId: b.pen?.id, type: "DEATH", notes: `Muerto en ${b.code}: manchas en la piel y fiebre`, recordedAt: iso(), photo: { data: PHOTOS.wound } });
+        }
         if (!plan.simple && chance(0.7)) await soft("caretaker", "POST", "/biosecurity/logs", { type: "CARCASS_DISPOSAL", occurredAt: iso(), area: "Fosa de cadáveres", method: "Fosa con cal", quantity: `1 animal (${Math.round(b.weight)} kg)`, responsible: "Juan Quispe" });
       }
       // Tratamientos de grupo en las primeras etapas (lejos de la venta, por el retiro).
-      if (b.stage === "NURSERY" && chance(0.18)) await treat("AMOX", b.head * 1, { batchId: b.id }, "Diarrea post destete");
-      if (b.stage === "REARING" && chance(0.08)) await treat("OXI", b.head * 2, { batchId: b.id }, "Neumonía");
+      if (b.stage === "NURSERY" && chance(0.18)) {
+        const mv = await treat("AMOX", b.head * 1, { batchId: b.id }, "Diarrea post destete");
+        if (chance(0.35)) await treatmentPhoto(mv, PHOTOS.feces);
+      }
+      if (b.stage === "REARING" && chance(0.08)) {
+        // Neumonía: la veterinaria deja indicadas tres dosis (quedan como tareas y descuentan al cumplirlas).
+        if (!plan.simple && chance(0.6)) {
+          await soft("vet", "POST", "/treatment-plans", {
+            itemId: items.OXI.id, batchId: b.id, diagnosis: "Neumonía", dose: b.head * 2, applications: 3, intervalDays: 2,
+            startDate: iso(), prescribedBy: "Dra. María Flores", notes: "Intramuscular, controlar fiebre",
+          });
+        } else await treat("OXI", b.head * 2, { batchId: b.id }, "Neumonía");
+      }
+      // Rezagados: en el destete se separan los más chicos a otro corral.
+      if (!plan.simple && b.stage === "NURSERY" && b.ageDays < 40 && b.head >= 10 && !b.code.endsWith("-S") && chance(0.12)) {
+        const n = int(2, 3);
+        const pen = takePen("NURSERY");
+        const w = r1(b.weight * 0.75);
+        const nb = await soft("caretaker", "POST", `/batches/${b.id}/split`, { quantity: n, newCode: `${b.code}-S`, environmentId: envs.NURSERY, penId: pen?.id, avgWeightKg: w, notes: "Rezagados, se separan para darles preinicio" });
+        if (nb?.id) {
+          b.head -= n;
+          startBatch({ id: nb.id, code: nb.code, head: n, weight: w, stage: "NURSERY", pen, ageDays: b.ageDays });
+        } else releasePen("NURSERY", pen);
+      }
       if (chance(0.15)) {
         const type = pick(["GENERAL", "FEEDING", "BEHAVIOR", chance(0.3) ? "DISEASE" : "GENERAL"]);
         await soft(type === "DISEASE" ? "vet" : "caretaker", "POST", "/observations", { penId: b.pen?.id, type, notes: pick(OBS_NOTES[type]) + ` (${b.code})`, recordedAt: iso() });
@@ -682,7 +794,7 @@ async function simulateFarm(plan: FarmPlan) {
       const paid = chance(0.75);
       const w = r1(b.weight * between(0.98, 1.02));
       const perHead = chance(0.2);
-      await api("admin", "POST", "/sales/quick", {
+      const q = await api("admin", "POST", "/sales/quick", {
         batchId: b.id, headCount: n, avgWeightKg: w, pricingMode: perHead ? "PER_HEAD" : "LIVE_WEIGHT",
         price: perHead ? Math.round((price * w) / 10) * 10 : price,
         customerName: plan.simple ? pick(["Carnicería Doña Elena", "Feria de Warnes", "Vecino Don Teo"]) : pick(["Comercial Porcino Guarayos", "Carnicería El Chancho Feliz", "Restaurante La Leñita"]),
@@ -690,6 +802,14 @@ async function simulateFarm(plan: FarmPlan) {
         notes: n < b.head ? "Venta parcial del lote" : undefined,
       });
       b.head -= n;
+      // De vez en cuando se carga mal y se anula (las cabezas vuelven al lote y el cobro sale de caja).
+      if (chance(0.06)) {
+        const execId = q?.id ?? q?.execution?.id;
+        schedule(clock + int(2, 6) * 3_600_000, "anulación de venta", async () => {
+          const ok = await soft("admin", "POST", `/sales/quick/${execId}/void`, { reason: "Se cargó dos veces la misma venta" });
+          if (ok) b.head += n;
+        });
+      }
       return;
     }
     // Pedido → despacho con GMA → liquidación del matadero → cobro.
@@ -709,6 +829,11 @@ async function simulateFarm(plan: FarmPlan) {
       paymentTrigger: "ON_SLAUGHTERHOUSE_WEIGHT", paymentStructure: installments ? "INSTALLMENTS" : "SINGLE", ...(installments ? { installmentCount: 2 } : {}),
       marketReferencePriceBob: r2(price + between(-0.4, 0.6)), negotiationNotes: "Precio de referencia de la semana",
     });
+    if (chance(0.05)) {
+      // El comprador se echa atrás: el pedido se cancela y los cerdos siguen disponibles.
+      await soft("admin", "POST", `/sales-orders/${order.id}/cancel`, {});
+      return;
+    }
     await api("admin", "POST", `/sales-orders/${order.id}/confirm`, {});
     const sold = ready.filter((b) => lines.some((l) => l.batchId === b.id));
     for (const b of sold) b.ready = false; // reservado
@@ -755,10 +880,11 @@ async function simulateFarm(plan: FarmPlan) {
         }
         // Factura de venta para algunos.
         if (chance(0.6)) {
-          await soft("admin", "POST", "/finance/sales-invoices", {
+          const inv = await soft("admin", "POST", "/finance/sales-invoices", {
             invoiceNumber: String(int(1000, 9999)), authCode: `${int(10000000, 99999999)}`, issuedAt: iso(), buyerNit: customerId === cust.frig![0] ? "1015263028" : "1022334455",
             buyerName: customerId === cust.frig![0] ? "Frigorífico Santa Cruz SA" : "Matadero Municipal Montero", totalBob: r2(gross * price), customerId, saleExecutionId: execId,
           });
+          if (inv?.id && chance(0.08)) await soft("admin", "POST", `/finance/sales-invoices/${inv.id}/void`, { reason: "NIT del comprador mal cargado, se emite otra" });
         }
       });
     });
@@ -849,7 +975,13 @@ async function simulateFarm(plan: FarmPlan) {
   // Una sospecha de enfermedad.
   if (!plan.simple) {
     schedule(at(SIM_DAYS - 9, 8), "sospecha de enfermedad", async () => {
-      await soft("vet", "POST", "/biosecurity/logs", { type: "DISEASE_SUSPICION", occurredAt: iso(), area: "Galpón Recría", description: "Fiebre y manchas rojas en 4 cerdos de recría. Se aislaron y se tomó muestra.", responsible: "Dra. María Flores" });
+      const log = await soft("caretaker", "POST", "/biosecurity/logs", { type: "DISEASE_SUSPICION", occurredAt: iso(), area: "Galpón Recría", description: "Fiebre y manchas rojas en 4 cerdos de recría. Se aislaron y se tomó muestra.", responsible: "Juan Quispe" });
+      if (log?.id) schedule(clock + 5 * 3_600_000, "aviso a SENASAG", async () => void (await soft("vet", "POST", `/biosecurity/logs/${log.id}/notified`, {})));
+    });
+    // Una sospecha vieja que se avisó a SENASAG y quedó descartada.
+    schedule(at(120, 9), "sospecha descartada", async () => {
+      const log = await soft("vet", "POST", "/biosecurity/logs", { type: "DISEASE_SUSPICION", occurredAt: iso(), area: "Galpón Engorde", description: "Tos en varios cerdos de un corral. Muestra al laboratorio: negativo a PPC.", responsible: "Dra. María Flores" });
+      if (log?.id) schedule(clock + 3 * 3_600_000, "aviso a SENASAG", async () => void (await soft("vet", "POST", `/biosecurity/logs/${log.id}/notified`, {})));
     });
     // Un conteo físico del botiquín con diferencias.
     schedule(at(SIM_DAYS - 40, 16), "conteo de botiquín", async () => {
@@ -859,11 +991,38 @@ async function simulateFarm(plan: FarmPlan) {
       await api("warehouse", "POST", `/warehouses/counts/${count.id}/apply`, {});
     });
     // Transferencias de jeringas y agujas al botiquín.
-    for (let d = 20; d < SIM_DAYS; d += 60) {
+    // Se reciben al día siguiente en el botiquín; la última queda en tránsito para recibirla desde el celular.
+    const transferDays = [...Array.from({ length: Math.ceil((SIM_DAYS - 20) / 60) }, (_, i) => 20 + i * 60), SIM_DAYS - 1];
+    for (const d of transferDays) {
       schedule(at(d, 14), "transferencia al botiquín", async () => {
-        await api("warehouse", "POST", "/warehouses/transfers", { fromWarehouseId: mainWh.id, toWarehouseId: medWh.id, lines: [{ itemId: items.JER.id, quantity: 100 }, { itemId: items.AGU.id, quantity: 80 }], notes: "Reposición del botiquín", recordedAt: iso() });
+        const t = await soft("warehouse", "POST", "/warehouses/transfers", { fromWarehouseId: mainWh.id, toWarehouseId: medWh.id, lines: [{ itemId: items.JER.id, quantity: 60 }, { itemId: items.AGU.id, quantity: 40 }], notes: "Reposición del botiquín", recordedAt: iso() });
+        if (d < SIM_DAYS - 1 && t?.id) schedule(clock + int(18, 30) * 3_600_000, "recepción en botiquín", async () => void (await soft("warehouse", "POST", `/warehouses/transfers/${t.id}/receive`, {})));
       });
     }
+    // Un pedido de compra que se cancela (el proveedor no tenía stock).
+    schedule(at(int(150, 200), 11), "pedido cancelado", async () => {
+      const order = await soft("admin", "POST", "/purchases", {
+        supplierId: sup.gen, category: "GENETICS", purchasedAt: iso(), isOrder: true, terms: "CASH", warehouseId: mainWh.id,
+        lines: [{ itemId: items.SEMEN.id, description: items.SEMEN.name, quantity: 40, unit: "dosis", unitCostBob: 46 }], notes: "Pedido de dosis Duroc",
+      });
+      if (order?.id) schedule(clock + 3 * DAY, "cancelación del pedido", async () => void (await soft("admin", "POST", `/purchases/${order.id}/cancel`, {})));
+    });
+    // Verraco nuevo comprado a mitad de año (con su cuarentena).
+    schedule(at(int(230, 260), 10), "compra de verraco", async () => {
+      const pen = takePen("QUARANTINE");
+      const tag = `V-${String(boars.length + 1).padStart(2, "0")}`;
+      const b = await api("admin", "POST", "/animals", {
+        earTag: tag, type: "BOAR", breed: "Pietrain", line: "Pietrain terminal", birthDate: iso(clock - int(300, 380) * DAY), weight: int(180, 210), penId: pen?.id,
+        origin: "PURCHASED", entryDate: iso(), purchaseCostBob: 9800, originFarmName: "Genética Andina — Cotoca", entryGmaNumber: `GMA-${int(100000, 999999)}`,
+      });
+      await soft("security", "POST", "/biosecurity/visitors", { visitorName: "Técnico de Genética Andina", company: "Genética Andina", vehiclePlate: "4410-BCX", purpose: "Entrega de verraco", disinfected: true, enteredAt: iso(clock - 3_600_000), lastPigContact: iso(clock - 5 * DAY) });
+      schedule(clock + 30 * DAY, `fin cuarentena ${tag}`, async () => {
+        const rep = takePen("REPRODUCTION");
+        await api("caretaker", "POST", `/animals/${b.id}/move`, { penId: rep?.id ?? null, notes: "Fin de cuarentena" });
+        releasePen("QUARANTINE", pen);
+        boars.push({ id: b.id, tag });
+      });
+    });
     // Tareas manuales del encargado.
     const manual = [
       { title: "Revisar bombas de agua", type: "MAINTENANCE" },
@@ -891,6 +1050,15 @@ async function simulateFarm(plan: FarmPlan) {
 
   async function completeTasks() {
     const pending = await api<any[]>("caretaker", "GET", "/tasks?status=PENDING");
+    // Los últimos meses el encargado reparte las tareas automáticas (a cada uno le llega el aviso).
+    if (dayOf(clock) > SIM_DAYS - 90 && users.caretaker.id !== users.admin.id) {
+      for (const t of pending) {
+        if (t.assignedToId) continue;
+        const who = t.type === "VACCINATION" && chance(0.4) ? users.vet : users.caretaker;
+        const updated = await soft("admin", "PATCH", `/tasks/${t.id}`, { assignedToId: who.id });
+        if (updated) t.assignedToId = who.id;
+      }
+    }
     for (const t of pending) {
       const due = t.dueDate ? new RealDate(t.dueDate).getTime() : clock;
       if (due > clock || !chance(0.75)) continue;
@@ -933,7 +1101,7 @@ async function simulateFarm(plan: FarmPlan) {
     const stock = await prisma.warehouseStock.findMany({ where: { farmId, warehouseId: medWh.id } });
     const level = (k: string) => Number(stock.find((x) => x.itemId === items[k].id)?.quantity ?? 0);
     const medKeys = ["AMOX", "OXI", "IVER", "HIER", "CIRCO", "MYCO", "PARVO", "ECOLI", "OXITO", "MELOX"];
-    const NEED: Record<string, number> = { HIER: 900, CIRCO: 500, MYCO: 500, AMOX: 600, OXI: 400, IVER: 200, PARVO: 120, ECOLI: 120, OXITO: 60, MELOX: 120 };
+    const NEED: Record<string, number> = { HIER: 900, CIRCO: 500, MYCO: 500, AMOX: 700, OXI: 900, IVER: 200, PARVO: 120, ECOLI: 120, OXITO: 60, MELOX: 120 };
     const meds = medKeys.filter((k) => level(k) < NEED[k]);
     if (meds.length === 0) return;
     const lines = meds.map((k) => {
