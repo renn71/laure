@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 
 import { useAuth } from '@/features/auth';
 import { registerDevice } from '@/features/tasks/lib/api';
+import { noticeTarget } from '../lib/target';
 
 /** Último token registrado (para darlo de baja al cerrar sesión). */
 export const PUSH_TOKEN_KEY = 'greeet_push_token_v1';
@@ -77,9 +78,8 @@ export function PushRegistration() {
     if (Platform.OS === 'web') return;
     const open = (data: Record<string, unknown> | undefined) => {
       if (!data) return;
-      if (typeof data.taskId === 'string' || data.type === 'task' || data.type === 'daily') router.push('/tasks' as Href);
-      else if (typeof data.alertId === 'string' || data.type === 'alert')
-        router.push({ pathname: '/monitor', params: { openAlerts: '1' } });
+      // Lo que no tiene pantalla propia (avisos sanitarios) abre la bandeja de Avisos.
+      router.push(noticeTarget(data) ?? ('/avisos' as Href));
     };
     const sub = Notifications.addNotificationResponseReceivedListener((r) =>
       open(r.notification.request.content.data as Record<string, unknown>),

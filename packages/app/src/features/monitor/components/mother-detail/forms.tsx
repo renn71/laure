@@ -10,7 +10,7 @@ import { PhotoCapture } from '@/features/observations/components/photo-capture';
 import { isFeatureOn } from '@/features/auth';
 import { useTreatmentPlan, type PlanInput } from '../treatment-plan-fields';
 import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
-import { listBoars, listFoodBags, listMedicineInventory, listMothers } from '../../lib/api';
+import { getRationPerHead, listBoars, listFoodBags, listMedicineInventory, listMothers } from '../../lib/api';
 import type { AnimalRow, BajaReason, MortalityCause, BoarRow, FoodBag, MedicineItem, PenRow, PregnancyCheckMethod, ReproLossType, ServiceType } from '../../types';
 import { BAJA_REASON_LABELS, MORTALITY_CAUSE_LABELS, PREGNANCY_CHECK_LABELS, MOTHER_SECTION_TYPES, MOTHER_SERVICE_SECTION_TYPES, REPRO_LOSS_LABELS, REPRO_LOSS_TYPES, SERVICE_TYPE_LABELS } from '../../types';
 import { daysSince, Divider, FormActions, s, todayDisplay } from './shared';
@@ -236,16 +236,28 @@ export function ObservationForm({
 // ── Food form ─────────────────────────────────────────────────────────────────
 
 export function FoodForm({
-  farmId, token, penId, submitting, onSave, onCancel,
+  farmId, token, penId, lactating, submitting, onSave, onCancel,
 }: {
   farmId: string;
   token: string;
   penId: string;
+  /** En lactancia come más: cambia la ración de referencia. */
+  lactating?: boolean;
   submitting: boolean;
   onSave: (bagId: string, kg: string, notes: string) => void;
   onCancel: () => void;
 }) {
   const [bags, setBags] = useState<FoodBag[]>([]);
+  const [rationKg, setRationKg] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!isFeatureOn('ration')) return;
+    let alive = true;
+    void getRationPerHead(token, farmId)
+      .then((r) => { if (alive) setRationKg(r[lactating ? 'LACTATION' : 'GESTATION'] ?? null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [token, farmId, lactating]);
   const [loading, setLoading] = useState(true);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [kg, setKg] = useState('');
@@ -273,6 +285,7 @@ export function FoodForm({
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar alimento</Text>
+      {rationKg ? <Text style={s.fieldHint}>Le tocan {rationKg} kg por día ({lactating ? 'en lactancia' : 'vacía o en gestación'}).</Text> : null}
       {loading ? (
         <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
       ) : foodTypes.length === 0 ? (

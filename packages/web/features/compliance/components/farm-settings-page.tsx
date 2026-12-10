@@ -142,6 +142,8 @@ const GROUPS: { title: string; fields: Field[] }[] = [
       { path: "rationKgPerDay.REARING", label: "Recría", step: "0.05" },
       { path: "rationKgPerDay.GROWING", label: "Crecimiento", step: "0.05" },
       { path: "rationKgPerDay.FINISHING", label: "Engorde", step: "0.05" },
+      { path: "rationKgPerDay.GESTATION", label: "Madre vacía o en gestación", step: "0.1" },
+      { path: "rationKgPerDay.LACTATION", label: "Madre en lactancia", step: "0.1" },
     ],
   },
   {

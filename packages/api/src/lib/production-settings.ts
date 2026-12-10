@@ -25,7 +25,7 @@ export const PRODUCTION_DEFAULTS = {
   /** Cuarentena de lo comprado fuera de la granja (0 = sin cuarentena). */
   quarantineDays: 30,
   /** Ración de referencia por cabeza y día según la sección; cada granja la ajusta con su nutricionista. */
-  rationKgPerDay: { NURSERY: 0.6, REARING: 1.4, GROWING: 2.1, FINISHING: 2.9 },
+  rationKgPerDay: { NURSERY: 0.6, REARING: 1.4, GROWING: 2.1, FINISHING: 2.9, GESTATION: 2.5, LACTATION: 6 },
   /** Fases por las que pasan los lotes en esta granja. */
   activePhases: ["NURSERY", "REARING", "GROWING", "FINISHING"] as string[],
   /** Estancia máxima por sección, en días. */
@@ -56,7 +56,7 @@ export const productionSettingsSchema = z
     giltServiceAgeDays: days(150, 400),
     quarantineDays: days(0, 120),
     rationKgPerDay: z
-      .object({ NURSERY: z.number().min(0).max(10), REARING: z.number().min(0).max(10), GROWING: z.number().min(0).max(10), FINISHING: z.number().min(0).max(10) })
+      .object({ NURSERY: z.number().min(0).max(10), REARING: z.number().min(0).max(10), GROWING: z.number().min(0).max(10), FINISHING: z.number().min(0).max(10), GESTATION: z.number().min(0).max(15), LACTATION: z.number().min(0).max(15) })
       .partial(),
     activePhases: z.array(z.enum(["NURSERY", "REARING", "GROWING", "FINISHING"])).min(1),
     maxStayDays: z.object({ NURSERY: days(7, 200), REARING: days(7, 200), GROWING: days(7, 200), FINISHING: days(7, 250) }).partial(),

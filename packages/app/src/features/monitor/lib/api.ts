@@ -221,6 +221,12 @@ export async function patchCycle(
 
 export type RationRow = { batchId: string; heads: number; expectedKgDay: number; actualKgDay: number; deviationPct: number | null };
 
+/** Ración de referencia por cabeza y día (Configuración → Parámetros); incluye madres en gestación y lactancia. */
+export async function getRationPerHead(token: string, farmId: string): Promise<Record<string, number>> {
+  const r = await get<{ settings: { rationKgPerDay?: Record<string, number> } }>(token, `/farms/${farmId}/production-settings`);
+  return r.settings.rationKgPerDay ?? {};
+}
+
 /** Ración esperada por lote (kg/día según su sección) y lo dado en promedio los últimos 7 días. */
 export async function getRation(token: string, farmId: string): Promise<RationRow[]> {
   return get(token, `/farms/${farmId}/food/ration`);

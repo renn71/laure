@@ -433,7 +433,7 @@ export async function recordPigletDeaths(
     const mother = await prisma.animal.findUnique({ where: { id: animalId }, select: { earTag: true } });
     await notifyHealthEvent(
       farmId,
-      { title: "Lechones muertos por enfermedad", body: `${data.count} en la camada de ${mother?.earTag ?? "una madre"}${data.notes ? `: ${data.notes}` : ""}`, data: { type: "alert" } },
+      { title: "Lechones muertos por enfermedad", body: `${data.count} en la camada de ${mother?.earTag ?? "una madre"}${data.notes ? `: ${data.notes}` : ""}`, data: { type: "health", animalId } },
       { exceptUserId: userId },
     );
   }

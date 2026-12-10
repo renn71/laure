@@ -121,6 +121,15 @@ export default function HomeScreen() {
       show: canPerform(role, 'record_visitor') && hasModule('biosecurity'),
     },
     {
+      key: 'notices',
+      label: 'Avisos',
+      hint: 'Tareas asignadas y alertas',
+      icon: 'bell',
+      tone: 'warning',
+      onPress: () => router.push('/avisos' as Href),
+      show: true,
+    },
+    {
       key: 'tasks',
       label: 'Mis tareas',
       hint: 'Lo que toca hoy',

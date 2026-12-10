@@ -134,7 +134,7 @@ export function MotherDetail({
           ) : activeAction.kind === 'move' ? (
             <MoveForm farmId={farmId} token={token} pen={pen} currentBarnId={basic.pen?.barnId} submitting={submitting} onSave={handleMove} onCancel={deactivateAction} />
           ) : activeAction.kind === 'food' ? (
-            <FoodForm farmId={farmId} token={token} penId={pen.id} submitting={submitting} onSave={handleFood} onCancel={deactivateAction} />
+            <FoodForm farmId={farmId} token={token} penId={pen.id} lactating={cycle?.status === 'LACTATING'} submitting={submitting} onSave={handleFood} onCancel={deactivateAction} />
           ) : activeAction.kind === 'treatment' ? (
             <TreatmentForm farmId={farmId} token={token} animalId={basic.id} submitting={submitting} onSave={handleTreatment} onPlan={handleTreatmentPlan} onCancel={deactivateAction} />
           ) : activeAction.kind === 'observation' ? (
