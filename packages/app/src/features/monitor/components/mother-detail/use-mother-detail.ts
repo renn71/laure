@@ -8,9 +8,11 @@ import type { ObservationType } from '@/features/observations/types';
 import {
   addAnimalWeight,
   applyTreatment,
+  createTreatmentPlan,
   attachTreatmentPhoto,
   createCycle,
   fosterPiglets,
+  recordPigletDeaths,
   getActiveCycle,
   getAnimalDetail,
   getAnimalWeights,
@@ -33,6 +35,7 @@ import type {
   ReproductiveCycle,
   ServiceType, PregnancyCheckMethod } from '../../types';
 import { BAJA_REASON_LABELS } from '../../types';
+import type { PlanInput } from '../treatment-plan-fields';
 import { todayISO, toISOFromLocal } from './shared';
 
 export type ActiveAction =
@@ -197,6 +200,24 @@ export function useMotherDetail({
     });
   }
 
+  async function handleTreatmentPlan(itemId: string, dose: string, diagnosis: string, notes: string, plan: PlanInput) {
+    await withSubmit(async () => {
+      await createTreatmentPlan(token, farmId, {
+        itemId,
+        animalId: basic.id,
+        dose: parseFloat(dose),
+        applications: plan.applications,
+        intervalDays: plan.intervalDays,
+        startDate: new Date().toISOString(),
+        diagnosis: diagnosis.trim() || undefined,
+        notes: notes.trim() || undefined,
+        prescribedBy: plan.prescribedBy,
+      });
+      showSuccess(`Tratamiento programado: ${plan.applications} dosis, la primera en Mis tareas`);
+      deactivateAction();
+    });
+  }
+
   async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) {
     await withSubmit(async () => {
       const movement = await applyTreatment(token, farmId, itemId, {
@@ -343,12 +364,12 @@ export function useMotherDetail({
   }
 
   /** Lechones muertos durante la lactancia: se suman al total del ciclo (el destete los descuenta). */
-  async function handlePigletDeath(count: string) {
+  async function handlePigletDeath(count: string, cause: MortalityCause, notes: string) {
     if (!cycle) return;
     const n = parseInt(count);
     if (isNaN(n) || n <= 0) return;
     await withSubmit(async () => {
-      await patchCycle(token, farmId, basic.id, cycle.id, { preWeaningDeaths: (cycle.preWeaningDeaths ?? 0) + n });
+      await recordPigletDeaths(token, farmId, basic.id, cycle.id, { count: n, cause, notes: notes.trim() || undefined, recordedAt: new Date().toISOString() });
       await loadCycle();
       showSuccess(n === 1 ? 'Muerte de lechón registrada' : `${n} lechones muertos registrados`);
       deactivateAction();
@@ -369,7 +390,7 @@ export function useMotherDetail({
     animal, weights, loading, cycle, cycleLoading, todayFood, todayDateISO,
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
-    handleWeight, handleBaja, handleMove, handleTreatment, handleObservation,
+    handleWeight, handleBaja, handleMove, handleTreatment, handleTreatmentPlan, handleObservation,
     handleFood, handleNewCycle, handleService,
     handlePregnancyCheck, handleParto, handleDestete, handleLoss, handleFoster, handlePigletDeath,
   };

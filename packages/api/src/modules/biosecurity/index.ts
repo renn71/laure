@@ -7,6 +7,7 @@ import { AppError } from "../../core/errors.js";
 import { addToLot } from "../inventory/services/lots.service.js";
 import { resolveWarehouse } from "../warehouses/services/stock.service.js";
 import { assertNotFuture, assertRetroactiveAllowed } from "../../lib/data-quality.js";
+import { notifyHealthEvent } from "../../lib/notify.js";
 
 const when = z.string().datetime({ offset: true });
 const opt = (max: number) => z.string().trim().max(max).optional().nullable();
@@ -95,6 +96,11 @@ export const biosecurityModule: FastifyPluginAsync = async (fastify) => {
           message: `Sospecha de enfermedad${log.area ? ` en ${log.area}` : ""}: avisa a SENASAG si es de notificación obligatoria`,
         },
       });
+      await notifyHealthEvent(
+        farmId,
+        { title: "Sospecha de enfermedad", body: [log.area, log.description].filter(Boolean).join(": ") || "Se registró una sospecha de enfermedad.", data: { type: "alert" } },
+        { exceptUserId: request.claims!.sub },
+      );
     }
     return reply.code(201).send(log);
   });

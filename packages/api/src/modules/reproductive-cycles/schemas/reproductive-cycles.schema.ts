@@ -46,6 +46,14 @@ export const pregnancyCheckSchema = z.object({
   notes:     z.string().max(500).optional().nullable(),
 });
 
+/** Lechones muertos durante la lactancia, con la causa (van al registro de mortalidad). */
+export const pigletDeathSchema = z.object({
+  count:      z.number().int().min(1).max(20),
+  cause:      z.enum(["DISEASE", "CRUSHING", "LOW_WEIGHT", "ACCIDENT", "BIRTH", "UNKNOWN", "OTHER"]).default("UNKNOWN"),
+  notes:      z.string().max(500).optional(),
+  recordedAt: z.string().datetime({ offset: true }).optional(),
+});
+
 export const fosterSchema = z.object({
   /** Madre que recibe los lechones (debe estar en lactancia). */
   toAnimalId: z.string().min(1),

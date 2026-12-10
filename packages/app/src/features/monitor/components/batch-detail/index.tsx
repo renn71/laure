@@ -52,7 +52,7 @@ export function BatchDetail({
     batch, weights, loading, todayFood,
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
-    handleWeight, handleBaja, handleFood, handleTreatment, handleObservation, handleMove, handleSplit, handleClose,
+    handleWeight, handleBaja, handleFood, handleTreatment, handleTreatmentPlan, handleObservation, handleMove, handleSplit, handleClose,
   } = useBatchDetail({ batch: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd });
 
   const currentQty = batch?.currentQuantity ?? basic.currentQuantity;
@@ -107,9 +107,9 @@ export function BatchDetail({
           ) : activeAction.kind === 'baja' ? (
             <MortalityForm currentQuantity={currentQty} submitting={submitting} onSave={handleBaja} onCancel={deactivateAction} />
           ) : activeAction.kind === 'food' ? (
-            <FoodForm farmId={farmId} token={token} penId={pen.id} submitting={submitting} onSave={handleFood} onCancel={deactivateAction} />
+            <FoodForm farmId={farmId} token={token} penId={pen.id} batchId={basic.id} submitting={submitting} onSave={handleFood} onCancel={deactivateAction} />
           ) : activeAction.kind === 'treatment' ? (
-            <TreatmentForm farmId={farmId} token={token} batchId={basic.id} submitting={submitting} onSave={handleTreatment} onCancel={deactivateAction} />
+            <TreatmentForm farmId={farmId} token={token} batchId={basic.id} submitting={submitting} onSave={handleTreatment} onPlan={handleTreatmentPlan} onCancel={deactivateAction} />
           ) : activeAction.kind === 'observation' ? (
             <ObservationForm submitting={submitting} onSave={handleObservation} onCancel={deactivateAction} />
           ) : activeAction.kind === 'split' ? (

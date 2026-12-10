@@ -60,7 +60,7 @@ export function MotherDetail({
     animal, weights, loading, cycle, cycleLoading, todayFood, todayDateISO,
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
-    handleWeight, handleBaja, handleMove, handleTreatment, handleObservation,
+    handleWeight, handleBaja, handleMove, handleTreatment, handleTreatmentPlan, handleObservation,
     handleFood, handleNewCycle, handlePregnancyCheck, handleService, handleParto, handleDestete, handleLoss, handleFoster, handlePigletDeath,
   } = useMotherDetail({ animal: basic, pen, farmId, token, onClose, onDataChanged, onActionStart, onActionEnd });
 
@@ -136,7 +136,7 @@ export function MotherDetail({
           ) : activeAction.kind === 'food' ? (
             <FoodForm farmId={farmId} token={token} penId={pen.id} submitting={submitting} onSave={handleFood} onCancel={deactivateAction} />
           ) : activeAction.kind === 'treatment' ? (
-            <TreatmentForm farmId={farmId} token={token} animalId={basic.id} submitting={submitting} onSave={handleTreatment} onCancel={deactivateAction} />
+            <TreatmentForm farmId={farmId} token={token} animalId={basic.id} submitting={submitting} onSave={handleTreatment} onPlan={handleTreatmentPlan} onCancel={deactivateAction} />
           ) : activeAction.kind === 'observation' ? (
             <ObservationForm submitting={submitting} onSave={handleObservation} onCancel={deactivateAction} />
           ) : activeAction.kind === 'new-cycle' ? (
@@ -178,7 +178,7 @@ export function MotherDetail({
               available={Math.max((cycle.bornAlive ?? 0) + (cycle.fosteredIn ?? 0) - (cycle.fosteredOut ?? 0) - (cycle.preWeaningDeaths ?? 0), 0)}
               alreadyDead={cycle.preWeaningDeaths ?? 0}
               submitting={submitting}
-              onSave={(c) => void handlePigletDeath(c)}
+              onSave={(c, cause, notes) => void handlePigletDeath(c, cause, notes)}
               onCancel={deactivateAction}
             />
           ) : null}

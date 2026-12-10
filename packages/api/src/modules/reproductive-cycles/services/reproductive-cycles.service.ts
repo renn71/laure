@@ -4,7 +4,9 @@ import { getProductionSettings } from "../../../lib/production-settings.js";
 import { moveAnimal } from "../../animals/services/animals.service.js";
 import { LIMITS, assertDaysBetween, assertInRange, assertNotFuture, assertRetroactiveAllowed } from "../../../lib/data-quality.js";
 import type { z } from "zod";
-import type { createCycleSchema, fosterSchema, patchCycleSchema, addServiceSchema, pregnancyCheckSchema } from "../schemas/reproductive-cycles.schema.js";
+import { logActivity } from "../../../lib/activity-logger.js";
+import type { createCycleSchema, fosterSchema, pigletDeathSchema, patchCycleSchema, addServiceSchema, pregnancyCheckSchema } from "../schemas/reproductive-cycles.schema.js";
+import { notifyHealthEvent } from "../../../lib/notify.js";
 
 const cycleInclude = {
   mother: { select: { id: true, earTag: true } },
@@ -394,6 +396,49 @@ export async function transferPiglets(
   });
 }
 
+/**
+ * Lechones muertos en lactancia: suma al ciclo (en la base, sin pisar lo que registró otro) y deja la causa
+ * en el historial de la madre, de donde la toma el registro de mortalidad.
+ */
+export async function recordPigletDeaths(
+  farmId: string,
+  animalId: string,
+  cycleId: string,
+  data: z.infer<typeof pigletDeathSchema>,
+  userId?: string,
+) {
+  await assertMotherBelongsToFarm(farmId, animalId);
+  const cycle = await prisma.reproductiveCycle.findFirst({ where: { id: cycleId, farmId, motherAnimalId: animalId } });
+  if (!cycle) throw new AppError(404, "Cycle not found");
+  if (cycle.status !== CycleStatus.LACTATING) throw new AppError(409, "La madre no está en lactancia", "CYCLE_NOT_LACTATING");
+  const available = (cycle.bornAlive ?? 0) + (cycle.fosteredIn ?? 0) - (cycle.fosteredOut ?? 0) - (cycle.preWeaningDeaths ?? 0);
+  if (data.count > available) throw new AppError(400, `La camada solo tiene ${available} lechones`, "NOT_ENOUGH_PIGLETS");
+  const recordedAt = data.recordedAt ? new Date(data.recordedAt) : new Date();
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const updated = await tx.reproductiveCycle.update({ where: { id: cycle.id }, data: { preWeaningDeaths: { increment: data.count } } });
+    await logActivity(tx, {
+      farmId,
+      animalId,
+      action: "UPDATED",
+      userId,
+      notes: data.notes ?? null,
+      details: { event: "PIGLET_DEATH", cycleId: cycle.id, count: data.count, cause: data.cause },
+      recordedAt,
+    });
+    return updated;
+  });
+  // Lechones muertos por enfermedad: puede ser un brote en maternidad, se avisa al veterinario.
+  if (data.cause === "DISEASE") {
+    const mother = await prisma.animal.findUnique({ where: { id: animalId }, select: { earTag: true } });
+    await notifyHealthEvent(
+      farmId,
+      { title: "Lechones muertos por enfermedad", body: `${data.count} en la camada de ${mother?.earTag ?? "una madre"}${data.notes ? `: ${data.notes}` : ""}`, data: { type: "alert" } },
+      { exceptUserId: userId },
+    );
+  }
+  return updated;
+}
 
 /** Días en que un servicio repetido (IA) todavía pertenece al mismo celo. */
 const SAME_HEAT_DAYS = 7;

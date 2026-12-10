@@ -4,6 +4,7 @@ import { logActivity } from "../../../lib/activity-logger.js";
 import { getActiveCycleId } from "../../reproductive-cycles/services/reproductive-cycles.service.js";
 import type { z } from "zod";
 import type { createObservationSchema } from "../schemas/observations.schema.js";
+import { notifyHealthEvent } from "../../../lib/notify.js";
 
 const penSel  = { select: { id: true, code: true } } as const;
 const animSel = { select: { id: true, earTag: true } } as const;
@@ -95,6 +96,18 @@ export async function createObservation(
   });
 
   await generateAlerts(farmId, obs.type, obs.animalId);
+  if (obs.type === "DISEASE" || obs.type === "DEATH") {
+    const where = obs.animal?.earTag ?? obs.pen?.code;
+    await notifyHealthEvent(
+      farmId,
+      {
+        title: obs.type === "DEATH" ? "Muerte registrada" : "Animal enfermo",
+        body: `${where ? `${where}: ` : ""}${obs.notes || (obs.type === "DEATH" ? "Se registró una muerte." : "Se registró un animal enfermo.")}`,
+        data: { type: "alert" },
+      },
+      { exceptUserId: userId },
+    );
+  }
 
   if (obs.animalId) {
     await logActivity(prisma, {

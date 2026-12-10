@@ -9,6 +9,7 @@ import type { ObservationType } from '@/features/observations/types';
 import {
   addBatchWeight,
   applyBatchTreatment,
+  createTreatmentPlan,
   attachTreatmentPhoto,
   getBatchWeights,
   getFullBatch,
@@ -22,6 +23,7 @@ import {
 import type {
   BatchRow, BatchWeightRecord, FoodConsumptionRecord, FullBatchRow, PenRow,
 } from '../../types';
+import type { PlanInput } from '../treatment-plan-fields';
 import { todayISO } from './shared';
 
 export type ActiveAction =
@@ -179,6 +181,24 @@ export function useBatchDetail({
     });
   }
 
+  async function handleTreatmentPlan(itemId: string, dose: string, diagnosis: string, notes: string, plan: PlanInput) {
+    await withSubmit(async () => {
+      await createTreatmentPlan(token, farmId, {
+        itemId,
+        batchId: basic.id,
+        dose: parseFloat(dose),
+        applications: plan.applications,
+        intervalDays: plan.intervalDays,
+        startDate: new Date().toISOString(),
+        diagnosis: diagnosis.trim() || undefined,
+        notes: notes.trim() || undefined,
+        prescribedBy: plan.prescribedBy,
+      });
+      showSuccess(`Tratamiento programado: ${plan.applications} dosis, la primera en Mis tareas`);
+      deactivateAction();
+    });
+  }
+
   async function handleTreatment(itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) {
     await withSubmit(async () => {
       const movement = await applyBatchTreatment(token, farmId, itemId, {
@@ -257,6 +277,6 @@ export function useBatchDetail({
     batch, weights, loading, todayFood,
     activeAction, submitting, successMsg, errorMsg,
     activateAction, goBackToMain, deactivateAction,
-    handleWeight, handleBaja, handleFood, handleTreatment, handleObservation, handleMove, handleSplit, handleClose,
+    handleWeight, handleBaja, handleFood, handleTreatment, handleTreatmentPlan, handleObservation, handleMove, handleSplit, handleClose,
   };
 }

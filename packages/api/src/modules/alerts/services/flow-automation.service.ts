@@ -4,7 +4,8 @@ import { generateAlerts, type NewAlert } from "./alerts.service.js";
 import { getProductionSettings } from "../../../lib/production-settings.js";
 import { generateHealthTasks } from "../../health-protocols/index.js";
 import { reportError } from "../../../lib/report-error.js";
-import { getFarmFeatures } from "../../../core/farm-features.js";
+import { featureOn, getFarmFeatures } from "../../../core/farm-features.js";
+import { sendDailyTaskSummaries } from "../../../lib/notify.js";
 
 const DAY_MS = 86400000;
 const OPEN_TASK_STATUSES = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
@@ -131,6 +132,7 @@ export async function generateFlowTasks(farmId: string): Promise<void> {
 async function notifyNewAlerts(farmId: string, created: NewAlert[]): Promise<void> {
   const urgent = created.filter((a) => a.severity === AlertSeverity.HIGH || a.type === AlertType.LOTE_LISTO);
   if (urgent.length === 0) return;
+  if (!(await featureOn(farmId, "pushAlerts"))) return;
   const admins = await prisma.farmMembership.findMany({
     where: { farmId, isActive: true, role: FarmRole.FARM_ADMIN },
     select: { userId: true },
@@ -153,6 +155,7 @@ export async function runFarmAutomation(farmId: string): Promise<void> {
   const { modules, state } = await getFarmFeatures(farmId);
   if (modules.includes("tasks") && state.healthCalendar) await generateHealthTasks(farmId);
   await notifyNewAlerts(farmId, created);
+  if (modules.includes("tasks")) await sendDailyTaskSummaries(farmId);
 }
 
 const INTERVAL_MS = 30 * 60 * 1000;

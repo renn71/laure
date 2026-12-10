@@ -8,6 +8,7 @@ import { OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/features/observati
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
 import { PhotoCapture } from '@/features/observations/components/photo-capture';
 import { isFeatureOn } from '@/features/auth';
+import { useTreatmentPlan, type PlanInput } from '../treatment-plan-fields';
 import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
 import { listBoars, listFoodBags, listMedicineInventory, listMothers } from '../../lib/api';
 import type { AnimalRow, BajaReason, MortalityCause, BoarRow, FoodBag, MedicineItem, PenRow, PregnancyCheckMethod, ReproLossType, ServiceType } from '../../types';
@@ -125,13 +126,15 @@ function withdrawalEnd(days: number) {
 // ── Treatment form ────────────────────────────────────────────────────────────
 
 export function TreatmentForm({
-  farmId, token, animalId, submitting, onSave, onCancel,
+  farmId, token, animalId, submitting, onSave, onPlan, onCancel,
 }: {
   farmId: string;
   token: string;
   animalId: string;
   submitting: boolean;
   onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) => void;
+  /** Varias dosis: se programa en vez de aplicarse ahora. */
+  onPlan?: (itemId: string, dose: string, diagnosis: string, notes: string, plan: PlanInput) => void;
   onCancel: () => void;
 }) {
   const wh = useTreatmentWarehouse(token, farmId);
@@ -142,6 +145,7 @@ export function TreatmentForm({
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const tp = useTreatmentPlan();
   const selected = medicines.find((m) => m.id === selectedId);
 
   // El stock mostrado es el del almacén del que se descontará (espera al contexto de inventario).
@@ -180,6 +184,7 @@ export function TreatmentForm({
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
           <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} className="font-mono" />
+          {tp.fields(submitting, selected?.unit ?? 'unidades')}
           {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
             <Text style={[s.fieldHint, { color: '#b45309' }]}>
               Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
@@ -189,8 +194,8 @@ export function TreatmentForm({
           <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Parvovirus, vitaminas…" editable={!submitting} className="font-mono" />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
-          {isFeatureOn('photos') ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
-          <FormActions onCancel={onCancel} onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo)} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))} />
+          {isFeatureOn('photos') && !tp.multi ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
+          <FormActions onCancel={onCancel} onSave={() => selectedId && (tp.multi && onPlan ? onPlan(selectedId, qty, diagnosis, notes, tp.plan()) : onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo))} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty)) || !tp.valid} />
         </>
       )}
       {medicines.length === 0 && !loading && (
@@ -626,6 +631,8 @@ export function LossForm({
 
 // ── Piglet death form (muerte en lactancia) ───────────────────────────────────
 
+const PIGLET_CAUSES: MortalityCause[] = ['CRUSHING', 'LOW_WEIGHT', 'DISEASE', 'BIRTH', 'ACCIDENT', 'UNKNOWN', 'OTHER'];
+
 export function PigletDeathForm({
   available, alreadyDead, submitting, onSave, onCancel,
 }: {
@@ -633,10 +640,12 @@ export function PigletDeathForm({
   available: number;
   alreadyDead: number;
   submitting: boolean;
-  onSave: (count: string) => void;
+  onSave: (count: string, cause: MortalityCause, notes: string) => void;
   onCancel: () => void;
 }) {
   const [count, setCount] = useState('1');
+  const [cause, setCause] = useState<MortalityCause>('CRUSHING');
+  const [notes, setNotes] = useState('');
   const qty = parseInt(count);
   const valid = !isNaN(qty) && qty > 0 && qty <= available;
   return (
@@ -655,9 +664,19 @@ export function PigletDeathForm({
       </View>
       <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="1" editable={!submitting} className="font-mono" />
       {!isNaN(qty) && qty > available ? <Text style={[s.fieldHint, { color: '#dc2626' }]}>La camada tiene {available} lechones.</Text> : null}
+      <Text style={s.fieldLabel}>Causa</Text>
+      <View style={s.chipRow}>
+        {PIGLET_CAUSES.map((c) => (
+          <Pressable key={c} style={[s.chip, cause === c && s.chipSelected]} onPress={() => setCause(c)} disabled={submitting}>
+            <Text style={[s.chipText, cause === c && s.chipTextSelected]}>{MORTALITY_CAUSE_LABELS[c]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <Input value={notes} onChangeText={setNotes} placeholder="Ej: diarrea amarilla, nació débil…" editable={!submitting} className="font-mono" />
       <FormActions
         onCancel={onCancel}
-        onSave={() => onSave(count)}
+        onSave={() => onSave(count, cause, notes)}
         submitting={submitting}
         disabled={!valid}
         saveLabel="Registrar"

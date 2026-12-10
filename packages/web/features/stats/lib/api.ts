@@ -117,11 +117,13 @@ export type MortalityRegister = {
   totalHeads: number;
   breedingDeaths: number;
   batchHeads: number;
+  /** Lechones muertos en lactancia (por camada). */
+  litterHeads?: number;
   byCause: Record<string, number>;
   byMonth: Record<string, number>;
   entries: {
     date: string;
-    kind: "ANIMAL" | "BATCH";
+    kind: "ANIMAL" | "BATCH" | "LITTER";
     heads: number;
     cause: string | null;
     notes: string | null;

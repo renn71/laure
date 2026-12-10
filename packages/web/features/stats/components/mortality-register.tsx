@@ -45,10 +45,11 @@ export function MortalityRegister() {
           <p className="text-sm text-muted-foreground">Sin bajas en el período.</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className="rounded-lg border px-3 py-2"><p className="text-[11px] text-muted-foreground">Total de cabezas</p><p className="text-lg font-semibold tabular-nums">{data.totalHeads}</p></div>
               <div className="rounded-lg border px-3 py-2"><p className="text-[11px] text-muted-foreground">Reproductores</p><p className="text-lg font-semibold tabular-nums">{data.breedingDeaths}</p></div>
               <div className="rounded-lg border px-3 py-2"><p className="text-[11px] text-muted-foreground">En lotes</p><p className="text-lg font-semibold tabular-nums">{data.batchHeads}</p></div>
+              <div className="rounded-lg border px-3 py-2"><p className="text-[11px] text-muted-foreground">Lechones en lactancia</p><p className="text-lg font-semibold tabular-nums">{data.litterHeads ?? 0}</p></div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               {causes.map(([c, n]) => (
@@ -72,7 +73,7 @@ export function MortalityRegister() {
                   {data.entries.slice(0, 100).map((e, i) => (
                     <TableRow key={i}>
                       <TableCell className="whitespace-nowrap">{new Date(e.date).toLocaleDateString("es-BO")}</TableCell>
-                      <TableCell className="font-mono">{e.kind === "ANIMAL" ? e.animal?.earTag ?? "—" : e.batch?.code ?? "—"}</TableCell>
+                      <TableCell className="font-mono">{e.kind === "BATCH" ? e.batch?.code ?? "—" : e.kind === "LITTER" ? `Camada de ${e.animal?.earTag ?? "—"}` : e.animal?.earTag ?? "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{e.heads}</TableCell>
                       <TableCell>{causeLabel(e.cause)}</TableCell>
                       <TableCell className="max-w-56 truncate text-muted-foreground">{e.notes ?? ""}</TableCell>

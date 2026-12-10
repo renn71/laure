@@ -13,6 +13,7 @@ import { requireAuth } from "../../plugins/require-auth.js";
 import { assertTenant, assertAdmin } from "../../core/route-authz.js";
 import { AppError } from "../../core/errors.js";
 import { addMovement } from "../inventory/services/inventory.service.js";
+import { notifyTaskAssigned } from "../../lib/notify.js";
 
 const createTaskSchema = z.object({
   title: z.string().min(1).max(200),
@@ -130,6 +131,7 @@ async function createTaskHandler(req: FastifyRequest<{ Params: FarmParams }>, re
     },
     include: taskInclude,
   });
+  await notifyTaskAssigned(farmId, task, req.claims!.sub);
   return reply.code(201).send(task);
 }
 
@@ -140,13 +142,13 @@ async function updateTaskHandler(req: FastifyRequest<{ Params: IdParams }>, repl
   if (!existing) throw new AppError(404, "Tarea no encontrada", "TASK_NOT_FOUND");
   const body = updateTaskSchema.parse(req.body);
   await assertTaskRefs(farmId, body);
-  return reply.send(
-    await prisma.farmTask.update({
-      where: { id: existing.id },
-      data: { ...body, ...(body.dueDate ? { dueDate: new Date(body.dueDate) } : {}) },
-      include: taskInclude,
-    }),
-  );
+  const task = await prisma.farmTask.update({
+    where: { id: existing.id },
+    data: { ...body, ...(body.dueDate ? { dueDate: new Date(body.dueDate) } : {}) },
+    include: taskInclude,
+  });
+  if (task.assignedToId !== existing.assignedToId) await notifyTaskAssigned(farmId, task, req.claims!.sub);
+  return reply.send(task);
 }
 
 /** Completa la tarea y, si es recurrente, deja la siguiente ocurrencia creada. */

@@ -138,6 +138,26 @@ export async function applyTreatment(
   return post(token, `/farms/${farmId}/inventory/${inventoryItemId}/movements`, payload);
 }
 
+/** Tratamiento en varias dosis: cada aplicación queda como tarea y descuenta al completarla. */
+export async function createTreatmentPlan(
+  token: string,
+  farmId: string,
+  payload: {
+    itemId: string;
+    animalId?: string;
+    batchId?: string;
+    dose: number;
+    applications: number;
+    intervalDays: number;
+    startDate: string;
+    diagnosis?: string;
+    notes?: string;
+    prescribedBy?: string;
+  },
+): Promise<unknown> {
+  return post(token, `/farms/${farmId}/treatment-plans`, payload);
+}
+
 /** Foto de un tratamiento ya registrado (necesita señal: sin conexión no hay id del movimiento). */
 export async function attachTreatmentPhoto(token: string, farmId: string, movementId: string, base64: string): Promise<void> {
   await post(token, `/farms/${farmId}/photos`, { movementId, data: base64 });
@@ -198,6 +218,13 @@ export async function patchCycle(
 }
 
 // ── Alimento ─────────────────────────────────────────────────────────────────
+
+export type RationRow = { batchId: string; heads: number; expectedKgDay: number; actualKgDay: number; deviationPct: number | null };
+
+/** Ración esperada por lote (kg/día según su sección) y lo dado en promedio los últimos 7 días. */
+export async function getRation(token: string, farmId: string): Promise<RationRow[]> {
+  return get(token, `/farms/${farmId}/food/ration`);
+}
 
 export async function listFoodBags(token: string, farmId: string): Promise<FoodBag[]> {
   return get(token, `/farms/${farmId}/food/bags`);
@@ -300,6 +327,9 @@ export async function createAnimal(
     birthDate?: string;
     weight?: number;
     notes?: string;
+    line?: string;
+    origin?: 'BORN' | 'PURCHASED';
+    originFarmName?: string;
   },
 ): Promise<FullAnimalRow> {
   return post(token, `/farms/${farmId}/animals`, payload);
@@ -392,6 +422,17 @@ export async function createExternalBatch(
 }
 
 // ── Nodrizas ──────────────────────────────────────────────────────────────────
+
+/** Lechones muertos en lactancia, con causa (suma al ciclo y va al registro de mortalidad). */
+export async function recordPigletDeaths(
+  token: string,
+  farmId: string,
+  animalId: string,
+  cycleId: string,
+  payload: { count: number; cause: MortalityCause; notes?: string; recordedAt?: string },
+): Promise<ReproductiveCycle> {
+  return post(token, `/farms/${farmId}/animals/${animalId}/cycles/${cycleId}/piglet-deaths`, payload);
+}
 
 export async function fosterPiglets(
   token: string,

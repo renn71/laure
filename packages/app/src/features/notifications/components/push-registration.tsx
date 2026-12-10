@@ -77,7 +77,7 @@ export function PushRegistration() {
     if (Platform.OS === 'web') return;
     const open = (data: Record<string, unknown> | undefined) => {
       if (!data) return;
-      if (typeof data.taskId === 'string' || data.type === 'task') router.push('/tasks' as Href);
+      if (typeof data.taskId === 'string' || data.type === 'task' || data.type === 'daily') router.push('/tasks' as Href);
       else if (typeof data.alertId === 'string' || data.type === 'alert')
         router.push({ pathname: '/monitor', params: { openAlerts: '1' } });
     };

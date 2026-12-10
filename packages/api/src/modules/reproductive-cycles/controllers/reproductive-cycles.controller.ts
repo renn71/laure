@@ -1,6 +1,7 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { assertTenant } from "../../../core/route-authz.js";
-import { addServiceSchema, createCycleSchema, fosterSchema, patchCycleSchema, pregnancyCheckSchema } from "../schemas/reproductive-cycles.schema.js";
+import { addServiceSchema, createCycleSchema, fosterSchema,
+  pigletDeathSchema, patchCycleSchema, pregnancyCheckSchema } from "../schemas/reproductive-cycles.schema.js";
 import { getCycleCost } from "../services/cycle-cost.service.js";
 import * as service from "../services/reproductive-cycles.service.js";
 
@@ -44,6 +45,14 @@ export async function fosterHandler(request: FastifyRequest, reply: FastifyReply
   if (!parsed.success) return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
   const transfer = await service.transferPiglets(farmId, animalId, cycleId, parsed.data, request.claims!.sub);
   return reply.code(201).send(transfer);
+}
+
+export async function pigletDeathHandler(request: FastifyRequest, reply: FastifyReply) {
+  const { farmId, animalId, cycleId } = request.params as { farmId: string; animalId: string; cycleId: string };
+  if (!(await assertTenant(reply, request.claims!, farmId))) return;
+  const parsed = pigletDeathSchema.safeParse(request.body);
+  if (!parsed.success) return reply.code(400).send({ error: "Datos inválidos", details: parsed.error.flatten() });
+  return reply.code(201).send(await service.recordPigletDeaths(farmId, animalId, cycleId, parsed.data, request.claims!.sub));
 }
 
 export async function cycleCostHandler(request: FastifyRequest, reply: FastifyReply) {

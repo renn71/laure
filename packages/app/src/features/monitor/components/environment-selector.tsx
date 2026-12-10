@@ -29,7 +29,7 @@ export function EnvironmentSelector({
         </Text>
         {selectedType === 'REPRODUCTION' && onAddMother && (
           <Pressable style={styles.addMotherBtn} onPress={onAddMother}>
-            <Text style={styles.addMotherBtnText}>+ Madre</Text>
+            <Text style={styles.addMotherBtnText}>+ Reproductor</Text>
           </Pressable>
         )}
       </View>

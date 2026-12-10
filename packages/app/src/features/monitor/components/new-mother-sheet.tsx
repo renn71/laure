@@ -27,6 +27,10 @@ export function NewMotherSheet({
   useBackToClose(onClose);
   const snapPoints = useMemo(() => ['75%'], []);
 
+  const [type, setType] = useState<'MOTHER' | 'BOAR'>('MOTHER');
+  const [origin, setOrigin] = useState<'BORN' | 'PURCHASED'>('BORN');
+  const [originFarm, setOriginFarm] = useState('');
+  const [line, setLine] = useState('');
   const [earTag, setEarTag] = useState('');
   const [breed, setBreed] = useState('');
   const [birthDate, setBirthDate] = useState('');
@@ -62,8 +66,11 @@ export function NewMotherSheet({
       }
       await createAnimal(token, farmId, {
         earTag: earTag.trim(),
-        type: 'MOTHER',
+        type,
         breed: breed.trim() || undefined,
+        line: line.trim() || undefined,
+        origin,
+        originFarmName: origin === 'PURCHASED' && originFarm.trim() ? originFarm.trim() : undefined,
         birthDate: isoDate,
         weight: weight.trim() ? parseFloat(weight) : undefined,
         notes: notes.trim() || undefined,
@@ -91,7 +98,15 @@ export function NewMotherSheet({
       keyboardBehavior="fillParent"
       keyboardBlurBehavior="restore">
       <BottomSheetScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={s.title}>Nueva Madre</Text>
+        <Text style={s.title}>{type === 'BOAR' ? 'Nuevo verraco' : 'Nueva madre'}</Text>
+
+        <View style={s.chipRow}>
+          {([['MOTHER', 'Madre'], ['BOAR', 'Verraco']] as const).map(([v, label]) => (
+            <Pressable key={v} style={[s.chip, type === v && s.chipOn]} onPress={() => setType(v)} disabled={saving}>
+              <Text style={[s.chipText, type === v && s.chipTextOn]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
 
         <Text style={s.label}>Arete *</Text>
         <TextInput
@@ -113,6 +128,34 @@ export function NewMotherSheet({
           placeholderTextColor="#94a3b8"
           autoCorrect={false}
         />
+
+        <Text style={s.label}>Línea genética</Text>
+        <TextInput
+          style={s.input}
+          value={line}
+          onChangeText={setLine}
+          placeholder={type === 'BOAR' ? 'ej. Pietrain terminal' : 'ej. Camborough'}
+          placeholderTextColor="#94a3b8"
+          autoCorrect={false}
+        />
+
+        <Text style={s.label}>Origen</Text>
+        <View style={s.chipRow}>
+          {([['BORN', 'Nacido en la granja'], ['PURCHASED', 'Comprado']] as const).map(([v, label]) => (
+            <Pressable key={v} style={[s.chip, origin === v && s.chipOn]} onPress={() => setOrigin(v)} disabled={saving}>
+              <Text style={[s.chipText, origin === v && s.chipTextOn]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {origin === 'PURCHASED' ? (
+          <TextInput
+            style={[s.input, { marginTop: Spacing.two }]}
+            value={originFarm}
+            onChangeText={setOriginFarm}
+            placeholder="Granja de procedencia"
+            placeholderTextColor="#94a3b8"
+          />
+        ) : null}
 
         <Text style={s.label}>Fecha de nacimiento (DD/MM/AAAA)</Text>
         <TextInput
@@ -151,7 +194,7 @@ export function NewMotherSheet({
         <Pressable style={[s.btn, saving && s.btnDisabled]} onPress={handleSave} disabled={saving}>
           {saving
             ? <ActivityIndicator size="small" color="#ffffff" />
-            : <Text style={s.btnText}>Registrar Madre</Text>}
+            : <Text style={s.btnText}>{type === 'BOAR' ? 'Registrar verraco' : 'Registrar madre'}</Text>}
         </Pressable>
 
         <View style={{ height: Spacing.five }} />
@@ -180,6 +223,11 @@ const s = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   textarea: { height: 80, textAlignVertical: 'top' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#f8fafc' },
+  chipOn: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+  chipText: { fontSize: 13, fontFamily: 'GeistMono_500Medium', color: '#334155' },
+  chipTextOn: { color: '#ffffff' },
   errorText: { marginTop: Spacing.two, fontSize: 13, fontFamily: 'GeistMono_500Medium', color: '#dc2626' },
   btn: {
     marginTop: Spacing.four,

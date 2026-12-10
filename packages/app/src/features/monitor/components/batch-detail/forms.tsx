@@ -8,8 +8,9 @@ import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from '@/features/observati
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
 import { PhotoCapture } from '@/features/observations/components/photo-capture';
 import { isFeatureOn } from '@/features/auth';
+import { useTreatmentPlan, type PlanInput } from '../treatment-plan-fields';
 import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
-import { listFoodBags, listMedicineInventory } from '../../lib/api';
+import { getRation, listFoodBags, listMedicineInventory, type RationRow } from '../../lib/api';
 import type { FoodBag, MedicineItem, MortalityCause, PenRow } from '../../types';
 import { BATCH_SECTION_TYPES, MORTALITY_CAUSE_LABELS } from '../../types';
 import { FormActions, s } from './shared';
@@ -96,16 +97,28 @@ export function MortalityForm({
 // ── Food form ─────────────────────────────────────────────────────────────────
 
 export function FoodForm({
-  farmId, token, penId, submitting, onSave, onCancel,
+  farmId, token, penId, batchId, submitting, onSave, onCancel,
 }: {
   farmId: string;
   token: string;
   penId: string;
+  batchId?: string;
   submitting: boolean;
   onSave: (bagId: string, kg: string, notes: string) => void;
   onCancel: () => void;
 }) {
   const [bags, setBags] = useState<FoodBag[]>([]);
+  const [ration, setRation] = useState<RationRow | null>(null);
+
+  // Cuánto le toca al lote por día (Configuración → Parámetros), para no dar de más ni de menos.
+  useEffect(() => {
+    if (!batchId || !isFeatureOn('ration')) return;
+    let alive = true;
+    void getRation(token, farmId)
+      .then((rows) => { if (alive) setRation(rows.find((r) => r.batchId === batchId) ?? null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [token, farmId, batchId]);
   const [loading, setLoading] = useState(true);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [kg, setKg] = useState('');
@@ -133,6 +146,12 @@ export function FoodForm({
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar alimento</Text>
+      {ration ? (
+        <Text style={s.fieldHint}>
+          Le tocan {ration.expectedKgDay} kg por día ({ration.heads} cabezas).
+          {ration.actualKgDay > 0 ? ` Últimos 7 días: ${ration.actualKgDay} kg/día${ration.deviationPct != null && Math.abs(ration.deviationPct) >= 15 ? ` (${ration.deviationPct > 0 ? '+' : ''}${ration.deviationPct}%)` : ''}.` : ''}
+        </Text>
+      ) : null}
       {loading ? (
         <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
       ) : foodTypes.length === 0 ? (
@@ -179,13 +198,15 @@ function withdrawalEnd(days: number) {
 // ── Treatment form ────────────────────────────────────────────────────────────
 
 export function TreatmentForm({
-  farmId, token, batchId, submitting, onSave, onCancel,
+  farmId, token, batchId, submitting, onSave, onPlan, onCancel,
 }: {
   farmId: string;
   token: string;
   batchId: string;
   submitting: boolean;
   onSave: (itemId: string, qty: string, diagnosis: string, notes: string, warehouseId?: string, photo?: string | null) => void;
+  /** Varias dosis: se programa en vez de aplicarse ahora. */
+  onPlan?: (itemId: string, dose: string, diagnosis: string, notes: string, plan: PlanInput) => void;
   onCancel: () => void;
 }) {
   const wh = useTreatmentWarehouse(token, farmId);
@@ -196,6 +217,7 @@ export function TreatmentForm({
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const tp = useTreatmentPlan();
   const selected = medicines.find((m) => m.id === selectedId);
 
   // El stock mostrado es el del almacén del que se descontará (espera al contexto de inventario).
@@ -239,6 +261,7 @@ export function TreatmentForm({
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad total ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
           <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} className="font-mono" />
+          {tp.fields(submitting, selected?.unit ?? 'unidades')}
           {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
             <Text style={[s.fieldHint, { color: '#b45309' }]}>
               Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
@@ -248,12 +271,12 @@ export function TreatmentForm({
           <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Vitaminas, vacuna Mycoplasma…" editable={!submitting} className="font-mono" />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
-          {isFeatureOn('photos') ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
+          {isFeatureOn('photos') && !tp.multi ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
           <FormActions
             onCancel={onCancel}
-            onSave={() => selectedId && onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo)}
+            onSave={() => selectedId && (tp.multi && onPlan ? onPlan(selectedId, qty, diagnosis, notes, tp.plan()) : onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo))}
             submitting={submitting}
-            disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty))}
+            disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty)) || !tp.valid}
           />
         </>
       )}
