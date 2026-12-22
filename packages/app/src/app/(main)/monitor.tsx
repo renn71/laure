@@ -13,8 +13,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { ErrorBanner } from '@/common/components/error-banner';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
-import { BottomTabInset, Spacing } from '@/common/constants/theme';
+import { Icon } from '@/common/components/icon';
+import { BottomTabInset, Fonts, Spacing } from '@/common/constants/theme';
+import { useTheme } from '@/common/hooks/use-theme';
+import { Pressable } from '@/components/ui/pressable';
 import { canPerform, useActiveRole, useAuth } from '@/features/auth';
+import { FarmView3D } from '@/features/farm3d/farm-view';
+import { useFarmData, type PenOwner } from '@/features/farm3d/use-farm-data';
 import { AlertsSheet } from '@/features/monitor/components/alerts-sheet';
 import { BarnSelector } from '@/features/monitor/components/barn-selector';
 import { EnvironmentSelector } from '@/features/monitor/components/environment-selector';
@@ -59,9 +64,15 @@ function MonitorScreenInner() {
   const { width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const farmId = user?.activeFarmId ?? user?.memberships?.[0]?.farmId;
-  const { openAlerts } = useLocalSearchParams<{ openAlerts?: string }>();
+  const { openAlerts, openSearch, view } = useLocalSearchParams<{ openAlerts?: string; openSearch?: string; view?: string }>();
   const canCreateMother = canPerform(role, 'create_mother');
   const canCreateBatch = canPerform(role, 'create_batch');
+
+  // Granja 3D (por defecto) o lista por ambiente.
+  const [mode, setMode] = useState<'3d' | 'lista'>('3d');
+  const [no3d, setNo3d] = useState(false);
+  const [barn3d, setBarn3d] = useState<string | null>(null);
+  const farm = useFarmData();
 
   const [selectedType, setSelectedType] = useState<EnvironmentType>('MATERNITY');
   const [selectedEnvId, setSelectedEnvId] = useState<string | null>(null);
@@ -187,8 +198,10 @@ function MonitorScreenInner() {
     return () => clearTimeout(timer);
   }, [pendingTarget, barnDetail]);
 
+  const refreshFarm = farm.refresh;
   const refreshMonitorData = useCallback(async () => {
     if (!token || !farmId) return;
+    void refreshFarm();
     const tasks: Promise<void>[] = [];
 
     if (selectedEnvId) {
@@ -207,7 +220,7 @@ function MonitorScreenInner() {
     }
 
     await Promise.all(tasks);
-  }, [token, farmId, selectedEnvId, selectedBarnId, selectedType]);
+  }, [token, farmId, selectedEnvId, selectedBarnId, selectedType, refreshFarm]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -287,6 +300,7 @@ function MonitorScreenInner() {
 
   function handleSearchJump(target: SearchJumpTarget) {
     setSearchVisible(false);
+    setMode('lista');
     setSelectedType(target.environmentType);
     setSelectedEnvId(target.environmentId);
     setSelectedBarnId(target.barnId);
@@ -321,10 +335,19 @@ function MonitorScreenInner() {
     [penMotherMap, penBatchMap, showMotherData, showBatchData, selectedEnvId, canCreateBatch],
   );
 
+  /** Jaula tocada en la granja 3D: abre la misma ficha que la lista. */
+  function openFrom3d({ pen, barn, envType, mother, batch }: PenOwner) {
+    if (mother) setSheetTarget({ type: 'mother', pen, animal: mother });
+    else if (batch) setSheetTarget({ type: 'batch', pen, batch });
+    else if (pen.status === 'empty' && canCreateBatch && BATCH_SECTION_TYPES.includes(envType)) setNewBatchTarget({ pen, environmentId: barn.environmentId });
+    else setSheetTarget({ type: 'empty', pen });
+  }
+
   function handleAlertNavigate(alert: AlertRow) {
     const location = alertPenLocation(alert);
     if (!location) return;
     setAlertsVisible(false);
+    setMode('lista');
     setSelectedType(location.barn.environment.type);
     setSelectedEnvId(location.barn.environmentId);
     setSelectedBarnId(location.barnId);
@@ -336,6 +359,16 @@ function MonitorScreenInner() {
     const timer = setTimeout(() => setAlertsVisible(true), 0);
     return () => clearTimeout(timer);
   }, [openAlerts]);
+
+  // Accesos rápidos de Inicio: "Buscar animal" y "Granja 3D".
+  useEffect(() => {
+    if (openSearch !== '1' && view !== '3d') return;
+    const timer = setTimeout(() => {
+      if (openSearch === '1') setSearchVisible(true);
+      else setMode('3d');
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [openSearch, view]);
 
   useEffect(() => {
     if (!pendingAlertTarget || !barnDetail || barnDetail.id !== pendingAlertTarget.barnId) return;
@@ -349,6 +382,31 @@ function MonitorScreenInner() {
 
   return (
     <View style={[styles.safe, { paddingTop: insets.top }]}>
+      {mode === '3d' && !no3d ? (
+        <View style={styles.flex}>
+          <View style={styles.header3d}>
+            <MonitorHeader
+              loading={envsLoading}
+              unreadCount={unreadCount}
+              onPressAlerts={() => setAlertsVisible(true)}
+              onPressSearch={() => setSearchVisible(true)}
+            />
+            <ModeSwitch mode={mode} onChange={setMode} />
+            <OfflineBanner />
+          </View>
+          <View style={styles.flex}>
+            <FarmView3D
+              key={farm.model ? `listo-${barn3d ?? ''}` : 'cargando'}
+              data={farm}
+              initialBarnId={barn3d}
+              bottomInset={0}
+              onOpenPen={openFrom3d}
+              canCreateBatch={canCreateBatch}
+              onUnsupported={() => { setNo3d(true); setMode('lista'); }}
+            />
+          </View>
+        </View>
+      ) : (
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -363,6 +421,8 @@ function MonitorScreenInner() {
           onPressAlerts={() => setAlertsVisible(true)}
           onPressSearch={() => setSearchVisible(true)}
         />
+
+        {no3d ? null : <ModeSwitch mode={mode} onChange={(m) => { setBarn3d(null); setMode(m); }} />}
 
         <OfflineBanner />
 
@@ -440,6 +500,7 @@ function MonitorScreenInner() {
                 showBatchData={showBatchData}
                 cellWidth={cellWidth}
                 onPenPress={handlePenPress}
+                onShow3d={() => { setBarn3d(barnDetail.id); setMode('3d'); }}
               />
             ) : null}
           </View>
@@ -452,6 +513,7 @@ function MonitorScreenInner() {
 
         <View style={{ height: BottomTabInset + Spacing.three }} />
       </ScrollView>
+      )}
 
       {sheetTarget && farmId && token && (
         <PenDetailSheet
@@ -512,8 +574,30 @@ function MonitorScreenInner() {
   );
 }
 
+function ModeSwitch({ mode, onChange }: { mode: '3d' | 'lista'; onChange: (m: '3d' | 'lista') => void }) {
+  const c = useTheme();
+  return (
+    <View style={[styles.switch, { backgroundColor: c.surfaceMuted }]}>
+      {([['3d', 'Granja 3D', 'box'], ['lista', 'Por ambiente', 'layout-grid']] as const).map(([m, label, icon]) => {
+        const on = mode === m;
+        return (
+          <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(m)} style={[styles.switchBtn, on && { backgroundColor: c.surface, elevation: 2 }]}>
+            <Icon name={icon} size={17} color={on ? c.primary : c.textMuted} />
+            <Text style={[styles.switchText, { color: on ? c.text : c.textMuted }]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  flex: { flex: 1 },
+  header3d: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.two, gap: Spacing.one },
+  switch: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
+  switchBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 42, borderRadius: 11 },
+  switchText: { fontSize: 14, lineHeight: 18, fontFamily: Fonts.semibold },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: Spacing.four },
 

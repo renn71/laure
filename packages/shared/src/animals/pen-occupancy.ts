@@ -8,11 +8,12 @@ export type MotherLike = {
     status: string;
     expectedFarrowDate?: string | null;
     actualFarrowDate?: string | null;
+    bornAlive?: number | null;
   }> | null;
 };
 
 /** Lo mínimo de un lote para pintar su jaula. */
-export type BatchLike = { code: string; currentQuantity: number };
+export type BatchLike = { code: string; currentQuantity: number; avgCurrentWeightKg?: number | null };
 
 // Ocupación de una jaula (madre en ciclo, lote, vacía…) compartida por el monitor y el plano de la granja.
 
@@ -54,6 +55,8 @@ export type PenSpec = {
   sub: string | null;
   /** Texto del botón de acción (null = solo informativa). */
   action: string | null;
+  heads?: number;
+  weightKg?: number | null;
 };
 
 /** Cómo se dibuja y qué hace una jaula según quién la ocupa. */
@@ -63,11 +66,16 @@ export function penSpec(
   batch: BatchLike | null | undefined,
 ): PenSpec {
   if (mother) {
-    return { kind: getMotherStyleKey(mother) as IsoKind, label: mother.earTag, sub: getMotherCycleLabel(mother) ?? pen.code, action: "Abrir ficha de la madre" };
+    return { kind: getMotherStyleKey(mother) as IsoKind, label: mother.earTag, sub: getMotherCycleLabel(mother) ?? pen.code, action: "Abrir ficha de la madre", heads: mother.reproductiveCycles?.[0]?.bornAlive ?? undefined };
   }
   if (batch) {
-    return { kind: "occupied", label: batch.code, sub: `${batch.currentQuantity} anim.`, action: "Abrir lote" };
+    return { kind: "occupied", label: batch.code, sub: `${batch.currentQuantity} anim.`, action: "Abrir lote", heads: batch.currentQuantity, weightKg: batch.avgCurrentWeightKg };
   }
   const kind: IsoKind = pen.status === "maintenance" ? "maintenance" : pen.status === "occupied" ? "occupied" : "empty";
   return { kind, label: pen.code, sub: null, action: null };
+}
+
+/** Jaulas que piden hacer algo hoy: destetar o atender un parto (en fecha o pasado). */
+export function isPenAttention(p: { kind: IsoKind; sub: string | null }): boolean {
+  return p.kind === "motherWeanReady" || (p.kind === "motherGestating" && p.sub === "parto!");
 }

@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useStatusColors } from '@/common/hooks/use-status-colors';
 import { Spacing, type StatusColorKey } from '@/common/constants/theme';
-import { Barn3D } from '@/features/monitor/components/barn-3d';
 import { getMotherCycleLabel, getMotherStyleKey } from '@/features/monitor/lib/cycle-utils';
-import type { IsoPenInput } from '@/features/monitor/lib/iso';
 import type { AnimalRow, BarnDetail, BatchRow, PenRow } from '@/features/monitor/types';
 import { PEN_STATUS_LABELS } from '@/features/monitor/types';
 
@@ -124,6 +123,7 @@ export function FloorPlan({
   showBatchData,
   cellWidth,
   onPenPress,
+  onShow3d,
 }: {
   barn: BarnDetail;
   penMotherMap: Map<string, AnimalRow>;
@@ -132,29 +132,12 @@ export function FloorPlan({
   showBatchData: boolean;
   cellWidth: number;
   onPenPress: (pen: PenRow) => void;
+  /** Abre este mismo galpón en la granja 3D. */
+  onShow3d: () => void;
 }) {
   const cols = barn.cols;
   const midRow = Math.ceil(barn.rows / 2);
   const colors = useStatusColors();
-  const [view, setView] = useState<'plano' | '3d'>('plano');
-
-  const isoPens = useMemo<IsoPenInput[]>(
-    () =>
-      barn.pens.map((pen) => {
-        const base = { id: pen.id, row: pen.row, col: pen.col, code: pen.code };
-        const mother = showMotherData ? (penMotherMap.get(pen.id) ?? null) : null;
-        const batch = showBatchData ? (penBatchMap.get(pen.id) ?? null) : null;
-        if (mother) {
-          return { ...base, kind: getMotherStyleKey(mother), label: mother.earTag, sub: getMotherCycleLabel(mother) ?? pen.code, action: 'Abrir ficha' };
-        }
-        if (batch) {
-          return { ...base, kind: 'occupied', label: batch.code, sub: batch.currentQuantity + ' anim.', action: 'Abrir lote' };
-        }
-        const kind = pen.status === 'maintenance' ? 'maintenance' : pen.status === 'occupied' ? 'occupied' : 'empty';
-        return { ...base, kind, label: pen.code, sub: null, action: kind === 'empty' && showBatchData ? 'Crear lote aquí' : 'Ver jaula' };
-      }),
-    [barn.pens, penMotherMap, penBatchMap, showMotherData, showBatchData],
-  );
 
   const grid = useMemo(
     () =>
@@ -233,26 +216,8 @@ export function FloorPlan({
         </View>
       </ScrollView>
 
-      {/* Selector de vista */}
-      <View style={styles.viewToggle}>
-        {([['plano', 'Plano'], ['3d', 'Vista 3D']] as const).map(([v, label]) => (
-          <Pressable key={v} onPress={() => setView(v)} style={[styles.viewBtn, view === v && styles.viewBtnActive]}>
-            <Text style={[styles.viewBtnText, view === v && styles.viewBtnTextActive]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Button size="sm" variant="soft" icon="box" label="Ver en 3D" onPress={onShow3d} style={{ alignSelf: 'flex-start' }} />
 
-      {view === '3d' ? (
-        <Barn3D
-          rows={barn.rows}
-          cols={barn.cols}
-          pens={isoPens}
-          onPenPress={(id) => {
-            const pen = barn.pens.find((p) => p.id === id);
-            if (pen) onPenPress(pen);
-          }}
-        />
-      ) : (
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.gridScroll}>
         <View style={{ width: gridWidth, paddingBottom: Spacing.two }}>
           {/* Column headers */}
@@ -311,7 +276,6 @@ export function FloorPlan({
           </View>
         </View>
       </ScrollView>
-      )}
     </View>
   );
 }
@@ -368,13 +332,6 @@ const styles = StyleSheet.create({
     fontFamily: 'GeistMono_400Regular',
     color: '#64748b',
   },
-
-  // Selector de vista
-  viewToggle: { flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, padding: 2, backgroundColor: '#fff' },
-  viewBtn: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 6 },
-  viewBtnActive: { backgroundColor: '#0f172a' },
-  viewBtnText: { fontSize: 12, fontFamily: 'GeistMono_500Medium', color: '#64748b' },
-  viewBtnTextActive: { color: '#fff' },
 
   // Grid
   gridScroll: { flexGrow: 0 },

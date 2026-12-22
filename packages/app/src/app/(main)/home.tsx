@@ -96,8 +96,8 @@ export default function HomeScreen() {
     },
     {
       key: 'map',
-      label: 'Plano de la granja',
-      hint: 'Galpones y jaulas en 3D',
+      label: 'Granja 3D',
+      hint: 'Tus animales, jaula por jaula',
       icon: 'rotate-3d',
       tone: 'accent',
       onPress: () => router.push({ pathname: '/monitor', params: { view: '3d' } }),

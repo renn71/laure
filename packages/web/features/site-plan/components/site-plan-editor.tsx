@@ -31,6 +31,7 @@ import {
 import { BarnLayoutEditor } from "./barn-layout-editor";
 import { PlanCanvas, type BarnGridInfo } from "./plan-canvas";
 import { PlanView3D } from "./plan-view-3d";
+import { buildAutoPlan } from "@greeet/shared/site-plan/auto-plan";
 import { snapToWall } from "../lib/wall-snap";
 
 const KIND_ICON: Record<SitePlanKind, LucideIcon> = {
@@ -192,6 +193,13 @@ export function SitePlanEditor() {
     }
     edit((p) => ({ ...p, items: [...p.items, item] }));
     setSelectedId(item.id);
+  }
+
+  /** Punto de partida: ambientes, galpones y almacenes ya ubicados; luego solo se corrige lo que no coincide. */
+  function arrangeAll() {
+    const auto = buildAutoPlan({ environments: envsQ.data ?? [], barns: barnsQ.data ?? [], warehouses: whQ.data ?? [] });
+    edit(() => ({ ...auto, items: auto.items.map((i) => ({ ...i, id: uid() })) }));
+    fitted.current = false;
   }
 
   function removeSelected() {
@@ -501,17 +509,31 @@ export function SitePlanEditor() {
                 <Button type="button" variant="ghost" size="icon" className="size-8" onClick={fit} aria-label="Ver todo" title="Ver todo (0)"><Maximize2 className="size-3.5" /></Button>
                 <Button type="button" variant="ghost" size="icon" className="size-8" disabled={!selected} onClick={() => selected && zoomToItem(selected)} aria-label="Enfocar selección" title="Enfocar selección (doble clic)"><ScanSearch className="size-3.5" /></Button>
               </div>
+              {plan.items.length === 0 && editable && (
+                <div className="pointer-events-none absolute inset-0 grid place-items-center p-4">
+                  <div className="pointer-events-auto max-w-sm rounded-2xl border bg-card p-5 text-center shadow-lg">
+                    <p className="text-base font-semibold">Dibuja tu granja</p>
+                    {(barnsQ.data?.length ?? 0) > 0 ? (
+                      <>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Ubicamos tus galpones y almacenes por ti. Después arrastras lo que quieras mover.
+                        </p>
+                        <Button type="button" className="mt-4" onClick={arrangeAll}>Acomodar todo solo</Button>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Agrega ambientes y galpones desde el panel izquierdo y arrástralos para ubicarlos.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
               <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded-md bg-card/90 px-2 py-1 text-[11px] text-muted-foreground backdrop-blur md:block">
                 Rueda: zoom · Arrastra el fondo: mover · Alt: sin imán
               </p>
             </div>
           ) : (
             <PlanView3D plan={plan} selectedId={selectedId} highlightIds={highlightIds} onSelect={setSelectedId} className={canvasH} />
-          )}
-          {plan.items.length === 0 && editable && (
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              Empieza agregando ambientes y galpones desde el panel izquierdo; arrástralos para ubicarlos.
-            </p>
           )}
         </div>
 

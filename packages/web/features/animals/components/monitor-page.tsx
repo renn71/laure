@@ -2,7 +2,6 @@
 
 import { PageHeader } from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
-import { getSitePlan } from "@/features/site-plan/lib/api";
 import { SiteMapExplorer, type OpenBarnTarget } from "@/features/site-plan";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -241,15 +240,15 @@ function BarnFloorPlan({
   const cols = barn.cols;
   const midRow = Math.ceil(barn.rows / 2);
 
-  const isoPens: IsoPenInput[] = barn.pens.map((pen) => {
+  const isoPens: Array<IsoPenInput & { heads?: number; weightKg?: number | null }> = barn.pens.map((pen) => {
     const base = { id: pen.id, row: pen.row, col: pen.col, code: pen.code };
     const mother = showMotherData ? penMotherMap.get(pen.id) ?? null : null;
     const batch = showBatchData ? penBatchMap.get(pen.id) ?? null : null;
     if (mother) {
-      return { ...base, kind: getMotherStyleKey(mother) as IsoKind, label: mother.earTag, sub: getMotherCycleLabel(mother) ?? pen.code, action: "Abrir ficha de la madre" };
+      return { ...base, kind: getMotherStyleKey(mother) as IsoKind, label: mother.earTag, sub: getMotherCycleLabel(mother) ?? pen.code, action: "Abrir ficha de la madre", heads: mother.reproductiveCycles?.[0]?.bornAlive ?? undefined };
     }
     if (batch) {
-      return { ...base, kind: "occupied", label: batch.code, sub: batch.currentQuantity + " anim.", action: "Abrir lote" };
+      return { ...base, kind: "occupied", label: batch.code, sub: batch.currentQuantity + " anim.", action: "Abrir lote", heads: batch.currentQuantity, weightKg: batch.avgCurrentWeightKg };
     }
     const kind: IsoKind = pen.status === "maintenance" ? "maintenance" : pen.status === "occupied" ? "occupied" : "empty";
     return { ...base, kind, label: pen.code, sub: null, action: allowEmptyBatchClick && pen.status === "empty" ? "Crear lote aquí" : null };
@@ -364,8 +363,7 @@ function BarnFloorPlan({
 
       {view === "3d" ? (
         <Barn3D
-          rows={barn.rows}
-          cols={barn.cols}
+          barn={barn}
           pens={isoPens}
           onPenClick={(id) => {
             const pen = barn.pens.find((p) => p.id === id);
@@ -460,16 +458,10 @@ export function MonitorPage() {
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
 
-  // Vista: plano de la granja (si ya se dibujó) o por ambiente. Al abrir un galpón desde el plano se pasa a "ambientes".
+  // Vista: granja en 3D (con su plano o acomodada sola) o por ambiente. Al abrir un galpón desde el plano se pasa a "ambientes".
   const [mode, setMode] = useState<"plano" | "ambientes" | null>(null);
   const [cameFromMap, setCameFromMap] = useState(false);
-  const { data: sitePlan, isLoading: planLoading } = useQuery({
-    enabled: !!farmId,
-    queryKey: ["site-plan", farmId],
-    queryFn: () => getSitePlan(farmId!),
-  });
-  const hasPlan = (sitePlan?.items.length ?? 0) > 0;
-  const viewMode = mode ?? (hasPlan ? "plano" : "ambientes");
+  const viewMode = mode ?? "plano";
 
   function openBarnFromMap(t: OpenBarnTarget) {
     setSelectedType(t.environmentType);
@@ -577,10 +569,10 @@ export function MonitorPage() {
     <div className="flex flex-col gap-3">
       <PageHeader
         title="Monitor"
-        description={viewMode === "plano" ? "Plano 3D de la granja: toca un ambiente o galpón para acercarte" : "Estado de las jaulas por ambiente"}
+        description={viewMode === "plano" ? "Tu granja en vivo: toca un galpón para ver sus animales" : "Estado de las jaulas por ambiente"}
         actions={
           <div className="flex items-center gap-0.5 rounded-md border p-0.5">
-            {([["plano", "Plano", MapIcon], ["ambientes", "Por ambiente", LayoutGrid]] as const).map(([m, label, Icon]) => (
+            {([["plano", "Granja 3D", MapIcon], ["ambientes", "Por ambiente", LayoutGrid]] as const).map(([m, label, Icon]) => (
               <Button
                 key={m}
                 type="button"
@@ -597,7 +589,7 @@ export function MonitorPage() {
       />
 
       {viewMode === "plano" ? (
-        planLoading || !farmId ? (
+        !farmId ? (
           <Skeleton className="h-[60vh] w-full" />
         ) : (
           <SiteMapExplorer

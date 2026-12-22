@@ -12,6 +12,9 @@ export type SitePen = {
   label: string;
   sub: string | null;
   action: string | null;
+  /** Cuántos animales hay (lote) o cuántos lechones tiene la madre: la escena 3D dibuja esa cantidad. */
+  heads?: number;
+  weightKg?: number | null;
 };
 
 export type ExpandedBarn = {

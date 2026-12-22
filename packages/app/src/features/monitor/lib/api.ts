@@ -1,5 +1,6 @@
 import { apiGet, apiPatch, apiPost } from '@/common/lib/api-client';
-import type { InventoryContext, AlertRow, AnimalRow, AnimalStatus, AnimalWeightRecord, BajaReason, MortalityCause, BarnDetail, BarnSummary, BatchRow, BatchWeightRecord, BatchWeightTier, BoarRow, CycleStatus, EnvironmentSummary, FoodBag, FoodConsumptionRecord, FullAnimalRow, FullBatchRow, MedicineItem, PendingWeaning, ReproLossType, ReproductiveCycle, ServiceType, PregnancyCheckMethod } from '../types';
+import type { SitePlan } from '@greeet/shared/site-plan';
+import type { InventoryContext, AlertRow, AnimalRow, AnimalStatus, AnimalWeightRecord, BajaReason, MortalityCause, BarnDetail, BarnSummary, BatchRow, BatchWeightRecord, BatchWeightTier, BoarRow, CycleStatus, EnvironmentSummary, FarmBarn, FarmPen, FoodBag, FoodConsumptionRecord, FullAnimalRow, FullBatchRow, MedicineItem, PendingWeaning, ReproLossType, ReproductiveCycle, ServiceType, PregnancyCheckMethod } from '../types';
 
 // Todas las llamadas del monitor pasan por el cliente común (`api-client.ts`): cola sin red,
 // copia local de lecturas e Idempotency-Key.
@@ -13,6 +14,21 @@ export async function listEnvironments(token: string, farmId: string): Promise<E
 
 export async function listBarns(token: string, farmId: string, environmentId: string): Promise<BarnSummary[]> {
   return get(token, `/farms/${farmId}/barns?environmentId=${encodeURIComponent(environmentId)}`);
+}
+
+/** Todo lo que se dibuja en la granja 3D, de una vez. El almacén es opcional: puede faltar el permiso o el módulo. */
+export async function getFarmMap(token: string, farmId: string) {
+  const at = `/farms/${farmId}`;
+  const [plan, environments, barns, pens, mothers, batches, warehouses] = await Promise.all([
+    get<{ plan: SitePlan | null }>(token, `${at}/site-plan`).then((r) => r.plan),
+    get<EnvironmentSummary[]>(token, `${at}/environments`),
+    get<FarmBarn[]>(token, `${at}/barns`),
+    get<FarmPen[]>(token, `${at}/pens`),
+    get<AnimalRow[]>(token, `${at}/animals?type=MOTHER`).catch(() => []),
+    get<BatchRow[]>(token, `${at}/batches?status=ACTIVE`).catch(() => []),
+    get<{ id: string; name: string }[]>(token, `${at}/warehouses?active=true`).catch(() => []),
+  ]);
+  return { plan, environments, barns, pens, mothers, batches, warehouses };
 }
 
 export async function getBarnDetail(token: string, farmId: string, barnId: string): Promise<BarnDetail> {

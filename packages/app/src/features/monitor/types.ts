@@ -38,6 +38,10 @@ export type PenRow = {
 
 export type BarnDetail = BarnSummary & { pens: PenRow[] };
 
+/** Jaula y galpón de toda la granja (vista 3D). */
+export type FarmPen = PenRow & { barnId: string };
+export type FarmBarn = BarnSummary & { environmentId: string; layout?: import('@greeet/shared/site-plan').BarnLayout | null };
+
 export type AnimalRow = {
   id: string;
   earTag: string;

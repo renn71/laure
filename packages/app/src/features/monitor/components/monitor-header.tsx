@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/common/components/icon';
 import { Spacing } from '@/common/constants/theme';
+import { useTheme } from '@/common/hooks/use-theme';
 
 export function MonitorHeader({
   loading,
@@ -15,16 +16,18 @@ export function MonitorHeader({
   onPressAlerts: () => void;
   onPressSearch: () => void;
 }) {
+  const c = useTheme();
+  const round = [styles.bellBtn, { backgroundColor: c.surface, borderColor: c.border }];
   return (
     <View style={styles.header}>
-      <Text variant="h3">Monitor</Text>
+      <Text variant="h3" style={{ color: c.text }}>Monitor</Text>
       <View style={styles.headerRight}>
-        {loading && <ActivityIndicator size="small" color="#94a3b8" />}
-        <Pressable style={styles.bellBtn} onPress={onPressSearch}>
-          <Icon name="search" size={18} color="#475569" />
+        {loading && <ActivityIndicator size="small" color={c.textSubtle} />}
+        <Pressable accessibilityLabel="Buscar" style={round} onPress={onPressSearch}>
+          <Icon name="search" size={18} color={c.textMuted} />
         </Pressable>
-        <Pressable style={styles.bellBtn} onPress={onPressAlerts}>
-          <Icon name="bell" size={18} color="#475569" />
+        <Pressable accessibilityLabel="Alertas" style={round} onPress={onPressAlerts}>
+          <Icon name="bell" size={18} color={c.textMuted} />
           {unreadCount > 0 && (
             <View style={styles.bellBadge}>
               <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : String(unreadCount)}</Text>
@@ -50,12 +53,10 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   bellBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#f8fafc',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
   },
