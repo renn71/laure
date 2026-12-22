@@ -55,12 +55,17 @@ docker exec laure-api-1 pnpm --filter @greeet/api seed:demo    # 14 meses de his
 
 Resend gratis (3000 por mes), con la misma cuenta que sarao y el dominio `lezzz.lol` ya verificado: `SMTP_URL=smtps://resend:<clave>@smtp.resend.com:465`. Sin `SMTP_URL` los correos solo se escriben en el log.
 
-## App del celular
+## App del celular (APK propio, sin Play Store ni EAS)
 
-`packages/app/eas.json` ya apunta a `https://laure-api.lezzz.lol`. Build gratis con EAS (cuenta de Expo `braian7`):
+Igual que liria: el APK se compila en tu PC y se publica en la propia API. Los celulares ven "Versión X disponible" en Inicio y se actualizan con un toque.
 
 ```
-cd packages/app
-npx eas-cli init          # una sola vez: crea el proyecto y habilita las notificaciones
-npx eas-cli build --profile preview --platform android
+pnpm --filter @greeet/app build:apk                                   # solo compilar (queda en packages/app/dist)
+pnpm --filter @greeet/app publish:apk -- --notes "Qué cambió"         # sube la versión, compila y publica
 ```
+
+- Necesita Android SDK y Java en la PC (ya están). Compila en `C:\lbl` para esquivar el límite de rutas de Windows.
+- Token de publicación: `~/.laure/publish-token` en la PC, y el mismo valor como `MOBILE_PUBLISH_TOKEN` en `~/apps/laure/.env`.
+- El primer APK se instala a mano: descargarlo de `https://laure-api.lezzz.lol/app-version/apk` en el celular. Después se actualiza solo desde la app.
+- Firma: sin clave propia usa la de debug. Para usar una propia, crear un keystore y poner `LAURE_UPLOAD_STORE_FILE`, `LAURE_UPLOAD_STORE_PASSWORD`, `LAURE_UPLOAD_KEY_ALIAS` y `LAURE_UPLOAD_KEY_PASSWORD` en `~/.gradle/gradle.properties`. Elegirla antes de repartir la app: un celular solo actualiza encima si la firma es la misma.
+- Las notificaciones push usan el servicio gratis de Expo y necesitan el id del proyecto: `cd packages/app && npx eas-cli init` una sola vez (no compila nada en la nube).

@@ -4,6 +4,7 @@ import { alertsModule } from "./modules/alerts/index.js";
 import { authModule } from "./modules/auth/index.js";
 import { farmsModule } from "./modules/farms/index.js";
 import { healthModule } from "./modules/health/index.js";
+import { appReleasesModule } from "./modules/app-releases/index.js";
 import { animalsModule } from "./modules/animals/index.js";
 import { batchesModule } from "./modules/batches/index.js";
 import { infrastructureModule } from "./modules/infrastructure/index.js";
@@ -87,6 +88,7 @@ export async function buildApp() {
   });
 
   await fastify.register(healthModule);
+  await fastify.register(appReleasesModule);
   await fastify.register(authModule, { prefix: "/auth" });
   await fastify.register(adminModule, { prefix: "/admin" });
   await fastify.register(farmsModule, { prefix: "/farms" });

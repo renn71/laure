@@ -19,6 +19,7 @@ import { canPerform, hasModule, isFeatureOn, canSwitchFarm, useActiveRole } from
 import { usePendingWeanings, useUnreadAlerts } from '@/features/monitor/lib/queries';
 import { ALERT_SEVERITY_ORDER, ALERT_TYPE_LABELS, alertPenLocation } from '@/features/monitor/types';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
+import { UpdateBanner } from '@/features/updates/update-banner';
 import { SyncIndicator } from '@/features/offline/components/sync-indicator';
 import { useTaskSummary } from '@/features/tasks/lib/queries';
 import { formatShortDate } from '@/lib/format';
@@ -306,6 +307,7 @@ export default function HomeScreen() {
 
       <View style={{ gap: Spacing.four, marginTop: Spacing.four }}>
         <OfflineBanner />
+        <UpdateBanner />
         {summaryTiles}
         {layout.splitView ? (
           <View style={[s.columns, { flexDirection: 'row', alignItems: 'flex-start' }]}>

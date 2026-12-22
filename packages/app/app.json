@@ -21,12 +21,14 @@
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "com.braian7.greeet"
+      "package": "com.braian7.greeet",
+      "versionCode": 1
     },
     "web": {
       "output": "static",
@@ -67,7 +69,8 @@
         {
           "cameraPermission": "Laurë usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
         }
-      ]
+      ],
+      "./plugins/with-release-signing"
     ],
     "experiments": {
       "typedRoutes": true,

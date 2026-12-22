@@ -42,8 +42,11 @@ services:
       DATABASE_URL: postgresql://laure:${POSTGRES_PASSWORD}@db:5432/laure
       TRUST_PROXY: "true"
       UPLOADS_DIR: /app/uploads
+      # APKs de la app publicados con `pnpm --filter @greeet/app publish:apk` (los celulares se actualizan de acá).
+      MOBILE_RELEASES_DIR: /app/releases
     volumes:
       - uploads:/app/uploads
+      - mobile_releases:/app/releases
     ports:
       # Solo accesible desde la VM: lo publica cloudflared (laure-api.lezzz.lol, la usa la app del celular).
       - "127.0.0.1:3106:3020"
@@ -79,3 +82,4 @@ services:
 volumes:
   db_data:
   uploads:
+  mobile_releases:
