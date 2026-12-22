@@ -1,0 +1,8 @@
+# /etc/systemd/system/deploy-laure.service
+[Unit]
+Description=Deploy automatico de Laure desde GitHub
+After=network-online.target docker.service
+[Service]
+Type=oneshot
+User=braia
+ExecStart=/home/braia/apps/laure/deploy.sh

@@ -1,0 +1,81 @@
+# Despliegue en el servidor propio (VM "server"), detrás de Cloudflare Tunnel. Todo gratis: sin Vercel ni GitHub Actions.
+# Los secretos viven en el servidor, fuera del repo: ~/apps/laure/.env (ver deploy/env.server.example).
+# El servidor despliega solo: deploy-laure.timer revisa main cada 10 minutos (deploy/deploy.sh).
+#
+#   docker compose -f docker-compose.server.yml --env-file ~/apps/laure/.env up -d --build
+#   docker exec laure-api-1 pnpm --filter @greeet/database seed     # usuarios y granjas base
+#   docker exec laure-api-1 pnpm --filter @greeet/api seed:demo     # 14 meses de historia de demo
+name: laure
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: laure
+      POSTGRES_USER: laure
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laure -d laure"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: { context: ., target: api }
+    image: laure-api:latest
+    command: ["pnpm", "--filter", "@greeet/database", "migrate:deploy"]
+    environment:
+      DATABASE_URL: postgresql://laure:${POSTGRES_PASSWORD}@db:5432/laure
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    image: laure-api:latest
+    restart: unless-stopped
+    env_file: ${LAURE_ENV_FILE:-/home/braia/apps/laure/.env}
+    environment:
+      NODE_ENV: production
+      PORT: "3020"
+      DATABASE_URL: postgresql://laure:${POSTGRES_PASSWORD}@db:5432/laure
+      TRUST_PROXY: "true"
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      # Solo accesible desde la VM: lo publica cloudflared (laure-api.lezzz.lol, la usa la app del celular).
+      - "127.0.0.1:3106:3020"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3020/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build: { context: ., target: web }
+    image: laure-web:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # La web reenvía a la API por la red interna; el navegador solo habla con la web.
+      API_INTERNAL_URL: http://api:3020
+    ports:
+      # Lo publica cloudflared (laure.lezzz.lol).
+      - "127.0.0.1:3105:3021"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3021/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  db_data:
+  uploads:

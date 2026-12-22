@@ -8,11 +8,11 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.midominio.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://laure-api.lezzz.lol" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.midominio.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://laure-api.lezzz.lol" }
     }
   }
 }

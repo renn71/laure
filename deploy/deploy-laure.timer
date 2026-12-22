@@ -1,0 +1,8 @@
+# /etc/systemd/system/deploy-laure.timer
+[Unit]
+Description=Revisar cada 10 minutos si hay commits nuevos de laure
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target

@@ -13,7 +13,8 @@
     "db:migrate": "pnpm --filter @greeet/database migrate:deploy",
     "db:migrate:dev": "pnpm --filter @greeet/database migrate:dev",
     "db:seed": "pnpm --filter @greeet/database seed && pnpm --filter @greeet/api seed:demo",
-    "db:seed:reset": "pnpm --filter @greeet/database seed && pnpm --filter @greeet/api seed:demo --reset"
+    "db:seed:reset": "pnpm --filter @greeet/database seed && pnpm --filter @greeet/api seed:demo --reset",
+    "check": "bash scripts/check.sh"
   },
   "packageManager": "pnpm@10.21.0"
 }
