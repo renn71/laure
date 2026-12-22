@@ -85,6 +85,14 @@ pnpm dev
 
 **Nota:** La app `@greeet/app` usa Expo; si Metro falla resolviendo módulos, mantén `.npmrc` con `node-linker=hoisted`.
 
+## Cobro de suscripciones
+
+El programador de la API (cada 30 min) maneja el cobro solo: emite la factura del siguiente periodo 7 días antes de que termine (también al terminar la prueba gratis), marca vencidas las impagas (la granja queda "en mora" pero sigue trabajando) y, pasado el periodo de gracia, la pasa a **solo lectura** sin perder datos. La granja paga por QR o transferencia y avisa desde **Configuración → Mi plan → "Ya pagué"**; el superadmin confirma en **Plataforma → Facturas → Cobrar** y la granja se reactiva al instante. Los datos de pago (texto, QR y contacto) se cargan en **Plataforma → Cobro**. Cada paso avisa por correo (requiere `SMTP_URL`) y al celular.
+
+Variables de la API: `BILLING_AUTOMATION=0` lo apaga (cobro manual), `BILLING_GRACE_DAYS` cambia los días de gracia (15 por defecto).
+
+Lo cargado en el celular sin señal mientras la granja está en solo lectura no se pierde: queda en el teléfono y se envía cuando se regulariza.
+
 ## Git
 
 Antes algunos proyectos vivían cada uno con su `.git`; en este monorepo conviene **un único repo** en la carpeta raíz `greeet/` (elimina `.git` dentro de `packages/app` y `packages/web` si ya no aplican como repos separados).

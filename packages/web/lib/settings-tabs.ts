@@ -9,6 +9,7 @@ export const SETTINGS_TABS = [
   { label: "Registros", href: "/configuracion/registros", base: "/configuracion/registros" },
   { label: "Inventario", href: "/configuracion/inventario", base: "/configuracion/inventario" },
   { label: "Infraestructura", href: "/configuracion/infraestructura/ambientes", base: "/configuracion/infraestructura" },
+  { label: "Mi plan", href: "/configuracion/plan", base: "/configuracion/plan" },
 ];
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];

@@ -6,6 +6,7 @@ import { generateHealthTasks } from "../../health-protocols/index.js";
 import { reportError } from "../../../lib/report-error.js";
 import { featureOn, getFarmFeatures } from "../../../core/farm-features.js";
 import { sendDailyTaskSummaries } from "../../../lib/notify.js";
+import { runBillingCycle } from "../../billing/services/billing-cycle.service.js";
 
 const DAY_MS = 86400000;
 const OPEN_TASK_STATUSES = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
@@ -168,6 +169,7 @@ export function startAutomationScheduler(): () => void {
     if (running) return;
     running = true;
     try {
+      await runBillingCycle().catch((e) => reportError(e, "cobro de suscripciones"));
       const farms = await prisma.farm.findMany({ select: { id: true } });
       for (const f of farms) {
         await runFarmAutomation(f.id).catch((e) => reportError(e, "automatización"));

@@ -94,6 +94,9 @@ export async function apiRequest<T>(token: string, path: string, init?: RequestO
   if (!res.ok) {
     if (res.status === 401) notifySessionExpired();
     const j = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+    if (res.status === 402) {
+      throw new ApiError('La granja está en solo lectura por una factura impaga. Avisá al administrador.', 402);
+    }
     throw new ApiError(j.error ?? j.message ?? `HTTP ${res.status}`, res.status);
   }
 

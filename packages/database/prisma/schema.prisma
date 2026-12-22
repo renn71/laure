@@ -327,7 +327,7 @@ model Farm {
   salesInvoices         SalesInvoice[]
   accountingPeriods     AccountingPeriod[]
   treatmentPlans        TreatmentPlan[]
-  photos Photo[]
+  photos                Photo[]
 
   @@map("farms")
 }
@@ -714,7 +714,7 @@ model InventoryMovement {
   targetWarehouse Warehouse?         @relation("MovementTargetWarehouse", fields: [targetWarehouseId], references: [id], onDelete: SetNull)
   transfer        InventoryTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
   count           InventoryCount?    @relation(fields: [countId], references: [id], onDelete: SetNull)
-  photos Photo[]
+  photos          Photo[]
 
   @@index([farmId])
   @@index([itemId])
@@ -2000,28 +2000,42 @@ model Subscription {
 }
 
 model SubscriptionInvoice {
-  id               String                    @id @default(cuid())
-  subscriptionId   String                    @map("subscription_id")
-  number           String                    @unique
-  status           SubscriptionInvoiceStatus @default(ISSUED)
-  periodStart      DateTime                  @map("period_start")
-  periodEnd        DateTime                  @map("period_end")
-  issuedAt         DateTime                  @map("issued_at")
-  dueDate          DateTime                  @map("due_date")
-  amountBob        Decimal                   @map("amount_bob") @db.Decimal(14, 2)
-  paidAmountBob    Decimal                   @default(0) @map("paid_amount_bob") @db.Decimal(14, 2)
-  paidAt           DateTime?                 @map("paid_at")
-  paymentMethod    PaymentMethod?            @map("payment_method")
-  paymentReference String?                   @map("payment_reference")
-  notes            String?
-  createdAt        DateTime                  @default(now()) @map("created_at")
-  updatedAt        DateTime                  @updatedAt @map("updated_at")
+  id                String                    @id @default(cuid())
+  subscriptionId    String                    @map("subscription_id")
+  number            String                    @unique
+  status            SubscriptionInvoiceStatus @default(ISSUED)
+  periodStart       DateTime                  @map("period_start")
+  periodEnd         DateTime                  @map("period_end")
+  issuedAt          DateTime                  @map("issued_at")
+  dueDate           DateTime                  @map("due_date")
+  amountBob         Decimal                   @map("amount_bob") @db.Decimal(14, 2)
+  paidAmountBob     Decimal                   @default(0) @map("paid_amount_bob") @db.Decimal(14, 2)
+  paidAt            DateTime?                 @map("paid_at")
+  paymentMethod     PaymentMethod?            @map("payment_method")
+  paymentReference  String?                   @map("payment_reference")
+  /// La granja avisó que pagó (QR o transferencia); el superadmin lo confirma con el cobro.
+  reportedAt        DateTime?                 @map("reported_at")
+  reportedMethod    PaymentMethod?            @map("reported_method")
+  reportedReference String?                   @map("reported_reference")
+  reportedNote      String?                   @map("reported_note")
+  notes             String?
+  createdAt         DateTime                  @default(now()) @map("created_at")
+  updatedAt         DateTime                  @updatedAt @map("updated_at")
 
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
   @@index([subscriptionId])
   @@index([status])
   @@map("subscription_invoices")
+}
+
+/// Ajustes de la plataforma (no de una granja), p. ej. los datos de pago de la suscripción.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

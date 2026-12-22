@@ -6,6 +6,8 @@ import {
   type PaymentMethod,
 } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
+import { invoiceDueDate } from "../lib/billing-rules.js";
+import { invalidateAccess } from "../../../core/access.js";
 
 const round2 = (n: number) => Number(n.toFixed(2));
 
@@ -90,6 +92,7 @@ export async function assignPlan(farmId: string, planId: string, opts: { startTr
     ? new Date(now.getTime() + plan.trialDays * 86_400_000)
     : addInterval(now, plan.interval);
 
+  invalidateAccess(farmId);
   return prisma.$transaction(async (tx) => {
     const subscription = await tx.subscription.upsert({
       where: { farmId },
@@ -138,6 +141,7 @@ export async function assignPlan(farmId: string, planId: string, opts: { startTr
 export async function setSubscriptionStatus(farmId: string, status: SubscriptionStatus, notes?: string) {
   const subscription = await prisma.subscription.findUnique({ where: { farmId } });
   if (!subscription) throw new AppError(404, "La granja no tiene suscripción", "SUBSCRIPTION_NOT_FOUND");
+  invalidateAccess(farmId);
   return prisma.subscription.update({
     where: { farmId },
     data: {
@@ -160,20 +164,24 @@ export async function renewSubscription(farmId: string) {
   const now = new Date();
   const periodStart = subscription.currentPeriodEnd > now ? subscription.currentPeriodEnd : now;
   const periodEnd = addInterval(periodStart, subscription.plan.interval);
+  invalidateAccess(farmId);
 
   return prisma.$transaction(async (tx) => {
-    await tx.subscriptionInvoice.create({
-      data: {
-        subscriptionId: subscription.id,
-        number: await nextInvoiceNumber(),
-        status: SubscriptionInvoiceStatus.ISSUED,
-        periodStart,
-        periodEnd,
-        issuedAt: now,
-        dueDate: new Date(now.getTime() + 15 * 86_400_000),
-        amountBob: subscription.priceBob,
-      },
-    });
+    // Un plan gratuito solo extiende el periodo: no hay nada que cobrar.
+    if (Number(subscription.priceBob) > 0) {
+      await tx.subscriptionInvoice.create({
+        data: {
+          subscriptionId: subscription.id,
+          number: await nextInvoiceNumber(),
+          status: SubscriptionInvoiceStatus.ISSUED,
+          periodStart,
+          periodEnd,
+          issuedAt: now,
+          dueDate: invoiceDueDate(now, periodStart),
+          amountBob: subscription.priceBob,
+        },
+      });
+    }
     return tx.subscription.update({
       where: { farmId },
       data: {
@@ -228,11 +236,13 @@ export async function payInvoice(
       },
     });
     if (fullyPaid) {
-      // Un pago al día reactiva una suscripción suspendida por mora.
+      // Un pago al día reactiva una suscripción suspendida por mora (al instante: se descarta el caché de permisos).
       await tx.subscription.updateMany({
         where: { id: invoice.subscriptionId, status: { in: [SubscriptionStatus.PAST_DUE, SubscriptionStatus.SUSPENDED] } },
         data: { status: SubscriptionStatus.ACTIVE, suspendedAt: null },
       });
+      const sub = await tx.subscription.findUnique({ where: { id: invoice.subscriptionId }, select: { farmId: true } });
+      if (sub) invalidateAccess(sub.farmId);
     }
     return updated;
   });

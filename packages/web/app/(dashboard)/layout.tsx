@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
 import { AccessGate } from "@/components/access-gate";
 import { PageTransition } from "@/components/page-transition";
+import { SubscriptionBanner } from "@/features/billing/components/subscription-banner";
 
 export default function DashboardLayout({ children }: PropsWithChildren) {
   return (
@@ -19,6 +20,7 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
             <ThemeToggle />
           </div>
         </header>
+        <SubscriptionBanner />
         <main className="min-h-0 flex-1 overflow-auto overscroll-contain p-4 md:p-6"><AccessGate><PageTransition>{children}</PageTransition></AccessGate></main>
       </SidebarInset>
     </SidebarProvider>

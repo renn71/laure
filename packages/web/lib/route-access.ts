@@ -26,6 +26,7 @@ export const ROUTE_ACCESS: RouteAccess[] = [
   { prefix: "/configuracion/registros", anyOf: ["settings.farm"] },
   { prefix: "/configuracion/inventario", anyOf: ["settings.farm"] },
   { prefix: "/configuracion/infraestructura", anyOf: ["infrastructure.manage"] },
+  { prefix: "/configuracion/plan", anyOf: ["settings.farm"] },
   { prefix: "/users", anyOf: ["settings.users"] },
   { prefix: "/infraestructura", anyOf: ["infrastructure.manage"] },
   { prefix: "/finanzas/contabilidad", anyOf: ["accounting.view"] },

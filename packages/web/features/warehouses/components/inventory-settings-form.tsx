@@ -62,8 +62,8 @@ const SECTIONS: { title: string; fields: FieldDef[] }[] = [
         title: "Control del alimento",
         description: "Cómo se relacionan las bolsas con el stock del insumo.",
         options: [
-          { value: "BAGS_ONLY", label: "Solo por bolsas", hint: "El consumo se registra en la bolsa; el stock del insumo no cambia." },
-          { value: "DEDUCT_ON_CONSUMPTION", label: "Descontar stock", hint: "Insumos en kg: cada consumo resta sus kg. Por bolsa: resta 1 al vaciarla." },
+          { value: "DEDUCT_ON_CONSUMPTION", label: "Descontar al dar de comer (recomendado)", hint: "Lo que se registra en el celular baja el stock: en kg resta los kg; por bolsa, resta 1 al vaciarla." },
+          { value: "BAGS_ONLY", label: "Solo por bolsas", hint: "El consumo queda en la bolsa y el stock del almacén no baja: las salidas se cargan a mano." },
         ],
       },
     ],

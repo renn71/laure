@@ -25,6 +25,14 @@ import {
   getPlatformMetrics,
   getFarmSubscription,
 } from "./services/billing.service.js";
+import {
+  getPaymentInfo,
+  paymentInfoSchema,
+  reportPayment,
+  reportPaymentSchema,
+  runBillingCycle,
+  setPaymentInfo,
+} from "./services/billing-cycle.service.js";
 
 const planSchema = z.object({
   code: z.string().min(2).max(40),
@@ -144,6 +152,22 @@ export const billingModule: FastifyPluginAsync = async (fastify) => {
     return reply.send(await runDunning());
   });
 
+  /** Corre ya el ciclo de cobro (renovaciones, mora y suspensiones) que el programador hace solo. */
+  fastify.post("/billing/run", async (req, reply) => {
+    if (await guardSuper(reply, req.claims!.sub)) return;
+    return reply.send(await runBillingCycle());
+  });
+
+  fastify.get("/billing/payment-info", async (req, reply) => {
+    if (await guardSuper(reply, req.claims!.sub)) return;
+    return reply.send(await getPaymentInfo());
+  });
+
+  fastify.put("/billing/payment-info", async (req, reply) => {
+    if (await guardSuper(reply, req.claims!.sub)) return;
+    return reply.send(await setPaymentInfo(paymentInfoSchema.parse(req.body)));
+  });
+
   fastify.get("/metrics", async (req, reply) => {
     if (await guardSuper(reply, req.claims!.sub)) return;
     return reply.send(await getPlatformMetrics());
@@ -158,7 +182,18 @@ export const farmSubscriptionModule: FastifyPluginAsync = async (fastify) => {
     async (req: FastifyRequest<{ Params: { farmId: string } }>, reply: FastifyReply) => {
       const { farmId } = req.params;
       if (!(await assertTenant(reply, req.claims!, farmId))) return;
-      return reply.send(await getFarmSubscription(farmId));
+      const [data, paymentInfo] = await Promise.all([getFarmSubscription(farmId), getPaymentInfo()]);
+      return reply.send({ ...data, paymentInfo });
+    },
+  );
+
+  /** "Ya pagué": la granja informa el comprobante; el superadmin confirma el cobro. Solo administradores (route-permissions). */
+  fastify.post(
+    "/:farmId/subscription/invoices/:invoiceId/report",
+    async (req: FastifyRequest<{ Params: { farmId: string; invoiceId: string } }>, reply: FastifyReply) => {
+      const { farmId, invoiceId } = req.params;
+      if (!(await assertTenant(reply, req.claims!, farmId))) return;
+      return reply.send(await reportPayment(farmId, invoiceId, reportPaymentSchema.parse(req.body)));
     },
   );
 };

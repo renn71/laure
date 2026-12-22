@@ -290,6 +290,11 @@ export async function flushOutbox(token: string): Promise<{ synced: number; fail
         notifySessionExpired();
         break;
       }
+      if (res.status === 402) {
+        // Granja en solo lectura por falta de pago: lo cargado en el campo no se pierde, queda en el teléfono
+        // y se envía solo cuando se regularice la suscripción.
+        break;
+      }
       if (res.status >= 500) {
         // Error del servidor: se reintenta más tarde; tras varios intentos se avisa como fallida.
         const attempts = (item.attempts ?? 0) + 1;

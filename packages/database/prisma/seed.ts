@@ -176,16 +176,59 @@ async function main() {
       }
     }
 
+    // Cobro: un caso real por granja. San Isidro al día (con su factura pagada), Doña Rosa con una factura
+    // por vencer (para ver Mi plan → "Ya pagué") y Nueva Esperanza en prueba gratis que termina en 4 días.
     const plan = await prisma.plan.findUniqueOrThrow({ where: { code: def.plan } });
-    const start = new Date();
-    const end = new Date(start);
-    end.setMonth(end.getMonth() + 1);
-    await prisma.subscription.upsert({
-      where: { farmId: farm.id },
-      create: { farmId: farm.id, planId: plan.id, status: "ACTIVE" as any, currentPeriodStart: start, currentPeriodEnd: end, priceBob: plan.priceBob },
-      update: {},
-    });
+    const DAY = 86_400_000;
+    const now = Date.now();
+    const has = (email: string) => def.users.some((u) => u.email === email);
+    const kind = has("nueva@farm.local") ? "trial" : has("rosa@farm.local") ? "due" : "paid";
+    const start = new Date(kind === "due" ? now - 27 * DAY : now - 10 * DAY);
+    const end = kind === "trial" ? new Date(now + 4 * DAY) : new Date(start.getTime() + 30 * DAY);
+    const existing = await prisma.subscription.findUnique({ where: { farmId: farm.id } });
+    if (!existing) {
+      const sub = await prisma.subscription.create({
+        data: {
+          farmId: farm.id,
+          planId: plan.id,
+          status: (kind === "trial" ? "TRIALING" : "ACTIVE") as any,
+          trialEndsAt: kind === "trial" ? end : null,
+          currentPeriodStart: start,
+          currentPeriodEnd: end,
+          priceBob: plan.priceBob,
+        },
+      });
+      if (kind !== "trial") {
+        const count = await prisma.subscriptionInvoice.count();
+        await prisma.subscriptionInvoice.create({
+          data: {
+            subscriptionId: sub.id,
+            number: `SUB-${new Date(now).getFullYear()}-${String(count + 1).padStart(5, "0")}`,
+            status: (kind === "paid" ? "PAID" : "ISSUED") as any,
+            periodStart: start,
+            periodEnd: end,
+            issuedAt: start,
+            dueDate: kind === "paid" ? new Date(start.getTime() + 10 * DAY) : new Date(now + 2 * DAY),
+            amountBob: plan.priceBob,
+            paidAmountBob: kind === "paid" ? plan.priceBob : 0,
+            paidAt: kind === "paid" ? new Date(start.getTime() + 3 * DAY) : null,
+            paymentMethod: kind === "paid" ? ("TRANSFER" as any) : null,
+            paymentReference: kind === "paid" ? "QR-104233" : null,
+          },
+        });
+      }
+    }
   }
+
+  // Datos de pago de ejemplo que ve cada granja en Configuración → Mi plan (el superadmin los cambia en Plataforma → Cobro).
+  await prisma.platformSetting.upsert({
+    where: { key: "billing.paymentInfo" },
+    create: {
+      key: "billing.paymentInfo",
+      value: { instructions: "Banco de ejemplo\nCuenta corriente 0000-000000\nTitular: Laurë (demo)\nNIT 0000000", qrImage: null, contact: "+591 70000000" },
+    },
+    update: {},
+  });
 
   console.log("Seed base completado. Usuarios:");
   console.log("  super@greeet.local    / admin12345     (plataforma)");

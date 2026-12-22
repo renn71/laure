@@ -63,6 +63,11 @@ export type PlatformInvoice = {
   amountBob: number;
   paidAmountBob: number;
   paidAt: string | null;
+  /** La granja avisó que pagó (desde Mi plan); falta confirmar el cobro. */
+  reportedAt?: string | null;
+  reportedMethod?: "CASH" | "TRANSFER" | "CHECK" | "DEPOSIT" | "OTHER" | null;
+  reportedReference?: string | null;
+  reportedNote?: string | null;
   isOverdue?: boolean;
   subscription?: { farm: { id: string; name: string }; plan: { name: string } };
 };

@@ -32,7 +32,7 @@ export type InventorySettings = z.infer<typeof inventorySettingsSchema>;
 export type InventorySettingKey = keyof InventorySettings;
 
 export const DEFAULT_INVENTORY_SETTINGS: InventorySettings = {
-  foodStockMode: "BAGS_ONLY",
+  foodStockMode: "DEDUCT_ON_CONSUMPTION",
   mobileWarehouseMode: "DEFAULT",
   restrictToAssignedWarehouses: false,
   transferMode: "INSTANT",

@@ -24,6 +24,7 @@ import { bob, shortDate } from "@/features/finance/lib/format";
 import { ModulePicker } from "@/features/access/components/module-picker";
 import { getCatalog } from "@/features/access/lib/api";
 import { FarmsTab } from "./farms-tab";
+import { PaymentInfoCard } from "@/features/billing/components/payment-info-card";
 import {
   assignPlan, createPlan, fetchMetrics, listFarms, listInvoices, listPlans, listSubscriptions,
   payInvoice, renewSubscription, runDunning, setSubscriptionStatus, updatePlan,
@@ -145,8 +146,8 @@ export function PlatformPage() {
   });
 
   const payMutation = useMutation({
-    mutationFn: ({ id, amountBob }: { id: string; amountBob: number }) =>
-      payInvoice(id, { amountBob, paymentMethod: "TRANSFER" }),
+    mutationFn: ({ id, amountBob, method, reference }: { id: string; amountBob: number; method?: string | null; reference?: string | null }) =>
+      payInvoice(id, { amountBob, paymentMethod: method ?? "TRANSFER", ...(reference ? { paymentReference: reference } : {}) }),
     onSuccess: () => {
       toast.success("Factura cobrada");
       invalidate();
@@ -196,6 +197,7 @@ export function PlatformPage() {
           <TabsTrigger value="subscriptions">Suscripciones</TabsTrigger>
           <TabsTrigger value="plans">Planes</TabsTrigger>
           <TabsTrigger value="invoices">Facturas</TabsTrigger>
+          <TabsTrigger value="billing">Cobro</TabsTrigger>
         </TabsList>
 
         <TabsContent value="farms">
@@ -357,13 +359,25 @@ export function PlatformPage() {
                       <Badge variant={i.status === "PAID" ? "success" : i.status === "OVERDUE" ? "destructive" : "outline"}>
                         {INVOICE_STATUS_LABELS[i.status]}
                       </Badge>
+                      {i.status !== "PAID" && i.reportedAt ? (
+                        <p className="mt-1 text-xs text-amber-700 dark:text-amber-300" title={i.reportedNote ?? undefined}>
+                          Pago avisado {shortDate(i.reportedAt)} · comp. {i.reportedReference}
+                        </p>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-right">
                       {i.status !== "PAID" && (
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => payMutation.mutate({ id: i.id, amountBob: i.amountBob - i.paidAmountBob })}
+                          onClick={() =>
+                            payMutation.mutate({
+                              id: i.id,
+                              amountBob: Number(i.amountBob) - Number(i.paidAmountBob),
+                              method: i.reportedMethod,
+                              reference: i.reportedReference,
+                            })
+                          }
                         >
                           <CreditCard className="size-3.5" />
                           Cobrar
@@ -375,6 +389,9 @@ export function PlatformPage() {
               </TableBody>
             </Table>
           )}
+        </TabsContent>
+        <TabsContent value="billing">
+          <PaymentInfoCard />
         </TabsContent>
       </Tabs>
 
