@@ -45,7 +45,7 @@ import { useEnvTypes } from "@/features/compliance/lib/use-env-types";
 
 type Tab = "environments" | "barns" | "map";
 
-// ���� Confirm Delete Dialog ����������������������������������������������������������������������������������������������������������
+// ── Confirm Delete Dialog ──
 
 function ConfirmDelete({
   open,
@@ -81,7 +81,7 @@ function ConfirmDelete({
   );
 }
 
-// ���� Create/Edit Environment Dialog ����������������������������������������������������������������������������������������
+// ── Create/Edit Environment Dialog ──
 
 function EnvDialog({
   farmId,
@@ -129,7 +129,7 @@ function EnvDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label>Nombre</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Maternidad A⬦" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Maternidad A…" />
           </div>
           <div className="space-y-1.5">
             <Label>Tipo</Label>
@@ -144,7 +144,7 @@ function EnvDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Notas (opcional)</Label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción⬦" />
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción…" />
           </div>
         </div>
         <DialogFooter>
@@ -159,7 +159,7 @@ function EnvDialog({
   );
 }
 
-// ���� Create/Edit Barn Dialog ������������������������������������������������������������������������������������������������������
+// ── Create/Edit Barn Dialog ──
 
 function BarnDialog({
   farmId,
@@ -220,13 +220,13 @@ function BarnDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label>Nombre</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Galpón 1⬦" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Galpón 1…" />
           </div>
           {!isEdit && (
             <div className="space-y-1.5">
               <Label>Ambiente</Label>
               <Select value={envId} onValueChange={setEnvId}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar⬦" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Seleccionar…" /></SelectTrigger>
                 <SelectContent>
                   {environments.map((e) => (
                     <SelectItem key={e.id} value={e.id}>{e.name} ({ENV_TYPE_LABELS[e.type]})</SelectItem>
@@ -248,13 +248,13 @@ function BarnDialog({
                 </div>
               </div>
               <p className="text-muted-foreground text-xs">
-                Se crearán <strong>{rows * cols} jaulas</strong> ({rows} � {cols}) automáticamente.
+                Se crearán <strong>{rows * cols} jaulas</strong> ({rows} × {cols}) automáticamente.
               </p>
             </>
           )}
           <div className="space-y-1.5">
             <Label>Notas (opcional)</Label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción⬦" />
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción…" />
           </div>
         </div>
         <DialogFooter>
@@ -269,7 +269,7 @@ function BarnDialog({
   );
 }
 
-// ���� Main Page ����������������������������������������������������������������������������������������������������������������������������������
+// ── Main Page ──
 
 export function InfrastructurePage() {
   const qc = useQueryClient();
@@ -331,7 +331,7 @@ export function InfrastructurePage() {
   if (loadingMe) {
     return (
       <div className="flex items-center gap-2 text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" /> Cargando⬦
+        <Loader2 className="size-5 animate-spin" /> Cargando…
       </div>
     );
   }
@@ -396,7 +396,7 @@ export function InfrastructurePage() {
         ))}
       </div>
 
-      {/* ���� Environments ���� */}
+      {/* ── Environments ── */}
       {tab === "environments" && (
         <div className="space-y-3">
           {environments.length === 0 && (
@@ -442,7 +442,7 @@ export function InfrastructurePage() {
                         onClick={() => { setSelectedBarnId(b.id); setTab("map"); }}
                         className="rounded-md border bg-muted px-2 py-1 text-xs hover:bg-accent"
                       >
-                        {b.name} ({b.rows}�{b.cols})
+                        {b.name} ({b.rows}×{b.cols})
                       </button>
                     ))}
                   </div>
@@ -453,7 +453,7 @@ export function InfrastructurePage() {
         </div>
       )}
 
-      {/* ���� Barns ���� */}
+      {/* ── Barns ── */}
       {tab === "barns" && (
         <div className="space-y-3">
           {environments.length === 0 && (
@@ -472,7 +472,7 @@ export function InfrastructurePage() {
                 <div>
                   <CardTitle className="text-base">{barn.name}</CardTitle>
                   <CardDescription>
-                    {barn.environment.name} · {barn.rows} filas � {barn.cols} columnas · {barn._count.pens} jaulas
+                    {barn.environment.name} · {barn.rows} filas · {barn.cols} columnas · {barn._count.pens} jaulas
                   </CardDescription>
                 </div>
                 <div className="flex gap-1 shrink-0">
@@ -512,19 +512,19 @@ export function InfrastructurePage() {
         </div>
       )}
 
-      {/* ���� Map ���� */}
+      {/* ── Map ── */}
       {tab === "map" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <Label className="shrink-0">Galpón</Label>
             <Select value={selectedBarnId ?? ""} onValueChange={setSelectedBarnId}>
               <SelectTrigger className="w-64">
-                <SelectValue placeholder="Seleccionar galpón⬦" />
+                <SelectValue placeholder="Seleccionar galpón…" />
               </SelectTrigger>
               <SelectContent>
                 {barns.map((b) => (
                   <SelectItem key={b.id} value={b.id}>
-                    {b.name} � {b.environment.name}
+                    {b.name} · {b.environment.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -536,14 +536,14 @@ export function InfrastructurePage() {
           )}
           {selectedBarnId && !selectedBarn && (
             <div className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Cargando mapa⬦
+              <Loader2 className="size-4 animate-spin" /> Cargando mapa…
             </div>
           )}
           {selectedBarn && (
             <div className="space-y-2">
               <p className="font-medium text-sm">
                 {selectedBarn.name} · {selectedBarn.environment.name} ·{" "}
-                {selectedBarn.rows} � {selectedBarn.cols} ({selectedBarn.pens.length} jaulas)
+                {selectedBarn.rows} × {selectedBarn.cols} ({selectedBarn.pens.length} jaulas)
               </p>
               <PenMap barn={selectedBarn} farmId={farmId} />
             </div>

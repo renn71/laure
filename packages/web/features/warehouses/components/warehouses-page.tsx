@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import { PageHeader } from "@/components/ds";
 import { useState } from "react";
@@ -65,11 +66,11 @@ function MinStockCell({ farmId, row, canManage }: { farmId: string; row: Warehou
     onError: (e: Error) => toast.error(e.message),
   });
 
-  if (!canManage) return <span className="text-muted-foreground">{row.minStock ?? "—"}</span>;
+  if (!canManage) return <span className="text-muted-foreground">{row.minStock != null ? fmtQty(row.minStock) : "—"}</span>;
   if (!editing) {
     return (
       <button type="button" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setEditing(true)}>
-        {row.minStock ?? "Definir"}
+        {row.minStock != null ? fmtQty(row.minStock) : "Definir"}
       </button>
     );
   }
@@ -158,7 +159,7 @@ function WarehouseDetailSheet({
                             <p className="text-xs text-muted-foreground">{INVENTORY_CATEGORY_LABELS[r.item.category]}</p>
                           </TableCell>
                           <TableCell className={cn("text-right tabular-nums", low && "font-medium text-warning-soft-foreground")}>
-                            {r.quantity} <span className="text-muted-foreground">{r.item.unit}</span>
+                            {fmtQty(r.quantity)} <span className="text-muted-foreground">{r.item.unit}</span>
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
                             <MinStockCell farmId={farmId} row={r} canManage={canManage} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Callout, DataSurface, MobileList, Page, PageHeader, StatusBadge, Toolbar } from "@/components/ds";
 import { useState } from "react";
@@ -173,7 +174,7 @@ export default function TreatmentHistoryPage() {
                   <span className="shrink-0 text-xs text-muted-foreground">{formatDate(t.recordedAt)}</span>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {t.quantity} {t.item.unit} · {animalLabel(t)}
+                  {fmtQty(t.quantity)} {t.item.unit} · {animalLabel(t)}
                   {t.diagnosis ? ` · ${t.diagnosis}` : ""}
                 </p>
               </li>
@@ -205,7 +206,7 @@ export default function TreatmentHistoryPage() {
                       </div>
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">{animalLabel(t)}</TableCell>
-                    <TableCell className="tabular-nums">{t.quantity} {t.item.unit}</TableCell>
+                    <TableCell className="tabular-nums">{fmtQty(t.quantity)} {t.item.unit}</TableCell>
                     <TableCell className="max-w-64 truncate text-muted-foreground" title={t.notes ?? undefined}>{t.diagnosis ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">{userLabel(t)}</TableCell>
                     {isOn("photos") && (

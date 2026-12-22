@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -118,7 +119,7 @@ export function CountDetailPage({ id }: { id: string }) {
     if (diff === 0) return <span className="text-muted-foreground">0</span>;
     return (
       <span className={cn("font-medium tabular-nums", diff > 0 ? "text-success-soft-foreground" : "text-danger-soft-foreground")}>
-        {diff > 0 ? "+" : ""}{diff} <span className="font-normal text-muted-foreground">{unit}</span>
+        {diff > 0 ? "+" : ""}{fmtQty(diff)} <span className="font-normal text-muted-foreground">{unit}</span>
       </span>
     );
   }
@@ -199,7 +200,7 @@ export function CountDetailPage({ id }: { id: string }) {
               <li key={r.id} className="flex items-center gap-3 px-3.5 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{r.item.name}</p>
-                  <p className="text-xs text-muted-foreground">Sistema {r.systemQuantity} {r.item.unit} · {diffCell(r.diff, r.item.unit)}</p>
+                  <p className="text-xs text-muted-foreground">Sistema {fmtQty(r.systemQuantity)} {r.item.unit} · {diffCell(r.diff, r.item.unit)}</p>
                 </div>
                 {qtyInput(r.itemId, r.raw)}
               </li>
@@ -223,7 +224,7 @@ export function CountDetailPage({ id }: { id: string }) {
                   <TableRow key={r.id}>
                     <TableCell className="font-medium">{r.item.name}</TableCell>
                     <TableCell className="hidden text-muted-foreground lg:table-cell">{INVENTORY_CATEGORY_LABELS[r.item.category]}</TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{r.systemQuantity} {r.item.unit}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{fmtQty(r.systemQuantity)} {r.item.unit}</TableCell>
                     <TableCell className="text-right"><div className="flex justify-end">{qtyInput(r.itemId, r.raw)}</div></TableCell>
                     <TableCell className="text-right">{diffCell(r.diff, r.item.unit)}</TableCell>
                   </TableRow>

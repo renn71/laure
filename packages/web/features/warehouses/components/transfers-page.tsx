@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import { PageHeader } from "@/components/ds";
 import { useState } from "react";
@@ -156,7 +157,7 @@ export function TransfersPage() {
                 {t.lines.map((l) => (
                   <li key={l.id} className="flex justify-between gap-3">
                     <span className="truncate">{l.item.name}</span>
-                    <span className="shrink-0 tabular-nums">{l.quantity} <span className="text-muted-foreground">{l.item.unit}</span></span>
+                    <span className="shrink-0 tabular-nums">{fmtQty(l.quantity)} <span className="text-muted-foreground">{l.item.unit}</span></span>
                   </li>
                 ))}
               </ul>

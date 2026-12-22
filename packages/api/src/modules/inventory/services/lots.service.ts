@@ -24,10 +24,17 @@ async function warehouseQuantity(tx: Tx, itemId: string, warehouseId: string) {
   return row?.quantity ?? 0;
 }
 
+/** Sumar o restar decimales en la base deja restos: el saldo se guarda redondeado. */
+async function cleanLot<L extends { id: string; quantity: number }>(tx: Tx, lot: L) {
+  const quantity = round(lot.quantity);
+  return quantity === lot.quantity ? lot : tx.inventoryLot.update({ where: { id: lot.id }, data: { quantity } });
+}
+
 async function decrease(tx: Tx, taken: LotTake[]) {
   for (const t of taken) {
     const lot = await tx.inventoryLot.update({ where: { id: t.id }, data: { quantity: { decrement: t.quantity } } });
     if (lot.quantity <= 0.0005) await tx.inventoryLot.update({ where: { id: t.id }, data: { quantity: 0, closedAt: new Date() } });
+    else await cleanLot(tx, lot);
   }
 }
 
@@ -52,7 +59,7 @@ export async function addToLot(
     if (existing.expiresAt.toISOString().slice(0, 10) !== args.expiresAt.toISOString().slice(0, 10)) {
       throw new AppError(409, `El lote ${args.lotNumber} ya está registrado con otro vencimiento`, "LOT_EXPIRY_MISMATCH");
     }
-    return tx.inventoryLot.update({ where: { id: existing.id }, data: { quantity: { increment: args.quantity } } });
+    return cleanLot(tx, await tx.inventoryLot.update({ where: { id: existing.id }, data: { quantity: { increment: args.quantity } } }));
   }
   return tx.inventoryLot.create({ data: args });
 }

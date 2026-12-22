@@ -186,7 +186,7 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
             <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Notas adicionales⬦"
+              placeholder="Notas adicionales…"
             />
           </div>
         </div>

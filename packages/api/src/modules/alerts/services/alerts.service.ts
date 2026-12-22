@@ -1,3 +1,4 @@
+import { fmtQty } from "../../../lib/format.js";
 import { prisma, AlertType, AlertSeverity, AnimalType, BatchStatus, CycleStatus, EnvironmentType } from "@greeet/database";
 import { getProductionSettings } from "../../../lib/production-settings.js";
 import { getFarmFeatures } from "../../../core/farm-features.js";
@@ -161,7 +162,7 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
             farmId,
             type: AlertType.STOCK_LOW,
             severity: item.stock === 0 ? AlertSeverity.HIGH : AlertSeverity.MEDIUM,
-            message: `${item.name}: stock bajo (${item.stock} restantes, mínimo ${item.minStock})`,
+            message: `${item.name}: stock bajo (${fmtQty(item.stock)} restantes, mínimo ${fmtQty(item.minStock)})`,
           },
         });
       }

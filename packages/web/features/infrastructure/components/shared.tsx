@@ -28,7 +28,7 @@ import type { BarnSummary, EnvironmentSummary, EnvironmentType } from "@/feature
 import { ENV_TYPE_LABELS } from "@/features/infrastructure/types";
 import { useEnvTypes } from "@/features/compliance/lib/use-env-types";
 
-// ���� Confirm Delete ������������������������������������������������������������������������������������������������������������������������
+// ── Confirm Delete ──
 
 export function ConfirmDelete({
   open,
@@ -66,7 +66,7 @@ export function ConfirmDelete({
   );
 }
 
-// ���� Environment Dialog ����������������������������������������������������������������������������������������������������������������
+// ── Environment Dialog ──
 
 export function EnvDialog({
   farmId,
@@ -120,11 +120,11 @@ export function EnvDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label>Código</Label>
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="AMB-01⬦" maxLength={20} />
+            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="AMB-01…" maxLength={20} />
           </div>
           <div className="space-y-1.5">
             <Label>Nombre (opcional)</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Maternidad A⬦" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Maternidad A…" />
           </div>
           <div className="space-y-1.5">
             <Label>Tipo</Label>
@@ -139,7 +139,7 @@ export function EnvDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Notas (opcional)</Label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción⬦" />
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción…" />
           </div>
         </div>
         <DialogFooter>
@@ -154,7 +154,7 @@ export function EnvDialog({
   );
 }
 
-// ���� Barn Dialog ������������������������������������������������������������������������������������������������������������������������������
+// ── Barn Dialog ──
 
 export function BarnDialog({
   farmId,
@@ -217,17 +217,17 @@ export function BarnDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label>Código</Label>
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="GAL-01⬦" maxLength={20} />
+            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="GAL-01…" maxLength={20} />
           </div>
           <div className="space-y-1.5">
             <Label>Nombre (opcional)</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Galpón principal⬦" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Galpón principal…" />
           </div>
           {!isEdit && (
             <div className="space-y-1.5">
               <Label>Ambiente</Label>
               <Select value={envId} onValueChange={setEnvId}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar⬦" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Seleccionar…" /></SelectTrigger>
                 <SelectContent>
                   {environments.map((e) => (
                     <SelectItem key={e.id} value={e.id}>
@@ -251,13 +251,13 @@ export function BarnDialog({
                 </div>
               </div>
               <p className="text-muted-foreground text-xs">
-                Se crearán <strong>{rows * cols} jaulas</strong> ({rows} � {cols}) automáticamente.
+                Se crearán <strong>{rows * cols} jaulas</strong> ({rows} × {cols}) automáticamente.
               </p>
             </>
           )}
           <div className="space-y-1.5">
             <Label>Notas (opcional)</Label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción⬦" />
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Descripción…" />
           </div>
         </div>
         <DialogFooter>

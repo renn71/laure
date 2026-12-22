@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity, ArrowRightLeft, Baby, Calendar, ChevronRight, Clock,
@@ -281,7 +282,7 @@ function TreatmentsTab({ farmId, animalId }: { farmId: string; animalId: string 
               <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
                 <span className="capitalize">{t.item.category.toLowerCase()}</span>
                 <span>·</span>
-                <span className="font-semibold text-foreground">{t.quantity} {t.item.unit}</span>
+                <span className="font-semibold text-foreground">{fmtQty(t.quantity)} {t.item.unit}</span>
               </div>
             </div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
@@ -351,7 +352,7 @@ function FoodTab({ farmId, penId }: { farmId: string; penId: string | null }) {
             </div>
             <div className="shrink-0 text-right">
               <p className="text-xl font-bold leading-none">
-                {c.quantityKg} <span className="text-sm font-normal text-muted-foreground">kg</span>
+                {fmtQty(c.quantityKg)} <span className="text-sm font-normal text-muted-foreground">kg</span>
               </p>
             </div>
           </div>
@@ -398,9 +399,9 @@ function actionTitle(action: AnimalActivityAction, details: Record<string, unkno
     case "PEN_REMOVED":       return `Retirada de jaula ${d.fromPenCode ?? "—"}`;
     case "WEIGHT_RECORDED":   return `Peso: ${d.weight} kg${d.prevWeight != null ? ` (antes: ${d.prevWeight} kg)` : ""}`;
     case "WEIGHT_DELETED":    return "Registro de peso eliminado";
-    case "FOOD_GIVEN":        return `${d.quantityKg} kg${d.itemName ? ` de ${d.itemName}` : ""}`;
+    case "FOOD_GIVEN":        return `${fmtQty(d.quantityKg)} kg${d.itemName ? ` de ${d.itemName}` : ""}`;
     case "OBSERVATION_ADDED": return `Obs: ${OBS_ES[d.type as string] ?? d.type}`;
-    case "TREATMENT_APPLIED": return `${d.itemName} — ${d.quantity} ${d.itemUnit}`;
+    case "TREATMENT_APPLIED": return `${d.itemName} — ${fmtQty(d.quantity)} ${d.itemUnit}`;
     case "UPDATED":           return "Información actualizada";
     default:                  return action;
   }

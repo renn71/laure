@@ -122,7 +122,7 @@ export function CreateObservationDialog({ farmId }: Props) {
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Describe lo observado⬦"
+              placeholder="Describe lo observado…"
             />
           </div>
           {isOn("photos") && (

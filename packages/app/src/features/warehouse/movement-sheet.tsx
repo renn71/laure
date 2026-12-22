@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format';
 import { useState } from 'react';
 
 import { isFeatureOn } from '@/features/auth';
@@ -85,7 +86,7 @@ export function MovementSheet({
       open
       onClose={onClose}
       title={item.name}
-      subtitle={`Aquí hay ${here} ${item.unit} · total ${item.stock}`}
+      subtitle={`Aquí hay ${formatNumber(here, 3)} ${item.unit} · total ${formatNumber(item.stock, 3)}`}
       footer={<Button label="Guardar" onPress={() => void save()} loading={saving} disabled={!valid} />}>
       <ChipGroup<Type>
         value={type}

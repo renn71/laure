@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
@@ -178,7 +179,7 @@ export function TreatmentForm({
             {medicines.map((m) => (
               <Pressable key={m.id} style={[s.penItem, selectedId === m.id && s.penItemSelected]} onPress={() => setSelectedId(m.id)}>
                 <Text style={[s.penCode, selectedId === m.id && s.penCodeSelected]}>{m.name}</Text>
-                <Text style={[s.penPos, selectedId === m.id && s.penPosSelected]}>Stock: {m.currentStock} {m.unit}</Text>
+                <Text style={[s.penPos, selectedId === m.id && s.penPosSelected]}>Stock: {formatNumber(m.currentStock, 3)} {m.unit}</Text>
               </Pressable>
             ))}
           </ScrollView>

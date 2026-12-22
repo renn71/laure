@@ -79,7 +79,7 @@ export function EditAnimalDialog({ animal, farmId, onClose }: Props) {
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Editar {animal.earTag}</DialogTitle>
-          <DialogDescription>{ANIMAL_TYPE_LABELS[animal.type]} � modifica los datos editables del animal.</DialogDescription>
+          <DialogDescription>{ANIMAL_TYPE_LABELS[animal.type]} · modifica los datos editables del animal.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="rounded-md bg-muted px-3 py-2 text-sm">
@@ -157,7 +157,7 @@ export function EditAnimalDialog({ animal, farmId, onClose }: Props) {
             <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Notas adicionales⬦"
+              placeholder="Notas adicionales…"
             />
           </div>
         </div>

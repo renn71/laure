@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
@@ -57,7 +58,7 @@ export function TransferDialog({
     const item = items.find((i) => i.id === l.itemId);
     const q = Number(l.quantity);
     if (!(q > 0)) return "Cantidad inválida";
-    if (item && q > (item.warehouseStock ?? 0)) return `Máx. ${item.warehouseStock} ${item.unit}`;
+    if (item && q > (item.warehouseStock ?? 0)) return `Máx. ${fmtQty(item.warehouseStock)} ${item.unit}`;
     return null;
   });
   const validLines = lines.filter((l, i) => l.itemId && Number(l.quantity) > 0 && !lineErrors[i]);
@@ -138,7 +139,7 @@ export function TransferDialog({
                     <SelectContent>
                       {available.filter((it) => it.id === line.itemId || !usedIds.has(it.id)).map((it) => (
                         <SelectItem key={it.id} value={it.id}>
-                          {it.name} <span className="text-muted-foreground">· {it.warehouseStock} {it.unit}</span>
+                          {it.name} <span className="text-muted-foreground">· {fmtQty(it.warehouseStock)} {it.unit}</span>
                         </SelectItem>
                       ))}
                     </SelectContent>

@@ -52,7 +52,7 @@ function PenDialog({ pen, farmId, onClose }: PenDialogProps) {
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Jaula {pen.code}</DialogTitle>
-          <DialogDescription>Fila {pen.row} · Columna {pen.col} � actualiza estado u observaciones.</DialogDescription>
+          <DialogDescription>Fila {pen.row} · Columna {pen.col} · actualiza estado u observaciones.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
@@ -73,7 +73,7 @@ function PenDialog({ pen, farmId, onClose }: PenDialogProps) {
             <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Observaciones⬦"
+              placeholder="Observaciones…"
             />
           </div>
           <div className="rounded-md bg-muted px-3 py-2">

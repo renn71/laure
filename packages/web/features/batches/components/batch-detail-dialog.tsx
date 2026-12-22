@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -160,7 +161,7 @@ function WeightsTab({ farmId, batchId }: { farmId: string; batchId: string }) {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="font-semibold">{w.avgWeightKg.toFixed(2)} kg</span>
-              <span className="text-muted-foreground text-xs">· {w.quantity} animales</span>
+              <span className="text-muted-foreground text-xs">· {fmtQty(w.quantity)} animales</span>
             </div>
             {w.notes && <p className="text-xs text-muted-foreground truncate">{w.notes}</p>}
             {w.user && (
@@ -212,7 +213,7 @@ function FoodTab({ farmId, penId }: { farmId: string; penId: string | null }) {
               {c.notes && <p className="text-xs text-muted-foreground truncate">{c.notes}</p>}
             </div>
             <div className="text-right shrink-0">
-              <p className="font-medium">{c.quantityKg} kg</p>
+              <p className="font-medium">{fmtQty(c.quantityKg)} kg</p>
               <p className="text-xs text-muted-foreground">{formatDate(c.recordedAt)}</p>
             </div>
           </div>
@@ -278,11 +279,11 @@ function actionTitle(action: BatchActivityAction, details: Record<string, unknow
     case "CREATED":
       return `Lote creado${d.origin === "WEANING" ? " por destete" : d.origin === "EXTERNAL" ? " — compra externa" : ""}${d.penCode ? ` · jaula ${d.penCode}` : ""}`;
     case "WEIGHT_RECORDED":
-      return `Peso registrado: ${d.avgWeightKg} kg · ${d.quantity} animales${d.prevWeightKg != null ? ` (anterior: ${d.prevWeightKg} kg)` : ""}`;
+      return `Peso registrado: ${d.avgWeightKg} kg · ${fmtQty(d.quantity)} animales${d.prevWeightKg != null ? ` (anterior: ${d.prevWeightKg} kg)` : ""}`;
     case "WEIGHT_DELETED":
       return `Registro de peso eliminado: ${d.avgWeightKg} kg`;
     case "TRANSFERRED":
-      return `Lote transferido — ${d.quantity} animales`;
+      return `Lote transferido — ${fmtQty(d.quantity)} animales`;
     case "TRANSFER_RECEIVED":
       return `Lote recibido desde ${d.fromCode ?? "—"}${d.penCode ? ` · jaula ${d.penCode}` : ""}`;
     case "CLOSED":
@@ -292,11 +293,11 @@ function actionTitle(action: BatchActivityAction, details: Record<string, unknow
     case "PEN_ASSIGNED":
       return `Asignado a jaula ${d.penCode ?? "—"}`;
     case "FOOD_GIVEN":
-      return `Alimento: ${d.quantityKg} kg${d.itemName ? ` — ${d.itemName}` : ""}`;
+      return `Alimento: ${fmtQty(d.quantityKg)} kg${d.itemName ? ` — ${d.itemName}` : ""}`;
     case "OBSERVATION_ADDED":
       return `Observación registrada${d.type ? `: ${d.type}` : ""}`;
     case "TREATMENT_APPLIED":
-      return `Tratamiento: ${d.itemName ?? "—"} — ${d.quantity} ${d.itemUnit ?? ""}`;
+      return `Tratamiento: ${d.itemName ?? "—"} — ${fmtQty(d.quantity)} ${d.itemUnit ?? ""}`;
     case "UPDATED":
       return "Información actualizada";
     default:

@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -347,7 +348,7 @@ export default function DashboardHomePage() {
             <div className="mt-2 flex flex-wrap gap-1.5 border-t pt-3">
               {lowStock.slice(0, 8).map((i) => (
                 <StatusBadge key={i.id} tone={i.stock === 0 ? "danger" : "warning"}>
-                  {i.name} · {i.stock} {i.unit}
+                  {i.name} · {fmtQty(i.stock)} {i.unit}
                 </StatusBadge>
               ))}
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import { PageHeader } from "@/components/ds";
 import { useMemo, useState } from "react";
@@ -123,7 +124,7 @@ export function StockPage() {
       <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
         {parts.map((s) => (
           <span key={s.warehouseId} className="whitespace-nowrap">
-            {s.warehouse.name} <span className="font-medium text-foreground tabular-nums">{s.quantity}</span>
+            {s.warehouse.name} <span className="font-medium text-foreground tabular-nums">{fmtQty(s.quantity)}</span>
           </span>
         ))}
       </span>
@@ -228,7 +229,7 @@ export function StockPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="truncate text-sm font-medium">{item.name}</p>
-                    <p className="shrink-0 text-sm tabular-nums">{qty} <span className="text-muted-foreground">{item.unit}</span></p>
+                    <p className="shrink-0 text-sm tabular-nums">{fmtQty(qty)} <span className="text-muted-foreground">{item.unit}</span></p>
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">{INVENTORY_CATEGORY_LABELS[item.category]}</span>
@@ -260,9 +261,9 @@ export function StockPage() {
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">{item.name}</TableCell>
                     <TableCell className="hidden text-muted-foreground lg:table-cell">{INVENTORY_CATEGORY_LABELS[item.category]}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{qty} <span className="text-muted-foreground">{item.unit}</span></TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">{fmtQty(qty)} <span className="text-muted-foreground">{item.unit}</span></TableCell>
                     {!whFilter && multi && <TableCell className="hidden lg:table-cell">{distribution(item)}</TableCell>}
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{min ?? "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{fmtQty(min)}</TableCell>
                     {canSeeValue && (
                       <TableCell className="hidden text-right tabular-nums xl:table-cell">{value != null ? bob(value) : <span className="text-muted-foreground">—</span>}</TableCell>
                     )}

@@ -63,7 +63,7 @@ export function MoveToPenDialog({ animal, farmId, onClose, historyOpen }: Props)
           <div className="space-y-1.5">
             <Label>Jaula destino</Label>
             {pensLoading ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-3 animate-spin" />Cargando jaulas⬦</div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-3 animate-spin" />Cargando jaulas…</div>
             ) : (
               <Select value={penId || "__none__"} onValueChange={(v) => setPenId(v === "__none__" ? "" : v)}>
                 <SelectTrigger><SelectValue placeholder="Sin jaula" /></SelectTrigger>
@@ -83,7 +83,7 @@ export function MoveToPenDialog({ animal, farmId, onClose, historyOpen }: Props)
             <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ej. Destete, cambio de etapa⬦"
+              placeholder="Ej. Destete, cambio de etapa…"
             />
           </div>
         </div>

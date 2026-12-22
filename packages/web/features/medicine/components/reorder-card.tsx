@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -36,12 +37,12 @@ export function ReorderCard({ category, showEmpty }: { category?: string; showEm
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
               <span>
-                {r.name} · quedan {r.stock} {r.unit}
+                {r.name} · quedan {fmtQty(r.stock)} {r.unit}
                 {r.daysLeft != null ? ` (${r.daysLeft} días)` : ""}
                 {r.onOrder > 0 ? ` · pedido ${r.onOrder}` : ""}
               </span>
               <span className="font-medium">
-                Pedir {r.suggested} {r.unit}
+                Pedir {fmtQty(r.suggested)} {r.unit}
               </span>
             </li>
           ))}

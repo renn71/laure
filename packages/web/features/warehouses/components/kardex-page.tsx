@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import { PageHeader } from "@/components/ds";
 import { useState } from "react";
@@ -49,7 +50,7 @@ function SignedQty({ m }: { m: KardexMovement }) {
   const sign = dir === "in" ? "+" : dir === "out" ? "−" : "=";
   return (
     <span className="tabular-nums whitespace-nowrap">
-      {sign}{m.quantity} <span className="text-muted-foreground">{m.item.unit}</span>
+      {sign}{fmtQty(m.quantity)} <span className="text-muted-foreground">{m.item.unit}</span>
     </span>
   );
 }
@@ -229,7 +230,7 @@ export function KardexPage() {
                     <TableCell className="text-muted-foreground"><Place m={m} /></TableCell>
                     <TableCell className="text-right"><SignedQty m={m} /></TableCell>
                     <TableCell className="hidden text-right tabular-nums text-muted-foreground lg:table-cell">
-                      {m.balanceAfter != null ? `${m.balanceAfter} ${m.item.unit}` : "—"}
+                      {m.balanceAfter != null ? `${fmtQty(m.balanceAfter)} ${m.item.unit}` : "—"}
                     </TableCell>
                     <TableCell className="hidden max-w-56 truncate text-muted-foreground xl:table-cell">{reference(m) || "—"}</TableCell>
                     <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">

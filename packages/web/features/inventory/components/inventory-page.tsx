@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { fmtQty } from "@/lib/format";
 import { StockSectionTabs } from "./stock-section-tabs";
 import { LoginRedirect } from "@/components/login-redirect";
 import {
@@ -53,17 +54,17 @@ function formatDate(iso: string) {
 //  Sub-components 
 
 function StockIndicator({ item }: { item: InventoryItem }) {
-  if (item.minStock == null) return <span>{item.stock} {item.unit}</span>;
-  if (item.stock === 0) return <span className="font-medium text-danger-soft-foreground">{item.stock} {item.unit} <span className="text-xs">(agotado)</span></span>;
-  if (item.stock <= item.minStock) return <span className="font-medium text-warning-soft-foreground">{item.stock} {item.unit} <span className="text-xs">(bajo mín.)</span></span>;
-  return <span className="text-success-soft-foreground">{item.stock} {item.unit}</span>;
+  if (item.minStock == null) return <span>{fmtQty(item.stock)} {item.unit}</span>;
+  if (item.stock === 0) return <span className="font-medium text-danger-soft-foreground">{fmtQty(item.stock)} {item.unit} <span className="text-xs">(agotado)</span></span>;
+  if (item.stock <= item.minStock) return <span className="font-medium text-warning-soft-foreground">{fmtQty(item.stock)} {item.unit} <span className="text-xs">(bajo mín.)</span></span>;
+  return <span className="text-success-soft-foreground">{fmtQty(item.stock)} {item.unit}</span>;
 }
 
 function StockBadge({ item }: { item: InventoryItem }) {
-  if (item.minStock == null) return <span className="text-sm font-semibold">{item.stock} {item.unit}</span>;
-  if (item.stock === 0) return <span className="text-sm font-semibold text-danger-soft-foreground">{item.stock} {item.unit}</span>;
-  if (item.stock <= item.minStock) return <span className="text-sm font-semibold text-warning-soft-foreground">{item.stock} {item.unit}</span>;
-  return <span className="text-sm font-semibold text-success-soft-foreground">{item.stock} {item.unit}</span>;
+  if (item.minStock == null) return <span className="text-sm font-semibold">{fmtQty(item.stock)} {item.unit}</span>;
+  if (item.stock === 0) return <span className="text-sm font-semibold text-danger-soft-foreground">{fmtQty(item.stock)} {item.unit}</span>;
+  if (item.stock <= item.minStock) return <span className="text-sm font-semibold text-warning-soft-foreground">{fmtQty(item.stock)} {item.unit}</span>;
+  return <span className="text-sm font-semibold text-success-soft-foreground">{fmtQty(item.stock)} {item.unit}</span>;
 }
 
 function MovementHistory({ farmId, item }: { farmId: string; item: InventoryItem }) {
@@ -78,7 +79,7 @@ function MovementHistory({ farmId, item }: { farmId: string; item: InventoryItem
       {movements.map((m) => (
         <div key={m.id} className="flex items-center justify-between gap-4 px-3 py-1.5">
           <span className={`rounded border px-1.5 py-0.5 text-xs font-medium ${MOVEMENT_TYPE_STYLES[m.type]}`}>{MOVEMENT_TYPE_LABELS[m.type]}</span>
-          <span className="font-mono font-medium">{m.quantity} {item.unit}</span>
+          <span className="font-mono font-medium">{fmtQty(m.quantity)} {item.unit}</span>
           {m.warehouse && (
             <span className="text-xs text-muted-foreground">
               {m.type === "TRANSFER_IN" && m.targetWarehouse ? `${m.targetWarehouse.name} → ` : ""}{m.warehouse.name}{m.type === "TRANSFER_OUT" && m.targetWarehouse ? ` → ${m.targetWarehouse.name}` : ""}
@@ -182,7 +183,7 @@ function InventoryCard({
         <div>
           <StockBadge item={item} />
           {item.minStock != null && (
-            <p className="text-[11px] text-muted-foreground">mín. {item.minStock} {item.unit}</p>
+            <p className="text-[11px] text-muted-foreground">mín. {fmtQty(item.minStock)} {item.unit}</p>
           )}
         </div>
         {item.notes && (
@@ -260,7 +261,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
     },
     {
       id: "minStock", header: "Mínimo", enableSorting: false,
-      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.minStock != null ? `${row.original.minStock} ${row.original.unit}` : ""}</span>,
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.minStock != null ? `${fmtQty(row.original.minStock)} ${row.original.unit}` : ""}</span>,
     },
     {
       accessorKey: "updatedAt",
@@ -312,7 +313,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
     <div className="flex flex-col gap-4">
       {lowStock.length > 0 && (
         <Callout tone="warning">
-          <strong>Stock bajo:</strong> {lowStock.map((i) => `${i.name} (${i.stock} ${i.unit})`).join(", ")}
+          <strong>Stock bajo:</strong> {lowStock.map((i) => `${i.name} (${fmtQty(i.stock)} ${i.unit})`).join(", ")}
         </Callout>
       )}
 

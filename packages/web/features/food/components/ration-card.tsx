@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery } from "@tanstack/react-query";
 
@@ -47,7 +48,7 @@ export function RationCard({ showEmpty }: { showEmpty?: boolean } = {}) {
                 {r.code} · {r.section} · {r.heads} cabezas
               </span>
               <span className="tabular-nums">
-                {r.actualKgDay} de {r.expectedKgDay} kg/día{" "}
+                {fmtQty(r.actualKgDay)} de {fmtQty(r.expectedKgDay)} kg/día{" "}
                 {r.deviationPct == null ? (
                   <span className="text-muted-foreground">(sin registros)</span>
                 ) : (

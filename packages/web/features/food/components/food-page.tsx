@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { fmtQty } from "@/lib/format";
 import { PageTabs } from "@/components/page-tabs";
 import { RationCard } from "./ration-card";
 import { useAccess } from "@/features/access/hooks/use-access";
@@ -41,7 +42,7 @@ import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
 import { ALL_WAREHOUSES, WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import type { Warehouse } from "@/features/warehouses/types";
 
-// ���� Constants + helpers ��������������������������������������������������������������������������������������������������������������
+// ── Constants + helpers ──
 
 const BAG_STATUSES: FoodBagStatus[] = ["SEALED", "OPEN", "EMPTY"];
 const STATUS_VARIANT: Record<FoodBagStatus, "default" | "secondary" | "outline"> = {
@@ -54,7 +55,7 @@ function formatDate(iso: string) {
   return new Intl.DateTimeFormat("es", { dateStyle: "medium" }).format(new Date(iso));
 }
 
-// ���� Shared sub-components ����������������������������������������������������������������������������������������������������������
+// ── Shared sub-components ──
 
 function DaysRemainingBadge({ days }: { days: number | null }) {
   if (days === null) return <span className="text-xs text-muted-foreground">Sin datos</span>;
@@ -87,7 +88,7 @@ function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag })
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Registrar consumo</DialogTitle>
-          <DialogDescription>Bolsa #{bag.bagNumber} � {bag.item.name} ({bag.weightKg} kg)</DialogDescription>
+          <DialogDescription>Bolsa #{bag.bagNumber} · {bag.item.name} ({fmtQty(bag.weightKg)} kg)</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
@@ -96,7 +97,7 @@ function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag })
           </div>
           <div className="space-y-1.5">
             <Label>Notas</Label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Información adicional⬦" />
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Información adicional…" />
           </div>
         </div>
         <DialogFooter>
@@ -171,13 +172,13 @@ function MarkEmptyButton({ farmId, bag, size = "sm" }: { farmId: string; bag: Fo
 
 function BagConsumptions({ farmId, bagId }: { farmId: string; bagId: string }) {
   const { data: bag, isLoading } = useQuery({ queryKey: ["food-bag", farmId, bagId], queryFn: () => getBag(farmId, bagId) });
-  if (isLoading) return <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Cargando⬦</div>;
+  if (isLoading) return <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Cargando…</div>;
   if (!bag?.consumptions?.length) return <p className="text-xs text-muted-foreground">Sin consumos registrados.</p>;
   return (
     <div className="divide-y rounded-lg border text-sm">
       {bag.consumptions.map((c) => (
         <div key={c.id} className="flex items-center justify-between gap-4 px-3 py-1.5">
-          <span className="font-mono font-medium">{c.quantityKg} kg</span>
+          <span className="font-mono font-medium">{fmtQty(c.quantityKg)} kg</span>
           {c.notes && <span className="text-xs text-muted-foreground">{c.notes}</span>}
           <span className="ml-auto text-xs text-muted-foreground">{new Date(c.recordedAt).toLocaleDateString("es-BO")}</span>
         </div>
@@ -186,7 +187,7 @@ function BagConsumptions({ farmId, bagId }: { farmId: string; bagId: string }) {
   );
 }
 
-// ���� Grid components ����������������������������������������������������������������������������������������������������������������������
+// ── Grid components ──
 
 function GridSkeleton() {
   return (
@@ -239,7 +240,7 @@ function BagCard({ bag, farmId, warehouses, canMove }: { bag: FoodBag; farmId: s
             </div>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-sm font-semibold">{bag.weightKg} kg</p>
+            <p className="text-sm font-semibold">{fmtQty(bag.weightKg)} kg</p>
             <p className="text-[11px] text-muted-foreground">{bag.item.unit}</p>
           </div>
         </div>
@@ -263,7 +264,7 @@ function BagCard({ bag, farmId, warehouses, canMove }: { bag: FoodBag; farmId: s
   );
 }
 
-// ���� Projection table ��������������������������������������������������������������������������������������������������������������������
+// ── Projection table ──
 
 function ProjectionTable({ farmId }: { farmId: string }) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -276,13 +277,13 @@ function ProjectionTable({ farmId }: { farmId: string }) {
     { id: "bag", accessorKey: "bagNumber", header: ({ column }) => <SortableHeader column={column} title="#" />, cell: ({ row }) => <span className="font-mono">#{row.original.bagNumber}</span> },
     { id: "item", accessorFn: (r) => r.item.name, header: ({ column }) => <SortableHeader column={column} title="Alimento" />, cell: ({ row }) => <span className="font-medium">{row.original.item.name}</span> },
     { id: "status", accessorKey: "status", header: ({ column }) => <SortableHeader column={column} title="Estado" />, cell: ({ row }) => <Badge variant={STATUS_VARIANT[row.original.status]}>{BAG_STATUS_LABELS[row.original.status]}</Badge> },
-    { id: "weight", accessorKey: "weightKg", header: ({ column }) => <SortableHeader column={column} title="Peso (kg)" />, cell: ({ row }) => <span>{row.original.weightKg} kg</span> },
-    { id: "consumption", accessorKey: "dailyConsumptionKg", header: ({ column }) => <SortableHeader column={column} title="Consumo/día" />, cell: ({ row }) => <span className="text-sm">{row.original.dailyConsumptionKg > 0 ? `${row.original.dailyConsumptionKg} kg` : "�"}</span> },
+    { id: "weight", accessorKey: "weightKg", header: ({ column }) => <SortableHeader column={column} title="Peso (kg)" />, cell: ({ row }) => <span>{fmtQty(row.original.weightKg)} kg</span> },
+    { id: "consumption", accessorKey: "dailyConsumptionKg", header: ({ column }) => <SortableHeader column={column} title="Consumo/día" />, cell: ({ row }) => <span className="text-sm">{row.original.dailyConsumptionKg > 0 ? `${row.original.dailyConsumptionKg} kg` : "—"}</span> },
     { id: "days", accessorKey: "estimatedDaysRemaining", header: ({ column }) => <SortableHeader column={column} title="Días rest." />, cell: ({ row }) => <DaysRemainingBadge days={row.original.estimatedDaysRemaining} /> },
   ], []);
   const table = useReactTable({ data, columns, state: { sorting }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
 
-  if (isLoading) return <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Calculando proyección⬦</div>;
+  if (isLoading) return <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Calculando proyección…</div>;
   if (data.length === 0) return <EmptyState icon={Archive} title="Sin proyección" description="No hay bolsas activas para proyectar el stock." hasFilters={false} onClear={() => {}} />;
 
   const critical = data.filter((e) => e.estimatedDaysRemaining !== null && e.estimatedDaysRemaining <= 3);
@@ -303,7 +304,7 @@ function ProjectionTable({ farmId }: { farmId: string }) {
   );
 }
 
-// ���� Main page ����������������������������������������������������������������������������������������������������������������������������������
+// ── Main page ──
 
 export function FoodPage() {
   const { isOn } = useAccess();
@@ -354,7 +355,7 @@ export function FoodPage() {
       ? [{ id: "warehouse", accessorFn: (r: FoodBag) => r.warehouse?.name ?? "", header: ({ column }: { column: Column<FoodBag> }) => <SortableHeader column={column} title="Almacén" />, cell: ({ row }: { row: Row<FoodBag> }) => <span className="text-muted-foreground">{row.original.warehouse?.name ?? "—"}</span> } as ColumnDef<FoodBag>]
       : []),
     { accessorKey: "status", header: ({ column }) => <SortableHeader column={column} title="Estado" />, cell: ({ row }) => <Badge variant={STATUS_VARIANT[row.original.status]}>{BAG_STATUS_LABELS[row.original.status]}</Badge> },
-    { accessorKey: "weightKg", header: ({ column }) => <SortableHeader column={column} title="Peso (kg)" />, cell: ({ row }) => <span>{row.original.weightKg} kg</span> },
+    { accessorKey: "weightKg", header: ({ column }) => <SortableHeader column={column} title="Peso (kg)" />, cell: ({ row }) => <span>{fmtQty(row.original.weightKg)} kg</span> },
     { accessorKey: "openedAt", header: ({ column }) => <SortableHeader column={column} title="Abierta" />, cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.openedAt ? formatDate(row.original.openedAt) : "—"}</span> },
     {
       id: "actions", header: "", enableSorting: false,
@@ -403,7 +404,7 @@ export function FoodPage() {
           <div className="flex items-center gap-2">
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-              <Input placeholder="Buscar por alimento o nº bolsa⬦" value={search} onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="pl-8" />
+              <Input placeholder="Buscar por alimento o nº bolsa…" value={search} onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="pl-8" />
               {search && <button type="button" onClick={() => { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">

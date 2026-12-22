@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -109,7 +110,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
               return (
                 <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                   <span>
-                    {l.item.name} · lote {l.lotNumber} · {l.quantity} {l.item.unit}
+                    {l.item.name} · lote {l.lotNumber} · {fmtQty(l.quantity)} {l.item.unit}
                     {severalWarehouses && l.warehouse ? ` · ${l.warehouse.name}` : ""}
                   </span>
                   <span className="flex items-center gap-3">

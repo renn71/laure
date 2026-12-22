@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
@@ -139,7 +140,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
       <DialogContent showCloseButton={false} className="max-h-[90svh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Registrar movimiento</DialogTitle>
-          <DialogDescription>{item.name} · En este almacén: {warehouseStock} {item.unit} · Total: {item.stock} {item.unit}</DialogDescription>
+          <DialogDescription>{item.name} · En este almacén: {fmtQty(warehouseStock)} {item.unit} · Total: {fmtQty(item.stock)} {item.unit}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           {warehouses.length > 1 && (
@@ -224,7 +225,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
                   <SelectItem value="__auto__">Automático (el que vence primero)</SelectItem>
                   {lots.map((l) => (
                     <SelectItem key={l.id} value={l.id}>
-                      {l.lotNumber} · {l.quantity} {item.unit} · vence {new Date(l.expiresAt).toLocaleDateString("es-BO")}
+                      {l.lotNumber} · {fmtQty(l.quantity)} {item.unit} · vence {new Date(l.expiresAt).toLocaleDateString("es-BO")}
                     </SelectItem>
                   ))}
                 </SelectContent>

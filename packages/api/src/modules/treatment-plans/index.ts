@@ -1,3 +1,4 @@
+import { fmtQty } from "../../lib/format.js";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { prisma, TaskStatus, TaskType } from "@greeet/database";
@@ -82,7 +83,7 @@ export const treatmentPlansModule: FastifyPluginAsync = async (fastify) => {
     const needed = data.dose * data.applications;
     const warnings = [
       csfVaccineWarning(farm.department, item.name),
-      item.stock < needed ? `Para todo el tratamiento se necesitan ${needed} ${item.unit} y hay ${item.stock}` : null,
+      item.stock < needed ? `Para todo el tratamiento se necesitan ${fmtQty(needed)} ${item.unit} y hay ${fmtQty(item.stock)}` : null,
     ].filter(Boolean);
     return reply.code(201).send({ ...plan, warning: warnings.join(". ") || null });
   });

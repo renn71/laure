@@ -1,5 +1,6 @@
 import { prisma, Prisma } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
+import { fmtQty } from "../../../lib/format.js";
 
 /**
  * Núcleo de stock por almacén. Todo cambio de existencias pasa por aquí para mantener
@@ -58,7 +59,7 @@ export async function applyStockDelta(
     if (res.count === 0) {
       const current = await getWarehouseQuantity(tx, warehouseId, itemId);
       const wh = await tx.warehouse.findUnique({ where: { id: warehouseId }, select: { name: true } });
-      throw new AppError(400, `Stock insuficiente en ${wh?.name ?? "el almacén"} (disponible: ${current})`, "INSUFFICIENT_STOCK");
+      throw new AppError(400, `Stock insuficiente en ${wh?.name ?? "el almacén"} (disponible: ${fmtQty(current)})`, "INSUFFICIENT_STOCK");
     }
   } else {
     await tx.warehouseStock.upsert({
@@ -67,8 +68,13 @@ export async function applyStockDelta(
       update: { quantity: { increment: d } },
     });
   }
-  const next = await getWarehouseQuantity(tx, warehouseId, itemId);
-  await tx.inventoryItem.update({ where: { id: itemId }, data: { stock: { increment: round(delta) } } });
+  // Sumar decimales en la base deja restos (4289.899999999997): se guarda redondeado. La fila ya está
+  // bloqueada por el cambio anterior, así que nadie la toca entre la lectura y esta escritura.
+  const raw = await getWarehouseQuantity(tx, warehouseId, itemId);
+  const next = round(raw);
+  if (next !== raw) await tx.warehouseStock.update({ where: key, data: { quantity: next } });
+  const item = await tx.inventoryItem.update({ where: { id: itemId }, data: { stock: { increment: d } } });
+  if (round(item.stock) !== item.stock) await tx.inventoryItem.update({ where: { id: itemId }, data: { stock: round(item.stock) } });
   return next;
 }
 
@@ -116,7 +122,7 @@ export async function checkStockLow(farmId: string, itemId: string, warehouseId?
     await raiseStockAlert(
       farmId,
       `Stock bajo: ${item.name} — `,
-      `Stock bajo: ${item.name} — ${item.stock} ${item.unit} (mín: ${item.minStock})`,
+      `Stock bajo: ${item.name} — ${fmtQty(item.stock)} ${item.unit} (mín: ${fmtQty(item.minStock)})`,
       item.stock <= 0 ? "HIGH" : "MEDIUM",
     );
   }
@@ -130,7 +136,7 @@ export async function checkStockLow(farmId: string, itemId: string, warehouseId?
     await raiseStockAlert(
       farmId,
       `Stock bajo en ${row.warehouse.name}: ${item.name} — `,
-      `Stock bajo en ${row.warehouse.name}: ${item.name} — ${row.quantity} ${item.unit} (mín: ${row.minStock})`,
+      `Stock bajo en ${row.warehouse.name}: ${item.name} — ${fmtQty(row.quantity)} ${item.unit} (mín: ${fmtQty(row.minStock)})`,
       row.quantity <= 0 ? "HIGH" : "MEDIUM",
     );
   }

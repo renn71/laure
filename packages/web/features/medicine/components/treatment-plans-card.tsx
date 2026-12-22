@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtQty } from "@/lib/format";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Printer } from "lucide-react";
@@ -107,7 +108,7 @@ export function TreatmentPlansCard() {
                       {p.item.name} · {p.animal ? `arete ${p.animal.earTag}` : `lote ${p.batch?.code ?? "—"}`}
                     </p>
                     <p className="text-muted-foreground">
-                      {p.dose} {p.item.unit} · {done} de {p.applications} aplicadas
+                      {fmtQty(p.dose)} {p.item.unit} · {done} de {p.applications} aplicadas
                       {next ? ` · próxima ${new Date(next.dueDate).toLocaleDateString("es-BO")}` : ""}
                       {p.diagnosis ? ` · ${p.diagnosis}` : ""}
                     </p>
@@ -149,7 +150,7 @@ export function TreatmentPlansCard() {
                 <SelectTrigger><SelectValue placeholder="Seleccionar…" /></SelectTrigger>
                 <SelectContent>
                   {medicines.map((i) => (
-                    <SelectItem key={i.id} value={i.id}>{i.name} · hay {i.stock} {i.unit}</SelectItem>
+                    <SelectItem key={i.id} value={i.id}>{i.name} · hay {fmtQty(i.stock)} {i.unit}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
