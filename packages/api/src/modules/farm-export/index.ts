@@ -12,7 +12,7 @@ import { photoPath } from "../../lib/photos.js";
  * Un ZIP con un CSV por tabla (para Excel), `datos.json` con todo sin tocar y las fotos.
  *
  * Las tablas salen del esquema: toda tabla con `farmId`, y las que cuelgan de una de ellas (líneas de venta,
- * de compra, etc.). Así una tabla nueva entra sola. Quedan fuera la facturación de Laurë y lo de seguridad.
+ * de compra, etc.). Así una tabla nueva entra sola. Quedan fuera la facturación de Piara y lo de seguridad.
  */
 
 /** Tablas que no son datos de la granja (cobro del servicio, sesiones, claves). */
@@ -104,7 +104,7 @@ export async function buildFarmExport(farmId: string, withPhotos: boolean): Prom
   entries.push({ name: "datos.json", data: Buffer.from(JSON.stringify(all, null, 1)) });
 
   const slug = farm.name.normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "granja";
-  return { zip: buildZip(entries), name: `laure-${slug}-${new Date().toISOString().slice(0, 10)}.zip` };
+  return { zip: buildZip(entries), name: `piara-${slug}-${new Date().toISOString().slice(0, 10)}.zip` };
 }
 
 /** `GET /farms/:farmId/export` (solo administradores, lo aplica el hook global). */

@@ -1,15 +1,15 @@
-/* Landing Laurë — paleta, primitivas 3D y animaciones. Todo va bajo .lp para no afectar al panel. */
+/* Landing Piara — paleta, primitivas 3D y animaciones. Todo va bajo .lp para no afectar al panel. */
 
 .lp {
-  --lp-forest: #138a4f;
-  --lp-forest-ink: #15281e;
-  --lp-sage: #dcf2e0;
-  --lp-sage-soft: #edf8ef;
-  --lp-cream: #f7f3e8;
+  --lp-forest: #1d3f94;
+  --lp-forest-ink: #12264f;
+  --lp-sage: #dfe7f8;
+  --lp-sage-soft: #eef3fd;
+  --lp-cream: #f6f8fc;
   --lp-wheat: #ebc66b;
-  --lp-terra: #e58a6e;
-  --lp-muted: #5e6b62;
-  --lp-line: #e4ded0;
+  --lp-terra: #f0583a;
+  --lp-muted: #5a6480;
+  --lp-line: #dfe3ed;
 
   font-family: var(--font-montserrat), system-ui, sans-serif;
   background: var(--lp-cream);
@@ -29,7 +29,7 @@
 
 /* Surcos de campo: líneas suaves que dan textura sin parecer una cuadrícula técnica */
 .lp-furrows {
-  background-image: repeating-linear-gradient(-12deg, rgb(19 138 79 / 0.05) 0 2px, transparent 2px 26px);
+  background-image: repeating-linear-gradient(-12deg, rgb(29 63 148 / 0.05) 0 2px, transparent 2px 26px);
   mask-image: radial-gradient(ellipse 60% 70% at 70% 60%, #000 20%, transparent 70%);
 }
 
@@ -253,7 +253,7 @@
 .lp-spot {
   position: relative;
   background:
-    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(19 138 79 / 0.07), transparent 45%),
+    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(29 63 148 / 0.07), transparent 45%),
     #fff;
 }
 

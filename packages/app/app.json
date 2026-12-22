@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Laurë",
+    "name": "Piara",
     "slug": "greeet",
     "version": "1.0.0",
     "orientation": "default",
@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#B5432A",
+        "backgroundColor": "#12264F",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -39,7 +39,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#B5432A",
+          "backgroundColor": "#12264F",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 120
@@ -55,7 +55,8 @@
       [
         "expo-notifications",
         {
-          "color": "#B5432A"
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#12264F"
         }
       ],
       [
@@ -67,7 +68,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Laurë usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
+          "cameraPermission": "Piara usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
         }
       ],
       "./plugins/with-release-signing"

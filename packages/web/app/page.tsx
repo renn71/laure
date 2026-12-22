@@ -3,7 +3,7 @@ import LandingPage from "./_components/landing-page";
 import { safeRedirect } from "@/lib/safe-redirect";
 
 export const metadata: Metadata = {
-  title: "Laurë — Gestión inteligente para granjas porcinas",
+  title: "Piara — Gestión inteligente para granjas porcinas",
   description:
     "Software de gestión porcina con trazabilidad completa, alertas automáticas y reportes en tiempo real.",
 };

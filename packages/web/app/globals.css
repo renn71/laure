@@ -62,38 +62,38 @@
 :root {
   --font-google-sans: var(--font-montserrat), system-ui, sans-serif;
   --radius: 0.75rem;
-  --background: oklch(0.995 0.002 150);
-  --foreground: oklch(0.24 0.01 160);
+  --background: oklch(0.995 0.002 264);
+  --foreground: oklch(0.24 0.025 264);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.01 160);
+  --card-foreground: oklch(0.24 0.01 264);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.01 160);
-  --primary: oklch(0.27 0.015 160);
-  --primary-foreground: oklch(0.985 0.003 150);
-  --secondary: oklch(0.965 0.006 150);
-  --secondary-foreground: oklch(0.30 0.012 160);
-  --muted: oklch(0.968 0.005 150);
-  --muted-foreground: oklch(0.56 0.008 160);
-  --accent: oklch(0.962 0.008 150);
-  --accent-foreground: oklch(0.27 0.015 160);
+  --popover-foreground: oklch(0.24 0.01 264);
+  --primary: oklch(0.275 0.08 264);
+  --primary-foreground: oklch(0.985 0.003 264);
+  --secondary: oklch(0.965 0.006 264);
+  --secondary-foreground: oklch(0.30 0.012 264);
+  --muted: oklch(0.968 0.005 264);
+  --muted-foreground: oklch(0.54 0.02 264);
+  --accent: oklch(0.962 0.008 264);
+  --accent-foreground: oklch(0.27 0.015 264);
   --destructive: oklch(0.577 0.2 27);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.925 0.006 150);
-  --input: oklch(0.91 0.007 150);
-  --ring: oklch(0.55 0.05 155);
+  --border: oklch(0.925 0.006 264);
+  --input: oklch(0.91 0.007 264);
+  --ring: oklch(0.52 0.12 264);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.975 0.006 150);
-  --sidebar-foreground: oklch(0.54 0.008 160);
-  --sidebar-primary: oklch(0.42 0.06 155);
-  --sidebar-primary-foreground: oklch(0.98 0.005 150);
-  --sidebar-accent: oklch(0.935 0.022 152);
-  --sidebar-accent-foreground: oklch(0.40 0.04 155);
-  --sidebar-border: oklch(0.92 0.008 150);
-  --sidebar-ring: oklch(0.55 0.05 155);
+  --sidebar: oklch(0.975 0.006 264);
+  --sidebar-foreground: oklch(0.5 0.02 264);
+  --sidebar-primary: oklch(0.275 0.08 264);
+  --sidebar-primary-foreground: oklch(0.98 0.005 264);
+  --sidebar-accent: oklch(0.935 0.022 264);
+  --sidebar-accent-foreground: oklch(0.33 0.09 264);
+  --sidebar-border: oklch(0.92 0.008 264);
+  --sidebar-ring: oklch(0.55 0.05 264);
 
   /* Tonos de estado (DS): fondo suave + texto. Cambiar aquí repinta toda la app. */
   --success-soft: oklch(0.95 0.025 150);
@@ -295,7 +295,7 @@
   }
   [data-slot="sidebar-content"] {
     scrollbar-width: thin;
-    scrollbar-color: oklch(0.88 0.01 150) transparent;
+    scrollbar-color: oklch(0.88 0.01 264) transparent;
   }
   [data-slot="sidebar-content"]::-webkit-scrollbar {
     width: 3px;
@@ -304,7 +304,7 @@
     background: transparent;
   }
   [data-slot="sidebar-content"]::-webkit-scrollbar-thumb {
-    background: oklch(0.88 0.01 150);
+    background: oklch(0.88 0.01 264);
     border-radius: 2px;
   }
 }

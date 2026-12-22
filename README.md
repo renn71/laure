@@ -1,6 +1,6 @@
-# Laurë — monorepo
+# Piara — monorepo
 
-> Producto: **Laurë** (software de gestión porcina). Los paquetes, la base de datos y las claves internas siguen usando el identificador técnico `greeet`.
+> Producto: **Piara** (software de gestión porcina). Los paquetes, la base de datos y las claves internas siguen usando el identificador técnico `greeet`; el servidor, los contenedores y el repositorio, `laure` (nombre anterior).
 
 Estructura con [pnpm workspaces](https://pnpm.io/workspaces):
 

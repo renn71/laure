@@ -31,7 +31,7 @@ async function notifyFarmAdmins(farmId: string, subject: string, text: string): 
       admins.map((a) => a.userId),
       { title: subject, body: text.split("\n")[0], data: { type: "billing" } },
     );
-    for (const a of admins) if (a.user.email) await sendMail(a.user.email, `Laurë · ${subject}`, text);
+    for (const a of admins) if (a.user.email) await sendMail(a.user.email, `Piara · ${subject}`, text);
   } catch (e) {
     console.error("[billing] aviso", e);
   }
@@ -40,7 +40,7 @@ async function notifyFarmAdmins(farmId: string, subject: string, text: string): 
 async function notifySuperadmins(subject: string, text: string): Promise<void> {
   try {
     const supers = await prisma.user.findMany({ where: { platformLevel: "superadmin", isActive: true }, select: { email: true } });
-    for (const u of supers) if (u.email) await sendMail(u.email, `Laurë · ${subject}`, text);
+    for (const u of supers) if (u.email) await sendMail(u.email, `Piara · ${subject}`, text);
   } catch (e) {
     console.error("[billing] aviso superadmin", e);
   }

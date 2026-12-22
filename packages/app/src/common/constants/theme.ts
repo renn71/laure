@@ -1,5 +1,5 @@
 /**
- * Tokens de diseño de Laurë campo. Todo color de pantalla sale de aquí (vía `useTheme()` /
+ * Tokens de diseño de Piara campo. Todo color de pantalla sale de aquí (vía `useTheme()` /
  * `makeStyles`) para que el modo claro y oscuro funcionen sin hex sueltos en los componentes.
  * Las variables de `global.css` (NativeWind) usan los mismos valores.
  */
@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
 export type Scheme = 'light' | 'dark';
 
 export type Palette = {
-  /** Fondo de pantalla (crema cálido / carbón). */
+  /** Fondo de pantalla (gris azulado / azul noche). */
   background: string;
   /** Tarjetas, sheets, inputs. */
   surface: string;
@@ -36,7 +36,7 @@ export type Palette = {
   dangerSoft: string;
   info: string;
   infoSoft: string;
-  /** Verde salvia de la marca (secundario). */
+  /** Coral de la marca (secundario). */
   accent: string;
   accentSoft: string;
   overlay: string;
@@ -51,18 +51,18 @@ export type Palette = {
 };
 
 const light: Palette = {
-  background: '#F6F4EF',
+  background: '#F5F6FA',
   surface: '#FFFFFF',
-  surfaceMuted: '#EFECE5',
-  surfacePressed: '#E6E1D7',
-  border: '#E3DED4',
-  borderStrong: '#CFC8BA',
-  text: '#1F2A24',
-  textMuted: '#5E6862',
-  textSubtle: '#8A928C',
-  primary: '#B5432A',
-  primaryPressed: '#953521',
-  primarySoft: '#F7E4DD',
+  surfaceMuted: '#ECEFF6',
+  surfacePressed: '#E0E5F0',
+  border: '#DFE3ED',
+  borderStrong: '#C5CCDC',
+  text: '#17213A',
+  textMuted: '#59627A',
+  textSubtle: '#858DA2',
+  primary: '#1D3F94',
+  primaryPressed: '#152F70',
+  primarySoft: '#E3EAF9',
   onPrimary: '#FFFFFF',
   success: '#2F7D4F',
   successSoft: '#E2F1E7',
@@ -72,30 +72,30 @@ const light: Palette = {
   dangerSoft: '#FBE4E1',
   info: '#2F6690',
   infoSoft: '#E1ECF5',
-  accent: '#4F7A5C',
-  accentSoft: '#E4EEE6',
+  accent: '#D4432A',
+  accentSoft: '#FDE8E3',
   overlay: 'rgba(20, 24, 21, 0.45)',
-  shadow: '#2B2118',
-  ground: '#DCD6C8',
-  sky: '#EEF0EA',
-  backgroundElement: '#EFECE5',
-  backgroundSelected: '#E6E1D7',
-  textSecondary: '#5E6862',
+  shadow: '#12264F',
+  ground: '#D3D9E6',
+  sky: '#EAEEF6',
+  backgroundElement: '#ECEFF6',
+  backgroundSelected: '#E0E5F0',
+  textSecondary: '#59627A',
 };
 
 const dark: Palette = {
-  background: '#121412',
-  surface: '#1B1E1B',
-  surfaceMuted: '#242824',
-  surfacePressed: '#2E332E',
-  border: '#2F342F',
-  borderStrong: '#424842',
-  text: '#F1F0EB',
-  textMuted: '#A7AEA8',
-  textSubtle: '#7A817B',
-  primary: '#E06A4C',
-  primaryPressed: '#C9573A',
-  primarySoft: '#3A1F18',
+  background: '#0E1220',
+  surface: '#171C2C',
+  surfaceMuted: '#20263A',
+  surfacePressed: '#2A3148',
+  border: '#2B3247',
+  borderStrong: '#3F4862',
+  text: '#EEF1F8',
+  textMuted: '#A5ADC2',
+  textSubtle: '#7C859C',
+  primary: '#4F7AE0',
+  primaryPressed: '#3F67C6',
+  primarySoft: '#1B2A50',
   onPrimary: '#FFFFFF',
   success: '#5FC38A',
   successSoft: '#16301F',
@@ -105,15 +105,15 @@ const dark: Palette = {
   dangerSoft: '#3A1916',
   info: '#73AEDD',
   infoSoft: '#142737',
-  accent: '#8DB89A',
-  accentSoft: '#1C2B21',
+  accent: '#FF8A6E',
+  accentSoft: '#3B1F1A',
   overlay: 'rgba(0, 0, 0, 0.6)',
   shadow: '#000000',
-  ground: '#2A2D27',
-  sky: '#161916',
-  backgroundElement: '#242824',
-  backgroundSelected: '#2E332E',
-  textSecondary: '#A7AEA8',
+  ground: '#252B3D',
+  sky: '#141929',
+  backgroundElement: '#20263A',
+  backgroundSelected: '#2A3148',
+  textSecondary: '#A5ADC2',
 };
 
 export const Palettes: Record<Scheme, Palette> = { light, dark };

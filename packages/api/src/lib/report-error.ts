@@ -17,7 +17,7 @@ export function reportError(error: unknown, where: string): void {
   if (lastSent.size > 500) lastSent.clear();
   lastSent.set(key, Date.now());
   // Solo el nombre del error: el mensaje puede traer valores de la base y queda en el registro del servidor.
-  const text = `Laurë · error ${err.name} en ${where}. Detalle en el registro del servidor.`;
+  const text = `Piara · error ${err.name} en ${where}. Detalle en el registro del servidor.`;
   void fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },

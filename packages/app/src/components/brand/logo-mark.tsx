@@ -1,42 +1,20 @@
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
-/** Isotipo Laurë (misma geometría que el logo web en packages/web/components/brand/logo.tsx). */
-export function LogoMark({ size = 40, tile = true }: { size?: number; tile?: boolean }) {
+import { useThemeContext } from '@/common/theme/theme-provider';
+
+/** Isotipo Piara (misma geometría que el logo web en packages/web/components/brand/logo.tsx). `size` es el alto. */
+export function LogoMark({ size = 40 }: { size?: number }) {
+  const dark = useThemeContext().scheme === 'dark';
   return (
-    <Svg width={size} height={size} viewBox="0 0 64 64">
-      <Defs>
-        <LinearGradient id="laure-gold" x1="16" y1="50" x2="46" y2="12" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor="#B9761A" />
-          <Stop offset="0.45" stopColor="#E6AC3C" />
-          <Stop offset="1" stopColor="#FADB8C" />
-        </LinearGradient>
-        <LinearGradient id="laure-silver" x1="34" y1="34" x2="52" y2="16" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor="#A9C0B1" />
-          <Stop offset="1" stopColor="#EEF4EF" />
-        </LinearGradient>
-        <LinearGradient id="laure-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor="#22543F" />
-          <Stop offset="1" stopColor="#123026" />
-        </LinearGradient>
-      </Defs>
-      {tile && <Rect width="64" height="64" rx="18" fill="url(#laure-bg)" />}
-      <G transform="translate(-2.75 0.5)">
-        <Path
-          d="M18 14.5 Q18 12 20.5 12 H25.5 Q28 12 28 14.5 V41 H47.5 Q50 41 50 43.5 V48.5 Q50 51 47.5 51 H20.5 Q18 51 18 48.5 Z"
-          fill="url(#laure-gold)"
-        />
-        <Path d="M20.5 13.2 H25.5" stroke="#FFF1C4" strokeWidth={1} strokeLinecap="round" opacity={0.7} />
-        <Path d="M28 41 L18.6 50.4" stroke="#7A4A0C" strokeWidth={1} opacity={0.22} />
-        <Path d="M33 35.5 C33.5 24.5 40.5 17.5 51.5 16.5 C51 27.5 44 34.5 33 35.5 Z" fill="url(#laure-silver)" />
-        <Path
-          d="M35 33.5 C39.5 28.5 44.5 23.5 49.5 18.5 M39.5 29 L39 25.6 M43.3 25.2 L43 22.2 M39.5 29 L42.6 29.4 M43.3 25.2 L46.2 25.4"
-          stroke="#7E9A88"
-          strokeWidth={0.85}
-          fill="none"
-          strokeLinecap="round"
-          opacity={0.75}
-        />
-      </G>
+    <Svg width={size * 0.77} height={size} viewBox="66 16 366 480" accessibilityLabel="Piara">
+      <Path
+        fill={dark ? '#FFFFFF' : '#12264F'}
+        d="M96 24H118V39H96ZM96 79H118V101H96ZM96 141H118V231H96ZM96 271H118V293H96ZM96 333H118V488H96ZM127 24H149V70H127ZM127 110H149V132H127ZM127 172H149V200H127ZM127 240H149V262H127ZM127 302H149V488H127ZM158 24H180V39H158ZM158 79H180V101H158ZM158 141H180V231H158ZM158 271H180V293H158ZM158 333H180V488H158ZM189 24H211V70H189ZM189 110H211V132H189ZM189 172H211V200H189ZM189 240H211V262H189ZM189 302H211V488H189Z"
+      />
+      <Path
+        fill={dark ? '#FF7354' : '#F0583A'}
+        d="M74 48H118V70H74ZM158 48H180V70H158ZM74 79H87V101H74ZM127 79H149V101H127ZM74 110H118V132H74ZM158 110H180V132H158ZM74 141H87V163H74ZM127 141H149V163H127ZM74 302H118V324H74ZM158 302H180V324H158ZM74 271H87V293H74ZM127 271H149V293H127ZM74 240H118V262H74ZM158 240H180V262H158ZM74 209H87V231H74ZM127 209H149V231H127ZM220 48H286A138 138 0 0 1 286 324H220V302H286A116 116 0 0 0 286 70H220ZM189 79H286A107 107 0 0 1 286 293H189V271H286A85 85 0 0 0 286 101H189ZM220 110H286A76 76 0 0 1 286 262H220V240H286A54 54 0 0 0 286 132H220ZM189 141H286A45 45 0 0 1 286 231H189V209H286A23 23 0 0 0 286 163H189Z"
+      />
     </Svg>
   );
 }

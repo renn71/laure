@@ -13,19 +13,19 @@ export function Field({
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "id">) {
   return (
     <label htmlFor={id} className="block">
-      <span className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-[#15281e]">
+      <span className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-[#12264f]">
         {label}
-        {hint && <span className="text-[11px] font-normal text-[#8a948d]">{hint}</span>}
+        {hint && <span className="text-[11px] font-normal text-[#8890a3]">{hint}</span>}
       </span>
       <span
-        className={`group flex h-12 items-center gap-2.5 rounded-xl border bg-white px-3.5 transition-all focus-within:border-[#138a4f] focus-within:shadow-[0_0_0_4px_rgb(19_138_79/0.12)] ${invalid ? "border-[#e58a6e]" : "border-[#e4ded0]"}`}
+        className={`group flex h-12 items-center gap-2.5 rounded-xl border bg-white px-3.5 transition-all focus-within:border-[#1d3f94] focus-within:shadow-[0_0_0_4px_rgb(29_63_148/0.12)] ${invalid ? "border-[#f0583a]" : "border-[#dfe3ed]"}`}
       >
-        {Icon && <Icon className="size-4 shrink-0 text-[#8a948d] transition-colors group-focus-within:text-[#138a4f]" />}
+        {Icon && <Icon className="size-4 shrink-0 text-[#8890a3] transition-colors group-focus-within:text-[#1d3f94]" />}
         <input
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#15281e] outline-none placeholder:text-[#a3aba5]"
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#12264f] outline-none placeholder:text-[#a0a7b8]"
           {...input}
         />
         {trailing}

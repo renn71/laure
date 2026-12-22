@@ -45,7 +45,7 @@ export function PushRegistration() {
           await Notifications.setNotificationChannelAsync('default', {
             name: 'Granja',
             importance: Notifications.AndroidImportance.HIGH,
-            lightColor: '#B5432A',
+            lightColor: '#12264F',
           });
         }
         if (!Device.isDevice) return;

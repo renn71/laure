@@ -92,7 +92,7 @@ export default function SalesScreen() {
 
         {loading ? (
           <View style={styles.center}>
-            <ActivityIndicator accessibilityLabel="Cargando ventas" color="#208AEF" />
+            <ActivityIndicator accessibilityLabel="Cargando ventas" color="#1D3F94" />
           </View>
         ) : (
           <ScrollView

@@ -225,7 +225,7 @@ async function main() {
     where: { key: "billing.paymentInfo" },
     create: {
       key: "billing.paymentInfo",
-      value: { instructions: "Banco de ejemplo\nCuenta corriente 0000-000000\nTitular: Laurë (demo)\nNIT 0000000", qrImage: null, contact: "+591 70000000" },
+      value: { instructions: "Banco de ejemplo\nCuenta corriente 0000-000000\nTitular: Piara (demo)\nNIT 0000000", qrImage: null, contact: "+591 70000000" },
     },
     update: {},
   });

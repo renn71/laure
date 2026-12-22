@@ -314,10 +314,10 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader className="pb-2">
         <Link href="/dashboard" onClick={handleClick} className="flex items-center gap-3 px-1 py-3">
-          <LogoMark size={32} className="rounded-lg" />
+          <LogoMark size={32} />
           {!isCollapsed && (
             <div className="flex flex-col overflow-hidden">
-              <span className="text-[12px] font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">Laurë</span>
+              <span className="text-[12px] font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">Piara</span>
               <span className="text-[10px] leading-tight opacity-60 truncate">
                 {user?.activeFarm?.name ?? "Granja Porcina"}
               </span>

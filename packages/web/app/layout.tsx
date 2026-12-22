@@ -28,8 +28,8 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Laurë",
-  description: "Panel administrativo Laurë.",
+  title: "Piara",
+  description: "Panel administrativo Piara.",
 };
 
 export default function RootLayout({
