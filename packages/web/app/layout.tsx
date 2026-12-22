@@ -1,24 +1,30 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Geist_Mono, Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import { ThemeProvider } from "next-themes";
 
 import { QueryProvider } from "@/providers/query-provider";
 
 import "./globals.css";
 
-const montserrat = Montserrat({
+// Las letras viven en el proyecto: con next/font/google, si Google no respondía al arrancar o compilar,
+// la web salía con una parecida a Arial.
+const montserrat = localFont({
+  src: "./fonts/montserrat.woff2",
   variable: "--font-montserrat",
-  subsets: ["latin"],
+  weight: "100 900",
 });
 
-const bricolage = Bricolage_Grotesque({
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque.woff2",
   variable: "--font-bricolage",
-  subsets: ["latin"],
+  weight: "200 800",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: "100 900",
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
