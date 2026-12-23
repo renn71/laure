@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dehesa",
     "slug": "greeet",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "greeet",
@@ -28,7 +28,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.braian7.greeet",
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "output": "static",

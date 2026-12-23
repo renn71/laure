@@ -98,11 +98,14 @@ pkg.dependencies['@greeet/shared'] = 'file:./vendor/shared';
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 
 // metro.config sin el monorepo (el original mira ../.., que en C:\lbl sería todo el disco).
+// cacheVersion con la URL: Metro la deja escrita en el código y, sin esto, reutiliza la del build anterior.
 fs.writeFileSync(
   path.join(BUILD_DIR, 'metro.config.js'),
   `const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
-module.exports = withNativeWind(getDefaultConfig(__dirname), { input: './src/global.css' });
+const config = getDefaultConfig(__dirname);
+config.cacheVersion = ${JSON.stringify(apiUrl)};
+module.exports = withNativeWind(config, { input: './src/global.css' });
 `,
 );
 fs.writeFileSync(path.join(BUILD_DIR, 'expo-env.d.ts'), '/// <reference types="expo/types" />\n');
@@ -138,6 +141,10 @@ for (const d of ['app/build/generated/assets', 'app/build/generated/res/createBu
 
 // 5. Compilar (solo arquitecturas de celulares reales).
 run(`"${path.join(androidDir, 'gradlew.bat')}" assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a`, androidDir, env);
+
+// Control: el código compilado tiene que apuntar a la API pedida.
+const bundle = path.join(androidDir, 'app/build/generated/assets/react/release/index.android.bundle');
+if (!fs.readFileSync(bundle).includes(apiUrl)) throw new Error(`El APK no apunta a ${apiUrl}: no se publica`);
 
 const { version, android } = JSON.parse(fs.readFileSync(appJsonPath, 'utf8')).expo;
 const outDir = path.join(APP_DIR, 'dist');
