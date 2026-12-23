@@ -8,7 +8,6 @@ import { Download, FileText } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SimpleEmpty, LoadingTable } from "@/components/ui/panel-states";
@@ -176,40 +175,35 @@ export function ReceivablesAgingPage() {
           {
             value: "clientes", label: "Por cliente", count: data?.byCustomer.length, hidden: !data || data.byCustomer.length === 0,
             content: (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Saldo por cliente</CardTitle></CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead className="text-right">Pendiente</TableHead>
-                  <TableHead className="text-right">Vencido</TableHead>
-                  <TableHead className="w-32" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(data?.byCustomer ?? []).map((c) => (
-                  <TableRow key={c.customerId}>
-                    <TableCell className="font-medium">{c.customerName}</TableCell>
-                    <TableCell className="text-right tabular-nums">{bob(c.pendingBob)}</TableCell>
-                    <TableCell className="text-right tabular-nums text-destructive">{bob(c.overdueBob)}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setStatementFor({ id: c.customerId, name: c.customerName })}
-                      >
-                        <FileText className="size-3.5" />
-                        Estado
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Cliente</TableHead>
+              <TableHead className="text-right">Pendiente</TableHead>
+              <TableHead className="text-right">Vencido</TableHead>
+              <TableHead className="w-32" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(data?.byCustomer ?? []).map((c) => (
+              <TableRow key={c.customerId}>
+                <TableCell className="font-medium">{c.customerName}</TableCell>
+                <TableCell className="text-right tabular-nums">{bob(c.pendingBob)}</TableCell>
+                <TableCell className="text-right tabular-nums text-destructive">{bob(c.overdueBob)}</TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setStatementFor({ id: c.customerId, name: c.customerName })}
+                  >
+                    <FileText className="size-3.5" />
+                    Estado
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
             ),
           },
         ]}

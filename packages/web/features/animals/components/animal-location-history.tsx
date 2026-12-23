@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { listLocationHistory } from "../lib/api";
 import type { LocationHistoryEntry } from "../types";
 
@@ -21,31 +22,29 @@ export function AnimalLocationHistory({ farmId, animalId }: Props) {
   if (data.length === 0) return <p className="py-2 text-sm text-muted-foreground">Sin historial de ubicaciones.</p>;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="py-1 pr-4 font-medium">Jaula</th>
-            <th className="py-1 pr-4 font-medium">Galpón</th>
-            <th className="py-1 pr-4 font-medium">Entrada</th>
-            <th className="py-1 pr-4 font-medium">Salida</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((entry) => (
-            <tr key={entry.id} className="border-b last:border-0">
-              <td className="py-1.5 pr-4 font-mono text-xs">{entry.pen.code}</td>
-              <td className="py-1.5 pr-4">{entry.pen.barn.name}</td>
-              <td className="py-1.5 pr-4">{fmt(entry.enteredAt)}</td>
-              <td className="py-1.5 pr-4">
-                {entry.exitedAt ? fmt(entry.exitedAt) : (
-                  <span className="rounded border border-border bg-success-soft px-1.5 py-0.5 text-xs text-success-soft-foreground">Actual</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Jaula</TableHead>
+          <TableHead>Galpón</TableHead>
+          <TableHead>Entrada</TableHead>
+          <TableHead>Salida</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {data.map((entry) => (
+          <TableRow key={entry.id}>
+            <TableCell className="font-medium">{entry.pen.code}</TableCell>
+            <TableCell>{entry.pen.barn.name}</TableCell>
+            <TableCell>{fmt(entry.enteredAt)}</TableCell>
+            <TableCell>
+              {entry.exitedAt ? fmt(entry.exitedAt) : (
+                <span className="rounded border border-border bg-success-soft px-1.5 py-0.5 text-xs text-success-soft-foreground">Actual</span>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

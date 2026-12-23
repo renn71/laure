@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Download, Lock, LockOpen, Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { Callout, DataSurface, FormField, FormGrid, PageHeader, Panel, StatGrid, StatTile, StatusBadge } from "@/components/ds";
+import { Callout, FormField, FormGrid, PageHeader, Panel, StatGrid, StatTile, StatusBadge } from "@/components/ds";
 import { Can } from "@/components/can";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -197,56 +197,54 @@ function PurchaseBookTab({ farmId, year, month }: { farmId: string; year: number
       {data.rows.length === 0 ? (
         <SimpleEmpty title="Sin facturas de compra" description="Carga el número de factura al registrar una compra o un gasto." />
       ) : (
-        <DataSurface className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nº</TableHead>
-                <TableHead>Fecha</TableHead>
-                <TableHead>NIT</TableHead>
-                <TableHead>Razón social</TableHead>
-                <TableHead>Factura</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">No sujeto</TableHead>
-                <TableHead className="text-right">Desc.</TableHead>
-                <TableHead className="text-right">Base CF</TableHead>
-                <TableHead className="text-right">Crédito fiscal</TableHead>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nº</TableHead>
+              <TableHead>Fecha</TableHead>
+              <TableHead>NIT</TableHead>
+              <TableHead>Razón social</TableHead>
+              <TableHead>Factura</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">No sujeto</TableHead>
+              <TableHead className="text-right">Desc.</TableHead>
+              <TableHead className="text-right">Base CF</TableHead>
+              <TableHead className="text-right">Crédito fiscal</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.rows.map((r) => (
+              <TableRow key={`${r.source}-${r.sourceId}`}>
+                <TableCell>{r.n}</TableCell>
+                <TableCell>{shortDate(r.date)}</TableCell>
+                <TableCell>{r.nit || <span className="text-destructive">falta</span>}</TableCell>
+                <TableCell className="max-w-48 truncate">
+                  {r.name}
+                  <span className="ml-1 text-xs text-muted-foreground">({r.source === "PURCHASE" ? "compra" : "gasto"})</span>
+                </TableCell>
+                <TableCell>
+                  {r.invoiceNumber}
+                  {r.missing.length > 0 && <p className="text-xs text-destructive">Falta {r.missing.join(" y ")}</p>}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{bob(r.totalBob)}</TableCell>
+                <TableCell className="text-right tabular-nums">{bob(r.nonTaxableBob)}</TableCell>
+                <TableCell className="text-right tabular-nums">{bob(r.discountBob)}</TableCell>
+                <TableCell className="text-right tabular-nums">{bob(r.baseBob)}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{bob(r.creditBob)}</TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((r) => (
-                <TableRow key={`${r.source}-${r.sourceId}`}>
-                  <TableCell>{r.n}</TableCell>
-                  <TableCell>{shortDate(r.date)}</TableCell>
-                  <TableCell>{r.nit || <span className="text-destructive">falta</span>}</TableCell>
-                  <TableCell className="max-w-48 truncate">
-                    {r.name}
-                    <span className="ml-1 text-xs text-muted-foreground">({r.source === "PURCHASE" ? "compra" : "gasto"})</span>
-                  </TableCell>
-                  <TableCell>
-                    {r.invoiceNumber}
-                    {r.missing.length > 0 && <p className="text-xs text-destructive">Falta {r.missing.join(" y ")}</p>}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{bob(r.totalBob)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{bob(r.nonTaxableBob)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{bob(r.discountBob)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{bob(r.baseBob)}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">{bob(r.creditBob)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={5}>Totales</TableCell>
-                <TableCell className="text-right tabular-nums">{bob(data.totals.totalBob)}</TableCell>
-                <TableCell className="text-right tabular-nums">{bob(data.totals.nonTaxableBob)}</TableCell>
-                <TableCell className="text-right tabular-nums">{bob(data.totals.discountBob)}</TableCell>
-                <TableCell className="text-right tabular-nums">{bob(data.totals.baseBob)}</TableCell>
-                <TableCell className="text-right font-semibold tabular-nums">{bob(data.totals.creditBob)}</TableCell>
-              </TableRow>
-            </TableFooter>
-          </Table>
-        </DataSurface>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={5}>Totales</TableCell>
+              <TableCell className="text-right tabular-nums">{bob(data.totals.totalBob)}</TableCell>
+              <TableCell className="text-right tabular-nums">{bob(data.totals.nonTaxableBob)}</TableCell>
+              <TableCell className="text-right tabular-nums">{bob(data.totals.discountBob)}</TableCell>
+              <TableCell className="text-right tabular-nums">{bob(data.totals.baseBob)}</TableCell>
+              <TableCell className="text-right font-semibold tabular-nums">{bob(data.totals.creditBob)}</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
       )}
     </Panel>
   );
@@ -302,62 +300,60 @@ function SalesBookTab({ farmId, year, month, closed }: { farmId: string; year: n
       {data.rows.length === 0 ? (
         <SimpleEmpty title="Sin facturas de venta" description="Las ventas de cerdos con factura aparecen aquí al registrarlas." />
       ) : (
-        <DataSurface className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nº</TableHead>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Factura</TableHead>
-                <TableHead>NIT/CI</TableHead>
-                <TableHead>Cliente</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">Base DF</TableHead>
-                <TableHead className="text-right">Débito fiscal</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead />
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nº</TableHead>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Factura</TableHead>
+              <TableHead>NIT/CI</TableHead>
+              <TableHead>Cliente</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Base DF</TableHead>
+              <TableHead className="text-right">Débito fiscal</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.rows.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>{r.n}</TableCell>
+                <TableCell>{shortDate(r.date)}</TableCell>
+                <TableCell>{r.invoiceNumber}</TableCell>
+                <TableCell>
+                  {r.nit}
+                  {r.complement ? `-${r.complement}` : ""}
+                </TableCell>
+                <TableCell className="max-w-48 truncate">{r.name}</TableCell>
+                <TableCell className="text-right tabular-nums">{bob(r.totalBob)}</TableCell>
+                <TableCell className="text-right tabular-nums">{bob(r.baseBob)}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{bob(r.debitBob)}</TableCell>
+                <TableCell>
+                  {r.status === "V" ? <StatusBadge tone="success">Válida</StatusBadge> : <StatusBadge tone="danger">Anulada</StatusBadge>}
+                </TableCell>
+                <TableCell className="text-right">
+                  {r.status === "V" && !closed && (
+                    <Can permission="accounting.manage">
+                      <Button size="sm" variant="ghost" onClick={() => setVoiding({ id: r.id, number: r.invoiceNumber })}>
+                        <Ban className="size-4" /> Anular
+                      </Button>
+                    </Can>
+                  )}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{r.n}</TableCell>
-                  <TableCell>{shortDate(r.date)}</TableCell>
-                  <TableCell>{r.invoiceNumber}</TableCell>
-                  <TableCell>
-                    {r.nit}
-                    {r.complement ? `-${r.complement}` : ""}
-                  </TableCell>
-                  <TableCell className="max-w-48 truncate">{r.name}</TableCell>
-                  <TableCell className="text-right tabular-nums">{bob(r.totalBob)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{bob(r.baseBob)}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">{bob(r.debitBob)}</TableCell>
-                  <TableCell>
-                    {r.status === "V" ? <StatusBadge tone="success">Válida</StatusBadge> : <StatusBadge tone="danger">Anulada</StatusBadge>}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {r.status === "V" && !closed && (
-                      <Can permission="accounting.manage">
-                        <Button size="sm" variant="ghost" onClick={() => setVoiding({ id: r.id, number: r.invoiceNumber })}>
-                          <Ban className="size-4" /> Anular
-                        </Button>
-                      </Can>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={5}>Totales</TableCell>
-                <TableCell className="text-right tabular-nums">{bob(data.totals.totalBob)}</TableCell>
-                <TableCell className="text-right tabular-nums">{bob(data.totals.baseBob)}</TableCell>
-                <TableCell className="text-right font-semibold tabular-nums">{bob(data.totals.debitBob)}</TableCell>
-                <TableCell colSpan={2} />
-              </TableRow>
-            </TableFooter>
-          </Table>
-        </DataSurface>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={5}>Totales</TableCell>
+              <TableCell className="text-right tabular-nums">{bob(data.totals.totalBob)}</TableCell>
+              <TableCell className="text-right tabular-nums">{bob(data.totals.baseBob)}</TableCell>
+              <TableCell className="text-right font-semibold tabular-nums">{bob(data.totals.debitBob)}</TableCell>
+              <TableCell colSpan={2} />
+            </TableRow>
+          </TableFooter>
+        </Table>
       )}
       {creating && <InvoiceDialog farmId={farmId} year={year} month={month} onClose={() => setCreating(false)} onDone={refresh} />}
       {voiding && <VoidInvoiceDialog farmId={farmId} invoice={voiding} onClose={() => setVoiding(null)} onDone={refresh} />}
@@ -684,32 +680,30 @@ function CloseTab({
       </Panel>
       {history.length > 0 && (
         <Panel title="Historial">
-          <DataSurface>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mes</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Resultado</TableHead>
-                  <TableHead>Detalle</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Mes</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Resultado</TableHead>
+                <TableHead>Detalle</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {history.map((p) => (
+                <TableRow key={p.id}>
+                  <TableCell className="capitalize">{p.label}</TableCell>
+                  <TableCell>
+                    {p.status === "CLOSED" ? <StatusBadge tone="neutral">Cerrado</StatusBadge> : <StatusBadge tone="warning">Reabierto</StatusBadge>}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{p.summary ? bob(p.summary.netProfitBob) : "—"}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {p.status === "CLOSED" ? `Cerrado ${shortDate(p.closedAt)}` : `Reabierto ${shortDate(p.reopenedAt)}: ${p.reopenReason ?? ""}`}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {history.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="capitalize">{p.label}</TableCell>
-                    <TableCell>
-                      {p.status === "CLOSED" ? <StatusBadge tone="neutral">Cerrado</StatusBadge> : <StatusBadge tone="warning">Reabierto</StatusBadge>}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{p.summary ? bob(p.summary.netProfitBob) : "—"}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {p.status === "CLOSED" ? `Cerrado ${shortDate(p.closedAt)}` : `Reabierto ${shortDate(p.reopenedAt)}: ${p.reopenReason ?? ""}`}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </DataSurface>
+              ))}
+            </TableBody>
+          </Table>
         </Panel>
       )}
     </div>

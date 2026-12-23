@@ -213,7 +213,7 @@ export function ExpensesPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{bob(e.amountBob)}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="whitespace-nowrap text-right">
                     {!e.isPaid && (
                       <>
                         <Button variant="ghost" size="icon" onClick={() => payMutation.mutate(e.id)} aria-label="Marcar pagado">

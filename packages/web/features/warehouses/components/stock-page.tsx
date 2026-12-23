@@ -242,38 +242,36 @@ export function StockPage() {
             ))}
           </ul>
 
-          <div className="hidden overflow-hidden rounded-lg border md:block">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Insumo</TableHead>
-                  <TableHead className="hidden lg:table-cell">Categoría</TableHead>
-                  <TableHead className="text-right">{whFilter ? "En almacén" : "Total"}</TableHead>
-                  {!whFilter && multi && <TableHead className="hidden lg:table-cell">Por almacén</TableHead>}
-                  <TableHead className="text-right">Mínimo</TableHead>
-                  {canSeeValue && <TableHead className="hidden text-right xl:table-cell">Valor</TableHead>}
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="w-12" />
+          <Table containerClassName="hidden md:block">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Insumo</TableHead>
+                <TableHead className="hidden lg:table-cell">Categoría</TableHead>
+                <TableHead className="text-right">{whFilter ? "En almacén" : "Total"}</TableHead>
+                {!whFilter && multi && <TableHead className="hidden lg:table-cell">Por almacén</TableHead>}
+                <TableHead className="text-right">Mínimo</TableHead>
+                {canSeeValue && <TableHead className="hidden text-right xl:table-cell">Valor</TableHead>}
+                <TableHead>Estado</TableHead>
+                <TableHead className="w-12" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ item, qty, min, level, value }) => (
+                <TableRow key={item.id}>
+                  <TableCell className="font-medium">{item.name}</TableCell>
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">{INVENTORY_CATEGORY_LABELS[item.category]}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{fmtQty(qty)} <span className="text-muted-foreground">{item.unit}</span></TableCell>
+                  {!whFilter && multi && <TableCell className="hidden lg:table-cell">{distribution(item)}</TableCell>}
+                  <TableCell className="text-right tabular-nums text-muted-foreground">{fmtQty(min)}</TableCell>
+                  {canSeeValue && (
+                    <TableCell className="hidden text-right tabular-nums xl:table-cell">{value != null ? bob(value) : <span className="text-muted-foreground">—</span>}</TableCell>
+                  )}
+                  <TableCell><LevelTag level={level} /></TableCell>
+                  <TableCell className="text-right">{rowMenu(item)}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map(({ item, qty, min, level, value }) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.name}</TableCell>
-                    <TableCell className="hidden text-muted-foreground lg:table-cell">{INVENTORY_CATEGORY_LABELS[item.category]}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{fmtQty(qty)} <span className="text-muted-foreground">{item.unit}</span></TableCell>
-                    {!whFilter && multi && <TableCell className="hidden lg:table-cell">{distribution(item)}</TableCell>}
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{fmtQty(min)}</TableCell>
-                    {canSeeValue && (
-                      <TableCell className="hidden text-right tabular-nums xl:table-cell">{value != null ? bob(value) : <span className="text-muted-foreground">—</span>}</TableCell>
-                    )}
-                    <TableCell><LevelTag level={level} /></TableCell>
-                    <TableCell className="text-right">{rowMenu(item)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+              ))}
+            </TableBody>
+          </Table>
         </>
       )}
 

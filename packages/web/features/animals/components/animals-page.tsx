@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
-  ClearFiltersButton, ConfirmDialog, DataSurface, FilterButton, FilterDrawer, FilterGroup, MobileList,
+  ClearFiltersButton, ConfirmDialog, FilterButton, FilterDrawer, FilterGroup, MobileList,
   Page, PageHeader, RowMenu, SearchField, StatusBadge, Toolbar, ViewToggle,
   type RowMenuItem, type Tone, type ViewMode,
 } from "@/components/ds";
@@ -480,34 +480,32 @@ export function AnimalsPage() {
           })}
         </MobileList>
 
-        <DataSurface className="hidden md:block">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id} className="hover:bg-transparent">{hg.headers.map((h) => <TableHead key={h.id} className={colClass(h.column.columnDef)}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {sortedRows.map((row) => (
-                <Fragment key={row.id}>
-                  <TableRow>{row.getVisibleCells().map((cell) => <TableCell key={cell.id} className={colClass(cell.column.columnDef)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
-                  {historyOpenId === row.original.id && (
-                    <TableRow className="hover:bg-transparent"><TableCell colSpan={columns.length} className="bg-muted/30 px-4 py-3">
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">Historial de ubicaciones</p>
-                      <AnimalLocationHistory farmId={farmId} animalId={row.original.id} />
-                    </TableCell></TableRow>
-                  )}
-                  {weightOpenId === row.original.id && (
-                    <TableRow className="hover:bg-transparent"><TableCell colSpan={columns.length} className="bg-muted/30 px-4 py-3">
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">Historial de pesos</p>
-                      <AnimalWeightHistory farmId={farmId} animalId={row.original.id} isAdmin={isAdmin} />
-                    </TableCell></TableRow>
-                  )}
-                </Fragment>
-              ))}
-            </TableBody>
-          </Table>
-        </DataSurface>
+        <Table containerClassName="hidden md:block">
+          <TableHeader>
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow key={hg.id} className="hover:bg-transparent">{hg.headers.map((h) => <TableHead key={h.id} className={colClass(h.column.columnDef)}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {sortedRows.map((row) => (
+              <Fragment key={row.id}>
+                <TableRow>{row.getVisibleCells().map((cell) => <TableCell key={cell.id} className={colClass(cell.column.columnDef)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
+                {historyOpenId === row.original.id && (
+                  <TableRow className="hover:bg-transparent"><TableCell colSpan={columns.length} className="bg-muted/30 px-4 py-3">
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Historial de ubicaciones</p>
+                    <AnimalLocationHistory farmId={farmId} animalId={row.original.id} />
+                  </TableCell></TableRow>
+                )}
+                {weightOpenId === row.original.id && (
+                  <TableRow className="hover:bg-transparent"><TableCell colSpan={columns.length} className="bg-muted/30 px-4 py-3">
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Historial de pesos</p>
+                    <AnimalWeightHistory farmId={farmId} animalId={row.original.id} isAdmin={isAdmin} />
+                  </TableCell></TableRow>
+                )}
+              </Fragment>
+            ))}
+          </TableBody>
+        </Table>
         </>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

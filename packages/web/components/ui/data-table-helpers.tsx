@@ -117,28 +117,26 @@ export function PaginationControls({
 
 export function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
   return (
-    <div className="overflow-hidden rounded-lg border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {Array.from({ length: cols }).map((_, i) => (
-              <TableHead key={i}><Skeleton className="h-4 w-20" /></TableHead>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {Array.from({ length: cols }).map((_, i) => (
+            <TableHead key={i}><Skeleton className="h-4 w-20" /></TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {Array.from({ length: rows }).map((_, i) => (
+          <TableRow key={i}>
+            {Array.from({ length: cols }).map((_, j) => (
+              <TableCell key={j}>
+                <Skeleton className={`h-4 ${j === 0 ? "w-28" : j === cols - 1 ? "w-16" : "w-full max-w-[100px]"}`} />
+              </TableCell>
             ))}
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {Array.from({ length: rows }).map((_, i) => (
-            <TableRow key={i}>
-              {Array.from({ length: cols }).map((_, j) => (
-                <TableCell key={j}>
-                  <Skeleton className={`h-4 ${j === 0 ? "w-28" : j === cols - 1 ? "w-16" : "w-full max-w-[100px]"}`} />
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 

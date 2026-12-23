@@ -4,7 +4,7 @@ import { fmtQty } from "@/lib/format";
 import { StockSectionTabs } from "./stock-section-tabs";
 import { LoginRedirect } from "@/components/login-redirect";
 import {
-  Callout, ClearFiltersButton, DataSurface, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField,
+  Callout, ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField,
   StatusBadge, Toolbar, ViewToggle, type Tone, type ViewMode,
 } from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
@@ -349,28 +349,26 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
           action={isAdmin && <CreateItemDialog farmId={farmId} />}
         />
       ) : viewMode === "table" ? (
-        <DataSurface>
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {sortedRows.map((row) => (
-                <Fragment key={row.id}>
-                  <TableRow>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
-                  {expandedId === row.original.id && (
-                    <TableRow><TableCell colSpan={columns.length} className="bg-muted/40 px-4 pb-3 pt-0">
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">Historial de movimientos</p>
-                      <MovementHistory farmId={farmId!} item={row.original} />
-                    </TableCell></TableRow>
-                  )}
-                </Fragment>
-              ))}
-            </TableBody>
-          </Table>
-        </DataSurface>
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {sortedRows.map((row) => (
+              <Fragment key={row.id}>
+                <TableRow>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
+                {expandedId === row.original.id && (
+                  <TableRow><TableCell colSpan={columns.length} className="bg-muted/40 px-4 pb-3 pt-0">
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Historial de movimientos</p>
+                    <MovementHistory farmId={farmId!} item={row.original} />
+                  </TableCell></TableRow>
+                )}
+              </Fragment>
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {sortedRows.map((row) => (

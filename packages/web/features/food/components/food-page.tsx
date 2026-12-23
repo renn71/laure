@@ -294,12 +294,10 @@ function ProjectionTable({ farmId }: { farmId: string }) {
           <strong>Alerta:</strong> {critical.map((e) => `Bolsa #${e.bagNumber} ${e.item.name} (${e.estimatedDaysRemaining}d)`).join(", ")}
         </Callout>
       )}
-      <div className="overflow-hidden rounded-lg border">
-        <Table>
-          <TableHeader>{table.getHeaderGroups().map((hg) => <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>)}</TableHeader>
-          <TableBody>{table.getRowModel().rows.map((row) => <TableRow key={row.id}>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>)}</TableBody>
-        </Table>
-      </div>
+      <Table>
+        <TableHeader>{table.getHeaderGroups().map((hg) => <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>)}</TableHeader>
+        <TableBody>{table.getRowModel().rows.map((row) => <TableRow key={row.id}>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>)}</TableBody>
+      </Table>
     </div>
   );
 }
@@ -446,24 +444,22 @@ export function FoodPage() {
               onClear={clearAll}
             />
           ) : viewMode === "table" ? (
-            <div className="overflow-hidden rounded-lg border">
-              <Table>
-                <TableHeader>{bagTable.getHeaderGroups().map((hg) => <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>)}</TableHeader>
-                <TableBody>
-                  {sortedRows.map((row) => (
-                    <Fragment key={row.id}>
-                      <TableRow>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
-                      {expandedId === row.original.id && (
-                        <TableRow><TableCell colSpan={bagColumns.length} className="bg-muted/40 px-4 pb-3 pt-0">
-                          <p className="mb-2 text-xs font-medium text-muted-foreground">Consumos registrados</p>
-                          <BagConsumptions farmId={farmId!} bagId={row.original.id} />
-                        </TableCell></TableRow>
-                      )}
-                    </Fragment>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <Table>
+              <TableHeader>{bagTable.getHeaderGroups().map((hg) => <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>)}</TableHeader>
+              <TableBody>
+                {sortedRows.map((row) => (
+                  <Fragment key={row.id}>
+                    <TableRow>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
+                    {expandedId === row.original.id && (
+                      <TableRow><TableCell colSpan={bagColumns.length} className="bg-muted/40 px-4 pb-3 pt-0">
+                        <p className="mb-2 text-xs font-medium text-muted-foreground">Consumos registrados</p>
+                        <BagConsumptions farmId={farmId!} bagId={row.original.id} />
+                      </TableCell></TableRow>
+                    )}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {sortedRows.map((row) => (

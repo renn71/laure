@@ -293,20 +293,18 @@ export function SalesOrdersPage() {
           action={<Button onClick={() => setWizardOpen(true)}><Plus className="size-3.5" /> Nuevo pedido</Button>}
         />
       ) : viewMode === "table" ? (
-        <div className="overflow-x-auto rounded-lg border">
-          <Table className="min-w-[800px]">
-            <TableHeader>
-              {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {sortedRows.map((row) => (
-                <TableRow key={row.id}>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Table className="min-w-[800px]">
+          <TableHeader>
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow key={hg.id}>{hg.headers.map((h) => <TableHead key={h.id}>{h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}</TableHead>)}</TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {sortedRows.map((row) => (
+              <TableRow key={row.id}>{row.getVisibleCells().map((cell) => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {sortedRows.map((row) => <OrderCard key={row.original.id} order={row.original} />)}

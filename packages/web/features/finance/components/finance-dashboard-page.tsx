@@ -276,28 +276,26 @@ function FlowPanel({ f, from, to }: { f: CashFlow; from: Date; to: Date }) {
       {f.byDay.length === 0 ? (
         <p className="py-10 text-center text-xs text-muted-foreground">Sin movimientos de caja en el periodo.</p>
       ) : asTable ? (
-        <div className="max-h-80 overflow-y-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead className="text-right">Entradas</TableHead>
-                <TableHead className="text-right">Salidas</TableHead>
-                <TableHead className="text-right">Neto</TableHead>
+        <Table containerClassName="max-h-80">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Fecha</TableHead>
+              <TableHead className="text-right">Entradas</TableHead>
+              <TableHead className="text-right">Salidas</TableHead>
+              <TableHead className="text-right">Neto</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {f.byDay.map((d) => (
+              <TableRow key={d.date}>
+                <TableCell>{shortDate(parseDateKey(d.date))}</TableCell>
+                <TableCell className="text-right tabular-nums">{d.inBob ? bob(d.inBob) : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{d.outBob ? bob(d.outBob) : "—"}</TableCell>
+                <TableCell className={cn("text-right font-medium tabular-nums", d.netBob < 0 && "text-destructive")}>{bob(d.netBob)}</TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {f.byDay.map((d) => (
-                <TableRow key={d.date}>
-                  <TableCell>{shortDate(parseDateKey(d.date))}</TableCell>
-                  <TableCell className="text-right tabular-nums">{d.inBob ? bob(d.inBob) : "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{d.outBob ? bob(d.outBob) : "—"}</TableCell>
-                  <TableCell className={cn("text-right font-medium tabular-nums", d.netBob < 0 && "text-destructive")}>{bob(d.netBob)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <CashFlowChart flow={f} from={from} to={to} />
       )}

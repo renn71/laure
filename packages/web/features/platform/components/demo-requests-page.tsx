@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, MessageCircle, Phone } from "lucide-react";
 import { toast } from "sonner";
 
-import { DataSurface, Page, PageHeader, SearchField, StatusBadge, Toolbar } from "@/components/ds";
+import { Page, PageHeader, SearchField, StatusBadge, Toolbar } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -75,57 +75,55 @@ export function DemoRequestsPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por nombre, granja, correo…" />
       </Toolbar>
 
-      <DataSurface>
-        {query.isLoading ? (
-          <LoadingTable />
-        ) : rows.length === 0 ? (
-          <SimpleEmpty
-            title={items.length ? "Sin resultados" : "Aún no hay solicitudes"}
-            description={items.length ? "Ninguna solicitud coincide con el filtro." : "Las solicitudes de demo de la landing aparecerán aquí."}
-          />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Contacto</TableHead>
-                <TableHead>Granja</TableHead>
-                <TableHead className="hidden lg:table-cell">Plantel</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="w-0" />
+      {query.isLoading ? (
+        <LoadingTable />
+      ) : rows.length === 0 ? (
+        <SimpleEmpty
+          title={items.length ? "Sin resultados" : "Aún no hay solicitudes"}
+          description={items.length ? "Ninguna solicitud coincide con el filtro." : "Las solicitudes de demo de la landing aparecerán aquí."}
+        />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Contacto</TableHead>
+              <TableHead>Granja</TableHead>
+              <TableHead className="hidden lg:table-cell">Plantel</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="w-0" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.id} className="cursor-pointer" onClick={() => setOpenId(r.id)}>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{shortDate(r.createdAt)}</TableCell>
+                <TableCell>
+                  <p className="font-medium">{r.name}</p>
+                  <p className="text-xs text-muted-foreground">{r.email} · {r.phone}</p>
+                </TableCell>
+                <TableCell>
+                  <p>{r.farmName}</p>
+                  {r.city && <p className="text-xs text-muted-foreground">{r.city}</p>}
+                </TableCell>
+                <TableCell className="hidden text-muted-foreground lg:table-cell">
+                  {r.herdSize ? HERD_SIZE_LABELS[r.herdSize] ?? r.herdSize : "—"}
+                </TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <StatusSelect value={r.status} onChange={(status) => update.mutate({ id: r.id, status })} />
+                </TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Button asChild variant="outline" size="sm">
+                    <a href={whatsappLink(r.phone, r.name)} target="_blank" rel="noreferrer">
+                      <MessageCircle className="size-3.5" /> WhatsApp
+                    </a>
+                  </Button>
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id} className="cursor-pointer" onClick={() => setOpenId(r.id)}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{shortDate(r.createdAt)}</TableCell>
-                  <TableCell>
-                    <p className="font-medium">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">{r.email} · {r.phone}</p>
-                  </TableCell>
-                  <TableCell>
-                    <p>{r.farmName}</p>
-                    {r.city && <p className="text-xs text-muted-foreground">{r.city}</p>}
-                  </TableCell>
-                  <TableCell className="hidden text-muted-foreground lg:table-cell">
-                    {r.herdSize ? HERD_SIZE_LABELS[r.herdSize] ?? r.herdSize : "—"}
-                  </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <StatusSelect value={r.status} onChange={(status) => update.mutate({ id: r.id, status })} />
-                  </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Button asChild variant="outline" size="sm">
-                      <a href={whatsappLink(r.phone, r.name)} target="_blank" rel="noreferrer">
-                        <MessageCircle className="size-3.5" /> WhatsApp
-                      </a>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </DataSurface>
+            ))}
+          </TableBody>
+        </Table>
+      )}
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && setOpenId(null)}>
         <SheetContent className="sm:max-w-md">

@@ -208,30 +208,28 @@ export function CountDetailPage({ id }: { id: string }) {
           </ul>
 
           {/* Escritorio */}
-          <div className="hidden overflow-hidden rounded-lg border md:block">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Insumo</TableHead>
-                  <TableHead className="hidden lg:table-cell">Categoría</TableHead>
-                  <TableHead className="text-right">Sistema</TableHead>
-                  <TableHead className="text-right">Contado</TableHead>
-                  <TableHead className="text-right">Diferencia</TableHead>
+          <Table containerClassName="hidden md:block">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Insumo</TableHead>
+                <TableHead className="hidden lg:table-cell">Categoría</TableHead>
+                <TableHead className="text-right">Sistema</TableHead>
+                <TableHead className="text-right">Contado</TableHead>
+                <TableHead className="text-right">Diferencia</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell className="font-medium">{r.item.name}</TableCell>
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">{INVENTORY_CATEGORY_LABELS[r.item.category]}</TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">{fmtQty(r.systemQuantity)} {r.item.unit}</TableCell>
+                  <TableCell className="text-right"><div className="flex justify-end">{qtyInput(r.itemId, r.raw)}</div></TableCell>
+                  <TableCell className="text-right">{diffCell(r.diff, r.item.unit)}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-medium">{r.item.name}</TableCell>
-                    <TableCell className="hidden text-muted-foreground lg:table-cell">{INVENTORY_CATEGORY_LABELS[r.item.category]}</TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{fmtQty(r.systemQuantity)} {r.item.unit}</TableCell>
-                    <TableCell className="text-right"><div className="flex justify-end">{qtyInput(r.itemId, r.raw)}</div></TableCell>
-                    <TableCell className="text-right">{diffCell(r.diff, r.item.unit)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+              ))}
+            </TableBody>
+          </Table>
           {rows.length === 0 && <p className="py-6 text-center text-[13px] text-muted-foreground">Nada que mostrar con este filtro.</p>}
 
           {count.status === "APPLIED" && count.appliedAt && (

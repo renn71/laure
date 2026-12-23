@@ -207,40 +207,38 @@ export function KardexPage() {
           </ul>
 
           {/* Tablet / escritorio */}
-          <div className="hidden overflow-hidden rounded-lg border md:block">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Insumo</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Almacén</TableHead>
-                  <TableHead className="text-right">Cantidad</TableHead>
-                  <TableHead className="hidden text-right lg:table-cell">Saldo</TableHead>
-                  <TableHead className="hidden xl:table-cell">Referencia</TableHead>
-                  <TableHead className="hidden lg:table-cell">Usuario</TableHead>
+          <Table containerClassName="hidden md:block">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Fecha</TableHead>
+                <TableHead>Insumo</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Almacén</TableHead>
+                <TableHead className="text-right">Cantidad</TableHead>
+                <TableHead className="hidden text-right lg:table-cell">Saldo</TableHead>
+                <TableHead className="hidden xl:table-cell">Referencia</TableHead>
+                <TableHead className="hidden lg:table-cell">Usuario</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {movements.map((m) => (
+                <TableRow key={m.id}>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(m.recordedAt)}</TableCell>
+                  <TableCell className="font-medium">{m.item.name}</TableCell>
+                  <TableCell><TypeTag m={m} /></TableCell>
+                  <TableCell className="text-muted-foreground"><Place m={m} /></TableCell>
+                  <TableCell className="text-right"><SignedQty m={m} /></TableCell>
+                  <TableCell className="hidden text-right tabular-nums text-muted-foreground lg:table-cell">
+                    {m.balanceAfter != null ? `${fmtQty(m.balanceAfter)} ${m.item.unit}` : "—"}
+                  </TableCell>
+                  <TableCell className="hidden max-w-56 truncate text-muted-foreground xl:table-cell">{reference(m) || "—"}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                    {m.user ? `${m.user.firstName} ${m.user.lastName}` : "—"}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {movements.map((m) => (
-                  <TableRow key={m.id}>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(m.recordedAt)}</TableCell>
-                    <TableCell className="font-medium">{m.item.name}</TableCell>
-                    <TableCell><TypeTag m={m} /></TableCell>
-                    <TableCell className="text-muted-foreground"><Place m={m} /></TableCell>
-                    <TableCell className="text-right"><SignedQty m={m} /></TableCell>
-                    <TableCell className="hidden text-right tabular-nums text-muted-foreground lg:table-cell">
-                      {m.balanceAfter != null ? `${fmtQty(m.balanceAfter)} ${m.item.unit}` : "—"}
-                    </TableCell>
-                    <TableCell className="hidden max-w-56 truncate text-muted-foreground xl:table-cell">{reference(m) || "—"}</TableCell>
-                    <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
-                      {m.user ? `${m.user.firstName} ${m.user.lastName}` : "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+              ))}
+            </TableBody>
+          </Table>
 
           {data && (
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">

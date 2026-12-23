@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -84,41 +83,37 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Card>
-        <CardContent className="overflow-x-auto pt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Ingreso</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Motivo</TableHead>
-                <TableHead>Placa</TableHead>
-                <TableHead>Desinfección</TableHead>
-                <TableHead>Salida</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((x) => (
-                <TableRow key={x.id}>
-                  <TableCell>{when(x.enteredAt)}</TableCell>
-                  <TableCell>{x.visitorName}{x.company ? ` (${x.company})` : ""}</TableCell>
-                  <TableCell>{x.purpose}</TableCell>
-                  <TableCell>{x.vehiclePlate || "—"}</TableCell>
-                  <TableCell>{x.disinfected ? "Sí" : "No"}</TableCell>
-                  <TableCell>
-                    {x.exitedAt ? when(x.exitedAt) : canRecord ? (
-                      <Button size="sm" variant="outline" disabled={exit.isPending} onClick={() => exit.mutate(x.id)}>Marcar salida</Button>
-                    ) : "Dentro"}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {data.length === 0 && (
-                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Sin ingresos registrados</TableCell></TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Ingreso</TableHead>
+            <TableHead>Nombre</TableHead>
+            <TableHead>Motivo</TableHead>
+            <TableHead>Placa</TableHead>
+            <TableHead>Desinfección</TableHead>
+            <TableHead>Salida</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((x) => (
+            <TableRow key={x.id}>
+              <TableCell>{when(x.enteredAt)}</TableCell>
+              <TableCell>{x.visitorName}{x.company ? ` (${x.company})` : ""}</TableCell>
+              <TableCell>{x.purpose}</TableCell>
+              <TableCell>{x.vehiclePlate || "—"}</TableCell>
+              <TableCell>{x.disinfected ? "Sí" : "No"}</TableCell>
+              <TableCell>
+                {x.exitedAt ? when(x.exitedAt) : canRecord ? (
+                  <Button size="sm" variant="outline" disabled={exit.isPending} onClick={() => exit.mutate(x.id)}>Marcar salida</Button>
+                ) : "Dentro"}
+              </TableCell>
+            </TableRow>
+          ))}
+          {data.length === 0 && (
+            <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Sin ingresos registrados</TableCell></TableRow>
+          )}
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -193,49 +188,45 @@ function Logs({ farmId, canRecord, canDelete }: { farmId: string; canRecord: boo
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Card>
-        <CardContent className="overflow-x-auto pt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Zona</TableHead>
-                <TableHead>Producto o método</TableHead>
-                <TableHead>Detalle</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((x) => (
-                <TableRow key={x.id}>
-                  <TableCell>{when(x.occurredAt)}</TableCell>
-                  <TableCell>{LOG_TYPES[x.type]}</TableCell>
-                  <TableCell>{x.area || "—"}</TableCell>
-                  <TableCell>{[x.method, x.quantity].filter(Boolean).join(" · ") || "—"}</TableCell>
-                  <TableCell className="max-w-xs truncate">{x.description || "—"}</TableCell>
-                  <TableCell className="space-x-2 whitespace-nowrap text-right">
-                    {x.type === "DISEASE_SUSPICION" &&
-                      (x.notifiedAt ? (
-                        <span className="text-xs text-muted-foreground">Avisado {when(x.notifiedAt)}</span>
-                      ) : canRecord ? (
-                        <Button size="sm" onClick={() => notified.mutate(x.id)}>Ya avisé a SENASAG</Button>
-                      ) : null)}
-                    {canDelete && (
-                      <ConfirmButton size="sm" variant="ghost" destructive title="¿Eliminar este registro?" description="Se borra de la bitácora." disabled={remove.isPending} onConfirm={() => remove.mutate(x.id)}>
-                        Eliminar
-                      </ConfirmButton>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {data.length === 0 && (
-                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Sin registros</TableCell></TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Fecha</TableHead>
+            <TableHead>Tipo</TableHead>
+            <TableHead>Zona</TableHead>
+            <TableHead>Producto o método</TableHead>
+            <TableHead>Detalle</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((x) => (
+            <TableRow key={x.id}>
+              <TableCell>{when(x.occurredAt)}</TableCell>
+              <TableCell>{LOG_TYPES[x.type]}</TableCell>
+              <TableCell>{x.area || "—"}</TableCell>
+              <TableCell>{[x.method, x.quantity].filter(Boolean).join(" · ") || "—"}</TableCell>
+              <TableCell className="max-w-xs truncate">{x.description || "—"}</TableCell>
+              <TableCell className="space-x-2 whitespace-nowrap text-right">
+                {x.type === "DISEASE_SUSPICION" &&
+                  (x.notifiedAt ? (
+                    <span className="text-xs text-muted-foreground">Avisado {when(x.notifiedAt)}</span>
+                  ) : canRecord ? (
+                    <Button size="sm" onClick={() => notified.mutate(x.id)}>Ya avisé a SENASAG</Button>
+                  ) : null)}
+                {canDelete && (
+                  <ConfirmButton size="sm" variant="ghost" destructive title="¿Eliminar este registro?" description="Se borra de la bitácora." disabled={remove.isPending} onConfirm={() => remove.mutate(x.id)}>
+                    Eliminar
+                  </ConfirmButton>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+          {data.length === 0 && (
+            <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Sin registros</TableCell></TableRow>
+          )}
+        </TableBody>
+      </Table>
     </div>
   );
 }

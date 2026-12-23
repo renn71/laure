@@ -2,7 +2,7 @@
 
 import { Can } from "@/components/can";
 import {
-  ConfirmDialog, DataSurface, MobileList, PageHeader, RowMenu, StatGrid, StatTile, StatusBadge, Toolbar, type Tone,
+  ConfirmDialog, MobileList, PageHeader, RowMenu, StatGrid, StatTile, StatusBadge, Toolbar, type Tone,
 } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -204,55 +204,53 @@ export function TasksPage() {
             })}
           </MobileList>
 
-          <DataSurface className="hidden md:block">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Tarea</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Responsable</TableHead>
-                  <TableHead>Vence</TableHead>
-                  <TableHead>Prioridad</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="w-12" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {tasks.map((t) => {
-                  const overdue = !!t.dueDate && t.status !== "DONE" && new Date(t.dueDate) < new Date();
-                  return (
-                    <TableRow key={t.id}>
-                      <TableCell className="max-w-80">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate font-medium">{t.title}</span>
-                          {t.recurrenceDays ? (
-                            <Repeat className="size-3 shrink-0 text-muted-foreground" aria-label="Recurrente" />
-                          ) : null}
-                        </div>
-                        {t.description ? (
-                          <p className="truncate text-xs text-muted-foreground">{t.description}</p>
+          <Table containerClassName="hidden md:block">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Tarea</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Responsable</TableHead>
+                <TableHead>Vence</TableHead>
+                <TableHead>Prioridad</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="w-12" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {tasks.map((t) => {
+                const overdue = !!t.dueDate && t.status !== "DONE" && new Date(t.dueDate) < new Date();
+                return (
+                  <TableRow key={t.id}>
+                    <TableCell className="max-w-80">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-medium">{t.title}</span>
+                        {t.recurrenceDays ? (
+                          <Repeat className="size-3 shrink-0 text-muted-foreground" aria-label="Recurrente" />
                         ) : null}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{TASK_TYPE_LABELS[t.type]}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {t.assignedTo ? `${t.assignedTo.firstName} ${t.assignedTo.lastName}` : "Sin asignar"}
-                      </TableCell>
-                      <TableCell className={cn("whitespace-nowrap tabular-nums", overdue ? "text-danger-soft-foreground" : "text-muted-foreground")}>
-                        {shortDate(t.dueDate)}
-                      </TableCell>
-                      <TableCell><StatusBadge tone={PRIORITY_TONE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</StatusBadge></TableCell>
-                      <TableCell>
-                        <StatusBadge tone={t.status === "DONE" ? "success" : "neutral"}>{TASK_STATUS_LABELS[t.status]}</StatusBadge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <TaskMenu task={t} onComplete={() => onCompleteTask(t)} onDelete={() => setDeleteTarget(t)} />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </DataSurface>
+                      </div>
+                      {t.description ? (
+                        <p className="truncate text-xs text-muted-foreground">{t.description}</p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{TASK_TYPE_LABELS[t.type]}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {t.assignedTo ? `${t.assignedTo.firstName} ${t.assignedTo.lastName}` : "Sin asignar"}
+                    </TableCell>
+                    <TableCell className={cn("whitespace-nowrap tabular-nums", overdue ? "text-danger-soft-foreground" : "text-muted-foreground")}>
+                      {shortDate(t.dueDate)}
+                    </TableCell>
+                    <TableCell><StatusBadge tone={PRIORITY_TONE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</StatusBadge></TableCell>
+                    <TableCell>
+                      <StatusBadge tone={t.status === "DONE" ? "success" : "neutral"}>{TASK_STATUS_LABELS[t.status]}</StatusBadge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <TaskMenu task={t} onComplete={() => onCompleteTask(t)} onDelete={() => setDeleteTarget(t)} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </>
       )}
 

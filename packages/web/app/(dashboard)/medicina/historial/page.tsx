@@ -2,7 +2,7 @@
 
 import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
-import { Callout, DataSurface, MobileList, Page, PageHeader, StatusBadge, Toolbar } from "@/components/ds";
+import { Callout, MobileList, Page, PageHeader, StatusBadge, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Pill } from "lucide-react";
@@ -181,47 +181,45 @@ export default function TreatmentHistoryPage() {
             ))}
           </MobileList>
 
-          <DataSurface className="hidden md:block">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Insumo</TableHead>
-                  <TableHead>Animal o lote</TableHead>
-                  <TableHead>Cantidad</TableHead>
-                  <TableHead>Diagnóstico</TableHead>
-                  <TableHead>Registrado por</TableHead>
-                  {isOn("photos") && <TableHead>Fotos</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.recordedAt)}</TableCell>
+          <Table containerClassName="hidden md:block">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Fecha</TableHead>
+                <TableHead>Insumo</TableHead>
+                <TableHead>Animal o lote</TableHead>
+                <TableHead>Cantidad</TableHead>
+                <TableHead>Diagnóstico</TableHead>
+                <TableHead>Registrado por</TableHead>
+                {isOn("photos") && <TableHead>Fotos</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((t) => (
+                <TableRow key={t.id}>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.recordedAt)}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{t.item.name}</span>
+                      {t.lotNumber && <span className="text-xs text-muted-foreground">envase {t.lotNumber}</span>}
+                      <StatusBadge>{CATEGORY_LABELS[t.item.category] ?? t.item.category}</StatusBadge>
+                    </div>
+                  </TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">{animalLabel(t)}</TableCell>
+                  <TableCell className="tabular-nums">{fmtQty(t.quantity)} {t.item.unit}</TableCell>
+                  <TableCell className="max-w-64 truncate text-muted-foreground" title={t.notes ?? undefined}>{t.diagnosis ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">{userLabel(t)}</TableCell>
+                  {isOn("photos") && (
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{t.item.name}</span>
-                        {t.lotNumber && <span className="text-xs text-muted-foreground">envase {t.lotNumber}</span>}
-                        <StatusBadge>{CATEGORY_LABELS[t.item.category] ?? t.item.category}</StatusBadge>
+                      <div className="flex items-center gap-1">
+                        <PhotoThumbs farmId={farmId} photos={t.photos} />
+                        <AttachPhotoButton farmId={farmId} movementId={t.id} onUploaded={() => void refetch()} />
                       </div>
                     </TableCell>
-                    <TableCell className="tabular-nums text-muted-foreground">{animalLabel(t)}</TableCell>
-                    <TableCell className="tabular-nums">{fmtQty(t.quantity)} {t.item.unit}</TableCell>
-                    <TableCell className="max-w-64 truncate text-muted-foreground" title={t.notes ?? undefined}>{t.diagnosis ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{userLabel(t)}</TableCell>
-                    {isOn("photos") && (
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <PhotoThumbs farmId={farmId} photos={t.photos} />
-                          <AttachPhotoButton farmId={farmId} movementId={t.id} onUploaded={() => void refetch()} />
-                        </div>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </DataSurface>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </>
       )}
           </> },

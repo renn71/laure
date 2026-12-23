@@ -140,36 +140,34 @@ function WarehouseDetailSheet({
             ) : rows.length === 0 ? (
               <p className="rounded-lg border border-dashed py-8 text-center text-[13px] text-muted-foreground">Este almacén está vacío.</p>
             ) : (
-              <div className="overflow-hidden rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>Insumo</TableHead>
-                      <TableHead className="text-right">Stock</TableHead>
-                      <TableHead className="text-right">Mínimo</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((r) => {
-                      const low = r.minStock != null && r.quantity <= r.minStock;
-                      return (
-                        <TableRow key={r.id}>
-                          <TableCell>
-                            <p className="font-medium">{r.item.name}</p>
-                            <p className="text-xs text-muted-foreground">{INVENTORY_CATEGORY_LABELS[r.item.category]}</p>
-                          </TableCell>
-                          <TableCell className={cn("text-right tabular-nums", low && "font-medium text-warning-soft-foreground")}>
-                            {fmtQty(r.quantity)} <span className="text-muted-foreground">{r.item.unit}</span>
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            <MinStockCell farmId={farmId} row={r} canManage={canManage} />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Insumo</TableHead>
+                    <TableHead className="text-right">Stock</TableHead>
+                    <TableHead className="text-right">Mínimo</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((r) => {
+                    const low = r.minStock != null && r.quantity <= r.minStock;
+                    return (
+                      <TableRow key={r.id}>
+                        <TableCell>
+                          <p className="font-medium">{r.item.name}</p>
+                          <p className="text-xs text-muted-foreground">{INVENTORY_CATEGORY_LABELS[r.item.category]}</p>
+                        </TableCell>
+                        <TableCell className={cn("text-right tabular-nums", low && "font-medium text-warning-soft-foreground")}>
+                          {fmtQty(r.quantity)} <span className="text-muted-foreground">{r.item.unit}</span>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          <MinStockCell farmId={farmId} row={r} canManage={canManage} />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             )}
           </div>
 

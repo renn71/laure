@@ -2,9 +2,13 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
+/** El marco (borde y esquinas) es parte de la tabla: no hace falta envolverla en cada pantalla. */
+const Table = React.forwardRef<
+  HTMLTableElement,
+  React.HTMLAttributes<HTMLTableElement> & { containerClassName?: string }
+>(
+  ({ className, containerClassName, ...props }, ref) => (
+    <div className={cn('relative w-full overflow-auto rounded-lg border', containerClassName)}>
       <table ref={ref} className={cn('w-full caption-bottom text-[13px]', className)} {...props} />
     </div>
   )

@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Page, PageHeader } from "@/components/ds/page-header";
-import { DataSurface } from "@/components/ds/surface";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -235,51 +234,49 @@ export function QuickSalePage() {
         </DialogContent>
       </Dialog>
 
-      <DataSurface>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Lote</TableHead>
-              <TableHead className="text-right">Cabezas</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="text-right">Margen</TableHead>
-              <TableHead>Cobro</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sales.length === 0 ? (
-              <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">Todavía no hay ventas simples.</TableCell></TableRow>
-            ) : (
-              sales.map((s) => {
-                const totalBob = Number(s.settlement?.finalAmountBob ?? s.estimatedAmountBob);
-                const paid = s.installments.reduce((a, i) => a + Number(i.paidAmountBob), 0);
-                const margin = s.lines?.reduce((a, l) => a + Number(l.costSnapshot?.marginBob ?? 0), 0);
-                return (
-                  <TableRow key={s.id}>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{new Date(s.executedAt).toLocaleDateString("es-BO")}</TableCell>
-                    <TableCell>{s.customer.name}</TableCell>
-                    <TableCell className="tabular-nums">{s.lines?.map((l) => l.batch.code).join(", ")}</TableCell>
-                    <TableCell className="text-right tabular-nums">{s.farmHeadCount}</TableCell>
-                    <TableCell className="text-right tabular-nums">{bob(totalBob)}</TableCell>
-                    <TableCell className={`text-right tabular-nums ${margin != null && margin < 0 ? "text-destructive" : ""}`}>{margin != null ? bob(margin) : "—"}</TableCell>
-                    <TableCell>
-                      {paid >= totalBob - 0.01 ? <Badge variant="secondary">Cobrado</Badge> : <Badge variant="outline">Por cobrar {bob(totalBob - paid)}</Badge>}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Can permission="sales.settle">
-                        <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => setVoiding({ id: s.id, reason: "" })}>Anular</Button>
-                      </Can>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </DataSurface>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Fecha</TableHead>
+            <TableHead>Cliente</TableHead>
+            <TableHead>Lote</TableHead>
+            <TableHead className="text-right">Cabezas</TableHead>
+            <TableHead className="text-right">Total</TableHead>
+            <TableHead className="text-right">Margen</TableHead>
+            <TableHead>Cobro</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sales.length === 0 ? (
+            <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">Todavía no hay ventas simples.</TableCell></TableRow>
+          ) : (
+            sales.map((s) => {
+              const totalBob = Number(s.settlement?.finalAmountBob ?? s.estimatedAmountBob);
+              const paid = s.installments.reduce((a, i) => a + Number(i.paidAmountBob), 0);
+              const margin = s.lines?.reduce((a, l) => a + Number(l.costSnapshot?.marginBob ?? 0), 0);
+              return (
+                <TableRow key={s.id}>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{new Date(s.executedAt).toLocaleDateString("es-BO")}</TableCell>
+                  <TableCell>{s.customer.name}</TableCell>
+                  <TableCell className="tabular-nums">{s.lines?.map((l) => l.batch.code).join(", ")}</TableCell>
+                  <TableCell className="text-right tabular-nums">{s.farmHeadCount}</TableCell>
+                  <TableCell className="text-right tabular-nums">{bob(totalBob)}</TableCell>
+                  <TableCell className={`text-right tabular-nums ${margin != null && margin < 0 ? "text-destructive" : ""}`}>{margin != null ? bob(margin) : "—"}</TableCell>
+                  <TableCell>
+                    {paid >= totalBob - 0.01 ? <Badge variant="secondary">Cobrado</Badge> : <Badge variant="outline">Por cobrar {bob(totalBob - paid)}</Badge>}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Can permission="sales.settle">
+                      <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => setVoiding({ id: s.id, reason: "" })}>Anular</Button>
+                    </Can>
+                  </TableCell>
+                </TableRow>
+              );
+            })
+          )}
+        </TableBody>
+      </Table>
 
       <Dialog open={!!voiding} onOpenChange={(o) => !o && setVoiding(null)}>
         <DialogContent>

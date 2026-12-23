@@ -58,30 +58,28 @@ export function MortalityRegister() {
                 </span>
               ))}
             </div>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Fecha</TableHead>
-                    <TableHead>Animal / lote</TableHead>
-                    <TableHead className="text-right">Cabezas</TableHead>
-                    <TableHead>Causa</TableHead>
-                    <TableHead>Notas</TableHead>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Animal / lote</TableHead>
+                  <TableHead className="text-right">Cabezas</TableHead>
+                  <TableHead>Causa</TableHead>
+                  <TableHead>Notas</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.entries.slice(0, 100).map((e, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="whitespace-nowrap">{new Date(e.date).toLocaleDateString("es-BO")}</TableCell>
+                    <TableCell className="font-mono">{e.kind === "BATCH" ? e.batch?.code ?? "—" : e.kind === "LITTER" ? `Camada de ${e.animal?.earTag ?? "—"}` : e.animal?.earTag ?? "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{e.heads}</TableCell>
+                    <TableCell>{causeLabel(e.cause)}</TableCell>
+                    <TableCell className="max-w-56 truncate text-muted-foreground">{e.notes ?? ""}</TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.entries.slice(0, 100).map((e, i) => (
-                    <TableRow key={i}>
-                      <TableCell className="whitespace-nowrap">{new Date(e.date).toLocaleDateString("es-BO")}</TableCell>
-                      <TableCell className="font-mono">{e.kind === "BATCH" ? e.batch?.code ?? "—" : e.kind === "LITTER" ? `Camada de ${e.animal?.earTag ?? "—"}` : e.animal?.earTag ?? "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{e.heads}</TableCell>
-                      <TableCell>{causeLabel(e.cause)}</TableCell>
-                      <TableCell className="max-w-56 truncate text-muted-foreground">{e.notes ?? ""}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                ))}
+              </TableBody>
+            </Table>
           </>
         )}
       </CardContent>
