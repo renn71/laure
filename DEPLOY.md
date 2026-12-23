@@ -4,8 +4,8 @@ Todo corre en el servidor propio (VM `server`), publicado con Cloudflare Tunnel.
 
 | | Dirección | Dónde |
 |---|---|---|
-| Web | https://laure.lezzz.lol | contenedor `laure-web-1` (puerto local 3105) |
-| API (la usa la app del celular) | https://laure-api.lezzz.lol | contenedor `laure-api-1` (puerto local 3106) |
+| Web | https://dehesa.lezzz.lol | contenedor `laure-web-1` (puerto local 3105) |
+| API (la usa la app del celular) | https://dehesa-api.lezzz.lol | contenedor `laure-api-1` (puerto local 3106) |
 | Base de datos | — | contenedor `laure-db-1` (Postgres 16, volumen `laure_db_data`) |
 
 - Secretos: `~/apps/laure/.env` (modelo en `deploy/env.server.example`). **No van al repo.**
@@ -31,16 +31,18 @@ sudo systemctl daemon-reload && sudo systemctl enable --now deploy-laure.timer
 ./deploy.sh --force
 ```
 
+Las direcciones anteriores (`laure.lezzz.lol` y `laure-api.lezzz.lol`) siguen funcionando.
+
 Cloudflare Tunnel: agregar al `ingress` de `/etc/cloudflared/config.yml` (antes del 404 final)
 
 ```
-  - hostname: laure.lezzz.lol
+  - hostname: dehesa.lezzz.lol
     service: http://localhost:3105
-  - hostname: laure-api.lezzz.lol
+  - hostname: dehesa-api.lezzz.lol
     service: http://localhost:3106
 ```
 
-y luego `cloudflared tunnel route dns server laure.lezzz.lol`, lo mismo para `laure-api`, y `sudo systemctl restart cloudflared`.
+y luego `cloudflared tunnel route dns server dehesa.lezzz.lol`, lo mismo para `dehesa-api`, y `sudo systemctl restart cloudflared`.
 
 Backups: `laure:laure` está en la lista de `~/apps/backup-dbs.sh` (diario, 7 días en el servidor y 30 en `D:\backups-server`).
 
@@ -66,6 +68,6 @@ pnpm --filter @greeet/app publish:apk -- --notes "Qué cambió"         # sube l
 
 - Necesita Android SDK y Java en la PC (ya están). Compila en `C:\lbl` para esquivar el límite de rutas de Windows.
 - Token de publicación: `~/.laure/publish-token` en la PC, y el mismo valor como `MOBILE_PUBLISH_TOKEN` en `~/apps/laure/.env`.
-- El primer APK se instala a mano: descargarlo de `https://laure-api.lezzz.lol/app-version/apk` en el celular. Después se actualiza solo desde la app.
+- El primer APK se instala a mano: descargarlo de `https://dehesa-api.lezzz.lol/app-version/apk` en el celular. Después se actualiza solo desde la app.
 - Firma: sin clave propia usa la de debug. Para usar una propia, crear un keystore y poner `LAURE_UPLOAD_STORE_FILE`, `LAURE_UPLOAD_STORE_PASSWORD`, `LAURE_UPLOAD_KEY_ALIAS` y `LAURE_UPLOAD_KEY_PASSWORD` en `~/.gradle/gradle.properties`. Elegirla antes de repartir la app: un celular solo actualiza encima si la firma es la misma.
 - Las notificaciones push usan el servicio gratis de Expo y necesitan el id del proyecto: `cd packages/app && npx eas-cli init` una sola vez (no compila nada en la nube).
