@@ -1,7 +1,7 @@
 "use client";
 
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -189,12 +189,12 @@ export function SuppliersPage() {
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(s)} aria-label="Editar">
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setToDelete(s)} aria-label="Dar de baja">
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  <RowActions
+                    actions={[
+                      { label: "Editar", icon: <Pencil />, primary: true, permission: "finance.manage", onSelect: () => openEdit(s) },
+                      { label: "Dar de baja", icon: <Trash2 />, destructive: true, permission: "finance.manage", onSelect: () => setToDelete(s) },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}

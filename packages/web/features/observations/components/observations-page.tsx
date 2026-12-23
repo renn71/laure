@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
 import { useMemo, useState } from "react";
 import {
@@ -9,7 +9,7 @@ import {
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Loader2, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ClipboardList, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -107,11 +107,14 @@ export function ObservationsPage() {
       base.push({
         id: "actions", header: "", enableSorting: false,
         cell: ({ row }) => (
-          <div className="flex justify-end">
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => delObs.mutate(row.original.id)} disabled={delObs.isPending}>
-              <Trash2 className="size-3.5 text-destructive" />
-            </Button>
-          </div>
+          <RowActions
+            actions={[
+              {
+                label: "Eliminar", icon: <Trash2 />, destructive: true, disabled: delObs.isPending, onSelect: () => delObs.mutate(row.original.id),
+                confirm: { title: "¿Eliminar esta observación?", description: "No se puede deshacer." },
+              },
+            ]}
+          />
         ),
       });
     }

@@ -2,7 +2,7 @@
 
 import { Can } from "@/components/can";
 import {
-  ConfirmDialog, MobileList, PageHeader, RowMenu, StatGrid, StatTile, StatusBadge, Toolbar, type Tone,
+  ConfirmDialog, MobileList, PageHeader, RowActions, StatGrid, StatTile, StatusBadge, Toolbar, type Tone,
 } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,11 +44,9 @@ const PRIORITY_TONE: Record<TaskPriority, Tone> = {
 
 function TaskMenu({ task, onComplete, onDelete }: { task: Task; onComplete: () => void; onDelete: () => void }) {
   return (
-    <RowMenu
-      width="w-44"
-      items={[
-        { label: "Completar", icon: <Check />, onSelect: onComplete, hidden: task.status === "DONE" },
-        { separator: true },
+    <RowActions
+      actions={[
+        { label: "Completar", icon: <Check />, primary: true, onSelect: onComplete, hidden: task.status === "DONE" },
         { label: "Eliminar", icon: <Trash2 />, onSelect: onDelete, destructive: true },
       ]}
     />

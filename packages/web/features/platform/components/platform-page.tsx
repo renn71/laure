@@ -1,9 +1,9 @@
 "use client";
 
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CreditCard, Plus, RefreshCw, TrendingUp, Users, Wallet } from "lucide-react";
+import { Ban, Building2, CreditCard, Plus, Power, RefreshCw, TrendingUp, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -240,26 +240,20 @@ export function PlatformPage() {
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{bob(s.priceBob)}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" onClick={() => renewMutation.mutate(s.farmId)}>
-                        Renovar
-                      </Button>
-                      {s.status === "SUSPENDED" ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => statusMutation.mutate({ id: s.farmId, status: "ACTIVE" })}
-                        >
-                          Reactivar
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => statusMutation.mutate({ id: s.farmId, status: "SUSPENDED" })}
-                        >
-                          Suspender
-                        </Button>
-                      )}
+                      <RowActions
+                        actions={[
+                          {
+                            label: "Renovar", icon: <RefreshCw />, primary: true, onSelect: () => renewMutation.mutate(s.farmId),
+                            confirm: { title: `¿Renovar a ${s.farm.name}?`, description: `Empieza un periodo nuevo y se emite el cobro de ${bob(s.priceBob)}.` },
+                          },
+                          s.status === "SUSPENDED"
+                            ? { label: "Reactivar", icon: <Power />, onSelect: () => statusMutation.mutate({ id: s.farmId, status: "ACTIVE" }) }
+                            : {
+                                label: "Suspender", icon: <Ban />, destructive: true, onSelect: () => statusMutation.mutate({ id: s.farmId, status: "SUSPENDED" }),
+                                confirm: { title: `¿Suspender a ${s.farm.name}?`, description: "La granja pierde el acceso normal hasta que la reactives." },
+                              },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -314,13 +308,11 @@ export function PlatformPage() {
                     </TableCell>
                     <TableCell className="tabular-nums">{p._count?.subscriptions ?? 0}</TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => togglePlan.mutate({ id: p.id, isActive: !p.isActive })}
-                      >
-                        {p.isActive ? "Desactivar" : "Activar"}
-                      </Button>
+                      <RowActions
+                        actions={[
+                          { label: p.isActive ? "Desactivar" : "Activar", icon: <Power />, onSelect: () => togglePlan.mutate({ id: p.id, isActive: !p.isActive }) },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -366,23 +358,21 @@ export function PlatformPage() {
                       ) : null}
                     </TableCell>
                     <TableCell className="text-right">
-                      {i.status !== "PAID" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            payMutation.mutate({
-                              id: i.id,
-                              amountBob: Number(i.amountBob) - Number(i.paidAmountBob),
-                              method: i.reportedMethod,
-                              reference: i.reportedReference,
-                            })
-                          }
-                        >
-                          <CreditCard className="size-3.5" />
-                          Cobrar
-                        </Button>
-                      )}
+                      <RowActions
+                        actions={[
+                          {
+                            label: "Cobrar", icon: <CreditCard />, primary: true, hidden: i.status === "PAID",
+                            onSelect: () =>
+                              payMutation.mutate({
+                                id: i.id,
+                                amountBob: Number(i.amountBob) - Number(i.paidAmountBob),
+                                method: i.reportedMethod,
+                                reference: i.reportedReference,
+                              }),
+                            confirm: { title: "¿Registrar el cobro?", description: `Se marcarán como cobrados ${bob(Number(i.amountBob) - Number(i.paidAmountBob))}.` },
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

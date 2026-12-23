@@ -3,10 +3,7 @@
 import { fmtQty } from "@/lib/format";
 import { StockSectionTabs } from "./stock-section-tabs";
 import { LoginRedirect } from "@/components/login-redirect";
-import {
-  Callout, ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField,
-  StatusBadge, Toolbar, ViewToggle, type Tone, type ViewMode,
-} from "@/components/ds";
+import { Callout, ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField, StatusBadge, Toolbar, ViewToggle, type Tone, type ViewMode, RowActions } from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
 import { Fragment, useMemo, useState } from "react";
 import {
@@ -14,10 +11,7 @@ import {
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Archive, ChevronDown, ChevronRight, LayoutGrid, List,
-  Loader2, Pencil, Plus, Search, SlidersHorizontal, Trash2, X,
-} from "lucide-react";
+import { Archive, Eye, Loader2, PackagePlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -149,11 +143,12 @@ function GridSkeleton() {
 }
 
 function InventoryCard({
-  item, farmId, isAdmin, onDelete,
+  item, isAdmin, onMovement, onEdit, onDelete,
 }: {
   item: InventoryItem;
-  farmId: string;
   isAdmin: boolean;
+  onMovement: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const stockColor =
@@ -172,11 +167,14 @@ function InventoryCard({
 <StatusBadge tone={CATEGORY_TONE[item.category]}>{INVENTORY_CATEGORY_LABELS[item.category]}</StatusBadge>
             </CardDescription>
           </div>
-          {isAdmin && (
-            <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0 -mt-0.5 -mr-0.5 text-destructive hover:text-destructive" onClick={onDelete}>
-              <Trash2 className="size-3" />
-            </Button>
-          )}
+          <RowActions
+            className="-mr-1.5 -mt-1.5"
+            actions={[
+              { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, onSelect: onMovement },
+              { label: "Editar", icon: <Pencil />, hidden: !isAdmin, onSelect: onEdit },
+              { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: onDelete },
+            ]}
+          />
         </div>
       </CardHeader>
       <CardContent className="px-3 pb-3 flex flex-col gap-2">
@@ -189,8 +187,7 @@ function InventoryCard({
         {item.notes && (
           <p className="text-xs text-muted-foreground line-clamp-1">{item.notes}</p>
         )}
-        <div className="flex items-center justify-between pt-0.5 border-t gap-2">
-          <AddMovementDialog farmId={farmId} item={item} isAdmin={isAdmin} />
+        <div className="flex items-center justify-end border-t pt-2">
           <span className="text-[11px] text-muted-foreground whitespace-nowrap">{formatDate(item.updatedAt)}</span>
         </div>
       </CardContent>
@@ -215,6 +212,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InventoryItem | null>(null);
   const [editTarget, setEditTarget] = useState<InventoryItem | null>(null);
+  const [movementTarget, setMovementTarget] = useState<InventoryItem | null>(null);
 
   const { data: items = [], isLoading } = useQuery({
     enabled: !!farmId,
@@ -235,15 +233,6 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
   }, [items, search, filterCategories]);
 
   const columns = useMemo<ColumnDef<InventoryItem>[]>(() => [
-    {
-      id: "expand", header: "", enableSorting: false,
-      cell: ({ row }) => (
-        <Button size="sm" variant="ghost" className="h-6 w-6 p-0"
-          onClick={() => setExpandedId((p) => p === row.original.id ? null : row.original.id)}>
-          {expandedId === row.original.id ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-        </Button>
-      ),
-    },
     {
       accessorKey: "name",
       header: ({ column }) => <SortableHeader column={column} title="Nombre" />,
@@ -270,23 +259,21 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
     },
     {
       id: "actions", header: "", enableSorting: false,
-      cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1">
-          {farmId && <AddMovementDialog farmId={farmId} item={row.original} isAdmin={isAdmin} />}
-          {isAdmin && (
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label="Editar" onClick={() => setEditTarget(row.original)}>
-              <Pencil className="size-3.5" />
-            </Button>
-          )}
-          {isAdmin && (
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setDeleteTarget(row.original)}>
-              <Trash2 className="size-3.5 text-destructive" />
-            </Button>
-          )}
-        </div>
-      ),
+      cell: ({ row }) => {
+        const item = row.original;
+        return (
+          <RowActions
+            actions={[
+              { label: "Ver movimientos", icon: <Eye />, primary: true, onSelect: () => setExpandedId((p) => p === item.id ? null : item.id) },
+              { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, onSelect: () => setMovementTarget(item) },
+              { label: "Editar", icon: <Pencil />, hidden: !isAdmin, onSelect: () => setEditTarget(item) },
+              { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: () => setDeleteTarget(item) },
+            ]}
+          />
+        );
+      },
     },
-  ], [expandedId, isAdmin, farmId]);
+  ], [isAdmin]);
 
   const table = useReactTable({
     data: filtered, columns,
@@ -375,8 +362,9 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
             <InventoryCard
               key={row.original.id}
               item={row.original}
-              farmId={farmId!}
               isAdmin={isAdmin}
+              onMovement={() => setMovementTarget(row.original)}
+              onEdit={() => setEditTarget(row.original)}
               onDelete={() => setDeleteTarget(row.original)}
             />
           ))}
@@ -409,6 +397,9 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
         />
       </FilterDrawer>
 
+      {movementTarget && (
+        <AddMovementDialog open onOpenChange={(v) => { if (!v) setMovementTarget(null); }} farmId={farmId} item={movementTarget} isAdmin={isAdmin} />
+      )}
       {editTarget && <EditItemDialog item={editTarget} farmId={farmId!} onClose={() => setEditTarget(null)} />}
       {deleteTarget && <DeleteItemDialog item={deleteTarget} farmId={farmId!} onClose={() => setDeleteTarget(null)} />}
     </div>

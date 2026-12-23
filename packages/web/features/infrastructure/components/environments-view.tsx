@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useState, useMemo } from "react";
 import {
   useReactTable,
@@ -14,18 +14,7 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  LayoutGrid,
-  Layers,
-  List,
-  Loader2,
-  Pencil,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from "lucide-react";
+import { LayoutGrid, Layers, List, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 
@@ -108,10 +97,9 @@ function GridSkeleton() {
 // ── Grid card ─────────────────────────────────────────────────────────────────
 
 function EnvCard({
-  env, farmId, isAdmin, onEdit, onDelete,
+  env, isAdmin, onEdit, onDelete,
 }: {
   env: EnvironmentSummary;
-  farmId: string;
   isAdmin: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -131,18 +119,13 @@ function EnvCard({
               </Badge>
             </CardDescription>
           </div>
-          {isAdmin && (
-            <div className="flex shrink-0 -mt-0.5 -mr-0.5">
-              <EnvDialog farmId={farmId} initial={env} onDone={onEdit}>
-                <Button type="button" variant="ghost" size="icon" className="h-6 w-6">
-                  <Pencil className="size-3" />
-                </Button>
-              </EnvDialog>
-              <Button type="button" variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={onDelete}>
-                <Trash2 className="size-3" />
-              </Button>
-            </div>
-          )}
+          <RowActions
+            className="-mr-1.5 -mt-1.5"
+            actions={[
+              { label: "Editar", icon: <Pencil />, primary: true, hidden: !isAdmin, onSelect: onEdit },
+              { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: onDelete },
+            ]}
+          />
         </div>
       </CardHeader>
       <CardContent className="px-3 pb-3 flex flex-col gap-2">
@@ -176,9 +159,8 @@ function EnvCard({
 // ── Columns ───────────────────────────────────────────────────────────────────
 
 function buildColumns(
-  farmId: string,
   isAdmin: boolean,
-  onEdit: () => void,
+  onEdit: (env: EnvironmentSummary) => void,
   onDelete: (env: EnvironmentSummary) => void,
 ): ColumnDef<EnvironmentSummary>[] {
   return [
@@ -237,21 +219,14 @@ function buildColumns(
       id: "actions",
       header: "",
       enableSorting: false,
-      cell: ({ row }) => {
-        if (!isAdmin) return null;
-        return (
-          <div className="flex justify-end gap-1">
-            <EnvDialog farmId={farmId} initial={row.original} onDone={onEdit}>
-              <Button type="button" variant="ghost" size="icon" className="h-8 w-8">
-                <Pencil className="size-3.5" />
-              </Button>
-            </EnvDialog>
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => onDelete(row.original)}>
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-        );
-      },
+      cell: ({ row }) => (
+        <RowActions
+          actions={[
+            { label: "Editar", icon: <Pencil />, primary: true, hidden: !isAdmin, onSelect: () => onEdit(row.original) },
+            { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: () => onDelete(row.original) },
+          ]}
+        />
+      ),
     },
   ];
 }
@@ -269,6 +244,7 @@ export function EnvironmentsView() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [confirmDel, setConfirmDel] = useState<EnvironmentSummary | null>(null);
+  const [editing, setEditing] = useState<EnvironmentSummary | null>(null);
 
   const { data: environments = [], isLoading, refetch } = useQuery({
     enabled: !!farmId,
@@ -302,8 +278,8 @@ export function EnvironmentsView() {
   }, [environments, search, filterTypes]);
 
   const columns = useMemo(
-    () => buildColumns(farmId ?? "", isAdmin, () => refetch(), (env) => setConfirmDel(env)),
-    [farmId, isAdmin, refetch]
+    () => buildColumns(isAdmin, setEditing, setConfirmDel),
+    [isAdmin]
   );
 
   const table = useReactTable({
@@ -438,9 +414,8 @@ export function EnvironmentsView() {
             <EnvCard
               key={row.original.id}
               env={row.original}
-              farmId={farmId}
               isAdmin={isAdmin}
-              onEdit={() => refetch()}
+              onEdit={() => setEditing(row.original)}
               onDelete={() => setConfirmDel(row.original)}
             />
           ))}
@@ -503,6 +478,9 @@ export function EnvironmentsView() {
       </Drawer>
 
       {/* Confirm delete */}
+      {editing && (
+        <EnvDialog open onOpenChange={(v) => { if (!v) setEditing(null); }} farmId={farmId} initial={editing} onDone={() => refetch()} />
+      )}
       {confirmDel && (
         <ConfirmDelete
           open

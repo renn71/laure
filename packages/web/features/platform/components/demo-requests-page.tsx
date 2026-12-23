@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mail, MessageCircle, Phone } from "lucide-react";
+import { Eye, Mail, MessageCircle, Phone } from "lucide-react";
 import { toast } from "sonner";
 
-import { Page, PageHeader, SearchField, StatusBadge, Toolbar } from "@/components/ds";
+import { Page, PageHeader, SearchField, StatusBadge, Toolbar, RowActions } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -112,12 +112,13 @@ export function DemoRequestsPage() {
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <StatusSelect value={r.status} onChange={(status) => update.mutate({ id: r.id, status })} />
                 </TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <Button asChild variant="outline" size="sm">
-                    <a href={whatsappLink(r.phone, r.name)} target="_blank" rel="noreferrer">
-                      <MessageCircle className="size-3.5" /> WhatsApp
-                    </a>
-                  </Button>
+                <TableCell className="text-right">
+                  <RowActions
+                    actions={[
+                      { label: "Ver solicitud", icon: <Eye />, primary: true, onSelect: () => setOpenId(r.id) },
+                      { label: "Escribir por WhatsApp", icon: <MessageCircle />, primary: true, href: whatsappLink(r.phone, r.name), external: true },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}

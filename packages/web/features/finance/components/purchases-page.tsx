@@ -2,12 +2,12 @@
 
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
 import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Download, Plus, Trash2, Wallet } from "lucide-react";
+import { Ban, Download, PackageCheck, Plus, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -270,22 +270,22 @@ export function PurchasesPage() {
                   <TableCell className="text-right tabular-nums">
                     {p.status === "DRAFT" ? "—" : saldo > 0.01 ? <span className="text-destructive">{bob(saldo)}</span> : <Badge variant="success">Pagada</Badge>}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
-                    {p.status === "DRAFT" && (
-                      <Can permission={"finance.manage"}>
-                        <Button size="sm" variant="outline" onClick={() => setReceiveTarget(p)}>Recibir</Button>
-                      </Can>
-                    )}
-                    {p.status === "RECEIVED" && saldo > 0.01 && (
-                      <Button variant="ghost" size="icon" onClick={() => { setPayTarget(p); setPayAmount(String(saldo.toFixed(2))); }} aria-label="Pagar">
-                        <Wallet className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {p.status !== "CANCELLED" && (
-                      <Button variant="ghost" size="icon" onClick={() => cancelMutation.mutate(p.id)} aria-label="Anular">
-                        <Ban className="h-4 w-4 text-destructive" />
-                      </Button>
-                    )}
+                  <TableCell className="text-right">
+                    <RowActions
+                      actions={[
+                        p.status === "DRAFT"
+                          ? { label: "Recibir", icon: <PackageCheck />, primary: true, permission: "finance.manage", onSelect: () => setReceiveTarget(p) }
+                          : {
+                              label: "Pagar", icon: <Wallet />, primary: true, permission: "finance.manage", hidden: p.status !== "RECEIVED" || saldo <= 0.01,
+                              onSelect: () => { setPayTarget(p); setPayAmount(String(saldo.toFixed(2))); },
+                            },
+                        {
+                          label: "Anular", icon: <Ban />, destructive: true, permission: "finance.manage", hidden: p.status === "CANCELLED",
+                          onSelect: () => cancelMutation.mutate(p.id),
+                          confirm: { title: "¿Anular esta compra?", description: `${p.supplier.name} · ${bob(p.totalBob)}.${p.status === "RECEIVED" ? " Se descuenta del stock lo que ingresó con ella." : ""}` },
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               );

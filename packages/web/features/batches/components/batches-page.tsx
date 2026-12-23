@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -14,7 +14,7 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, Package, Plus, Scale, Scissors, X } from "lucide-react";
+import { ArrowRightLeft, Eye, Package, Plus, Scale, Scissors, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -623,22 +623,17 @@ export function BatchesPage() {
       header: "",
       cell: ({ row }) => {
         const b = row.original;
-        if (b.status !== "ACTIVE") return null;
+        const closed = b.status !== "ACTIVE";
         return (
-          <div className="flex gap-1 justify-end">
-            <Can permission="batches.weigh"><Button size="icon" variant="ghost" title="Registrar peso" onClick={() => setDialog({ type: "weight", batch: b })}>
-              <Scale className="h-4 w-4" />
-            </Button></Can>
-            <Can permission="batches.transfer"><Button size="icon" variant="ghost" title="Dividir lote" onClick={() => setDialog({ type: "split", batch: b })}>
-              <Scissors className="h-4 w-4" />
-            </Button></Can>
-            <Can permission="batches.transfer"><Button size="icon" variant="ghost" title="Transferir sección" onClick={() => setDialog({ type: "transfer", batch: b })}>
-              <ArrowRightLeft className="h-4 w-4" />
-            </Button></Can>
-            <Can permission="batches.close"><Button size="icon" variant="ghost" title="Cerrar lote" onClick={() => setDialog({ type: "close", batch: b })}>
-              <X className="h-4 w-4" />
-            </Button></Can>
-          </div>
+          <RowActions
+            actions={[
+              { label: "Ver lote", icon: <Eye />, primary: true, onSelect: () => setDialog({ type: "detail", batch: b }) },
+              { label: "Registrar peso", icon: <Scale />, primary: true, permission: "batches.weigh", hidden: closed, onSelect: () => setDialog({ type: "weight", batch: b }) },
+              { label: "Dividir lote", icon: <Scissors />, permission: "batches.transfer", hidden: closed, onSelect: () => setDialog({ type: "split", batch: b }) },
+              { label: "Transferir de sección", icon: <ArrowRightLeft />, permission: "batches.transfer", hidden: closed, onSelect: () => setDialog({ type: "transfer", batch: b }) },
+              { label: "Cerrar lote", icon: <X />, destructive: true, permission: "batches.close", hidden: closed, onSelect: () => setDialog({ type: "close", batch: b }) },
+            ]}
+          />
         );
       },
     },

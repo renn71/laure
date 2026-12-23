@@ -6,17 +6,14 @@ import { RationCard } from "./ration-card";
 import { useAccess } from "@/features/access/hooks/use-access";
 
 import { LoginRedirect } from "@/components/login-redirect";
-import { Callout, PageHeader } from "@/components/ds";
+import { Callout, PageHeader, RowActions } from "@/components/ds";
 import { Fragment, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef, type Column, type Row,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Archive, ChevronDown, ChevronRight, LayoutGrid, List,
-  Loader2, PackageCheck, Search, SlidersHorizontal, X,
-} from "lucide-react";
+import { Archive, ArrowLeftRight, Eye, LayoutGrid, List, Loader2, PackageMinus, PackageX, Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -26,8 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
@@ -64,9 +60,8 @@ function DaysRemainingBadge({ days }: { days: number | null }) {
   return <span className="rounded border border-border bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success-soft-foreground">{days}d</span>;
 }
 
-function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag }) {
+function AddConsumptionDialog({ farmId, bag, onClose }: { farmId: string; bag: FoodBag; onClose: () => void }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [quantityKg, setQuantityKg] = useState("");
   const [notes, setNotes] = useState("");
   const save = useMutation({
@@ -74,17 +69,12 @@ function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag })
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["food-bags", farmId] });
       await qc.invalidateQueries({ queryKey: ["food-projection", farmId] });
-      toast.success("Consumo registrado"); setOpen(false); setQuantityKg(""); setNotes("");
+      toast.success("Consumo registrado"); onClose();
     },
     onError: (e: Error) => toast.error(e.message),
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline" disabled={bag.status === "EMPTY"}>
-          <PackageCheck className="mr-1 size-3.5" />Consumo
-        </Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Registrar consumo</DialogTitle>
@@ -101,7 +91,7 @@ function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag })
           </div>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+          <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
           <Button type="button" disabled={!quantityKg || isNaN(parseFloat(quantityKg)) || save.isPending} onClick={() => save.mutate()}>
             {save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Registrar"}
           </Button>
@@ -111,9 +101,8 @@ function AddConsumptionDialog({ farmId, bag }: { farmId: string; bag: FoodBag })
   );
 }
 
-function MoveBagButton({ farmId, bag, warehouses }: { farmId: string; bag: FoodBag; warehouses: Warehouse[] }) {
+function MoveBagDialog({ farmId, bag, warehouses, onClose }: { farmId: string; bag: FoodBag; warehouses: Warehouse[]; onClose: () => void }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [target, setTarget] = useState("");
   const move = useMutation({
     mutationFn: () => updateBag(farmId, bag.id, { warehouseId: target }),
@@ -123,16 +112,12 @@ function MoveBagButton({ farmId, bag, warehouses }: { farmId: string; bag: FoodB
       await qc.invalidateQueries({ queryKey: ["warehouses", farmId] });
       await qc.invalidateQueries({ queryKey: ["kardex", farmId] });
       toast.success("Bolsa trasladada");
-      setOpen(false);
+      onClose();
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  if (bag.status === "EMPTY" || warehouses.filter((w) => w.isActive).length < 2) return null;
   return (
-    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setTarget(""); }}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="ghost">Mover</Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent showCloseButton={false} className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Mover bolsa #{bag.bagNumber}</DialogTitle>
@@ -143,7 +128,7 @@ function MoveBagButton({ farmId, bag, warehouses }: { farmId: string; bag: FoodB
         </DialogHeader>
         <WarehouseSelect warehouses={warehouses} value={target} onChange={setTarget} exclude={bag.warehouseId ?? undefined} placeholder="Almacén de destino" />
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+          <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
           <Button type="button" disabled={!target || move.isPending} onClick={() => move.mutate()}>Mover</Button>
         </DialogFooter>
       </DialogContent>
@@ -151,22 +136,23 @@ function MoveBagButton({ farmId, bag, warehouses }: { farmId: string; bag: FoodB
   );
 }
 
-function MarkEmptyButton({ farmId, bag, size = "sm" }: { farmId: string; bag: FoodBag; size?: "sm" | "xs" }) {
-  const qc = useQueryClient();
-  const mark = useMutation({
-    mutationFn: () => updateBag(farmId, bag.id, { status: "EMPTY" }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["food-bags", farmId] });
-      await qc.invalidateQueries({ queryKey: ["food-projection", farmId] });
-      toast.success("Bolsa marcada como vacía");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  if (bag.status === "EMPTY") return null;
+type BagHandlers = { onHistory?: () => void; onConsume: () => void; onMove: () => void; onEmpty: () => void };
+
+function BagActions({ bag, canMove, className, ...h }: BagHandlers & { bag: FoodBag; canMove: boolean; className?: string }) {
+  const empty = bag.status === "EMPTY";
   return (
-    <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => mark.mutate()}>
-      {mark.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Vaciar"}
-    </Button>
+    <RowActions
+      className={className}
+      actions={[
+        ...(h.onHistory ? [{ label: "Ver consumos", icon: <Eye />, primary: true, onSelect: h.onHistory }] : []),
+        { label: "Registrar consumo", icon: <PackageMinus />, primary: true, hidden: empty, onSelect: h.onConsume },
+        { label: "Mover a otro almacén", icon: <ArrowLeftRight />, hidden: empty || !canMove, onSelect: h.onMove },
+        {
+          label: "Marcar como vacía", icon: <PackageX />, destructive: true, hidden: empty, onSelect: h.onEmpty,
+          confirm: { title: `¿Marcar la bolsa #${bag.bagNumber} como vacía?`, description: "Dejará de contar como alimento disponible." },
+        },
+      ]}
+    />
   );
 }
 
@@ -214,7 +200,7 @@ function GridSkeleton() {
   );
 }
 
-function BagCard({ bag, farmId, warehouses, canMove }: { bag: FoodBag; farmId: string; warehouses: Warehouse[]; canMove: boolean }) {
+function BagCard({ bag, warehouses, canMove, ...handlers }: BagHandlers & { bag: FoodBag; warehouses: Warehouse[]; canMove: boolean }) {
   const statusBorder: Record<FoodBagStatus, string> = {
     SEALED: "",
     OPEN: "border-border",
@@ -254,10 +240,8 @@ function BagCard({ bag, farmId, warehouses, canMove }: { bag: FoodBag; farmId: s
         {bag.notes && (
           <p className="text-xs text-muted-foreground line-clamp-1">{bag.notes}</p>
         )}
-        <div className="flex items-center gap-1.5 pt-0.5 border-t flex-wrap">
-          <AddConsumptionDialog farmId={farmId} bag={bag} />
-          {canMove && <MoveBagButton farmId={farmId} bag={bag} warehouses={warehouses} />}
-          <MarkEmptyButton farmId={farmId} bag={bag} />
+        <div className="mt-auto flex justify-end border-t pt-1">
+          <BagActions bag={bag} canMove={canMove} className="-mr-1.5" {...handlers} />
         </div>
       </CardContent>
     </Card>
@@ -319,7 +303,19 @@ export function FoodPage() {
   const [warehouseFilter, setWarehouseFilter] = useState(ALL_WAREHOUSES);
   const { warehouses } = useWarehouses(farmId);
   const multiWarehouse = warehouses.filter((w) => w.isActive).length > 1;
-  const canMove = canMe(me, "warehouse.manage");
+  const canMove = canMe(me, "warehouse.manage") && multiWarehouse;
+  const [consumeTarget, setConsumeTarget] = useState<FoodBag | null>(null);
+  const [moveTarget, setMoveTarget] = useState<FoodBag | null>(null);
+  const qc = useQueryClient();
+  const { mutate: markEmpty } = useMutation({
+    mutationFn: (id: string) => updateBag(farmId!, id, { status: "EMPTY" }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["food-bags", farmId] });
+      await qc.invalidateQueries({ queryKey: ["food-projection", farmId] });
+      toast.success("Bolsa marcada como vacía");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const { data: bags = [], isLoading } = useQuery({
     enabled: !!farmId,
@@ -339,14 +335,6 @@ export function FoodPage() {
   }, [bags, search, filterStatuses, warehouseFilter]);
 
   const bagColumns = useMemo<ColumnDef<FoodBag>[]>(() => [
-    {
-      id: "expand", header: "", enableSorting: false,
-      cell: ({ row }) => (
-        <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => setExpandedId((p) => p === row.original.id ? null : row.original.id)}>
-          {expandedId === row.original.id ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-        </Button>
-      ),
-    },
     { accessorKey: "bagNumber", header: ({ column }) => <SortableHeader column={column} title="#" />, cell: ({ row }) => <span className="font-mono font-medium">#{row.original.bagNumber}</span> },
     { id: "item", accessorFn: (r) => r.item.name, header: ({ column }) => <SortableHeader column={column} title="Alimento" />, cell: ({ row }) => <span>{row.original.item.name}</span> },
     ...(multiWarehouse
@@ -358,14 +346,17 @@ export function FoodPage() {
     {
       id: "actions", header: "", enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1">
-          {farmId && <AddConsumptionDialog farmId={farmId} bag={row.original} />}
-          {farmId && canMove && <MoveBagButton farmId={farmId} bag={row.original} warehouses={warehouses} />}
-          {farmId && <MarkEmptyButton farmId={farmId} bag={row.original} />}
-        </div>
+        <BagActions
+          bag={row.original}
+          canMove={canMove}
+          onHistory={() => setExpandedId((p) => p === row.original.id ? null : row.original.id)}
+          onConsume={() => setConsumeTarget(row.original)}
+          onMove={() => setMoveTarget(row.original)}
+          onEmpty={() => markEmpty(row.original.id)}
+        />
       ),
     },
-  ], [expandedId, farmId, multiWarehouse, canMove, warehouses]);
+  ], [multiWarehouse, canMove, markEmpty]);
 
   const bagTable = useReactTable({
     data: filtered, columns: bagColumns,
@@ -463,7 +454,15 @@ export function FoodPage() {
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {sortedRows.map((row) => (
-                <BagCard key={row.original.id} bag={row.original} farmId={farmId!} warehouses={warehouses} canMove={canMove} />
+                <BagCard
+                  key={row.original.id}
+                  bag={row.original}
+                  warehouses={warehouses}
+                  canMove={canMove}
+                  onConsume={() => setConsumeTarget(row.original)}
+                  onMove={() => setMoveTarget(row.original)}
+                  onEmpty={() => markEmpty(row.original.id)}
+                />
               ))}
             </div>
           )}
@@ -482,6 +481,9 @@ export function FoodPage() {
           { value: "racion", label: "Ración esperada y real", hidden: !isOn("ration"), content: <RationCard showEmpty /> },
         ]}
       />
+
+      {consumeTarget && <AddConsumptionDialog farmId={farmId} bag={consumeTarget} onClose={() => setConsumeTarget(null)} />}
+      {moveTarget && <MoveBagDialog farmId={farmId} bag={moveTarget} warehouses={warehouses} onClose={() => setMoveTarget(null)} />}
 
       {/* Filter drawer */}
       <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">

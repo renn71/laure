@@ -1,14 +1,14 @@
 ﻿"use client";
 
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { Fragment, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Building2, Loader2, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Building2, Eye, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 
@@ -47,6 +47,7 @@ export function BarnsView() {
   const [filterTypes, setFilterTypes] = useState<EnvironmentType[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<BarnSummary | null>(null);
+  const [editing, setEditing] = useState<BarnSummary | null>(null);
 
   const { data: environments = [] } = useQuery({
     enabled: !!farmId,
@@ -143,30 +144,17 @@ export function BarnsView() {
       id: "actions",
       header: "",
       enableSorting: false,
-      cell: ({ row }) => {
-        const barn = row.original;
-        return (
-          <div className="flex justify-end gap-1">
-            <Link href={`/configuracion/infraestructura/jaulas?barnId=${barn.id}`}>
-              <Button type="button" variant="ghost" size="sm" className="h-8 text-xs">Ver mapa</Button>
-            </Link>
-            {isAdmin && (
-              <>
-                <BarnDialog farmId={farmId!} environments={environments} initial={barn} onDone={() => refetch()}>
-                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8">
-                    <Pencil className="size-3.5" />
-                  </Button>
-                </BarnDialog>
-                <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDel(barn)}>
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </>
-            )}
-          </div>
-        );
-      },
+      cell: ({ row }) => (
+        <RowActions
+          actions={[
+            { label: "Ver mapa", icon: <Eye />, primary: true, href: `/configuracion/infraestructura/jaulas?barnId=${row.original.id}` },
+            { label: "Editar", icon: <Pencil />, primary: true, hidden: !isAdmin, onSelect: () => setEditing(row.original) },
+            { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: () => setConfirmDel(row.original) },
+          ]}
+        />
+      ),
     },
-  ], [farmId, isAdmin, environments, refetch]);
+  ], [isAdmin]);
 
   const table = useReactTable({
     data: filtered, columns,
@@ -281,6 +269,10 @@ export function BarnsView() {
         </DrawerContent>
       </Drawer>
 
+      {editing && (
+        <BarnDialog open onOpenChange={(v) => { if (!v) setEditing(null); }}
+          farmId={farmId} environments={environments} initial={editing} onDone={() => refetch()} />
+      )}
       {confirmDel && (
         <ConfirmDelete open title="Eliminar galpón"
           description={`¿Eliminar "${confirmDel.code}"? Se eliminarán todas sus jaulas. Esta acción no se puede deshacer.`}

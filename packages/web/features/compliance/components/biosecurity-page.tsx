@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LogOut, MailCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { RowActions, StatusBadge } from "@/components/ds";
 import { Button } from "@/components/ui/button";
-import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,6 +93,7 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
             <TableHead>Placa</TableHead>
             <TableHead>Desinfección</TableHead>
             <TableHead>Salida</TableHead>
+            <TableHead />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -102,15 +104,18 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
               <TableCell>{x.purpose}</TableCell>
               <TableCell>{x.vehiclePlate || "—"}</TableCell>
               <TableCell>{x.disinfected ? "Sí" : "No"}</TableCell>
-              <TableCell>
-                {x.exitedAt ? when(x.exitedAt) : canRecord ? (
-                  <Button size="sm" variant="outline" disabled={exit.isPending} onClick={() => exit.mutate(x.id)}>Marcar salida</Button>
-                ) : "Dentro"}
+              <TableCell>{x.exitedAt ? when(x.exitedAt) : <StatusBadge tone="info">Dentro</StatusBadge>}</TableCell>
+              <TableCell className="text-right">
+                <RowActions
+                  actions={[
+                    { label: "Marcar salida", icon: <LogOut />, primary: true, permission: "biosecurity.record", hidden: !!x.exitedAt, disabled: exit.isPending, onSelect: () => exit.mutate(x.id) },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}
           {data.length === 0 && (
-            <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Sin ingresos registrados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Sin ingresos registrados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
@@ -120,7 +125,7 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
 
 const EMPTY_LOG = { type: "CLEANING_DISINFECTION" as LogType, area: "", method: "", quantity: "", responsible: "", description: "" };
 
-function Logs({ farmId, canRecord, canDelete }: { farmId: string; canRecord: boolean; canDelete: boolean }) {
+function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
   const qc = useQueryClient();
   const [f, setF] = useState(EMPTY_LOG);
   const [open, setOpen] = useState(false);
@@ -203,22 +208,27 @@ function Logs({ farmId, canRecord, canDelete }: { farmId: string; canRecord: boo
           {data.map((x) => (
             <TableRow key={x.id}>
               <TableCell>{when(x.occurredAt)}</TableCell>
-              <TableCell>{LOG_TYPES[x.type]}</TableCell>
+              <TableCell>
+                <span className="flex flex-wrap items-center gap-2">
+                  {LOG_TYPES[x.type]}
+                  {x.type === "DISEASE_SUSPICION" && (
+                    <StatusBadge tone={x.notifiedAt ? "success" : "warning"}>{x.notifiedAt ? `Avisado ${when(x.notifiedAt)}` : "Falta avisar a SENASAG"}</StatusBadge>
+                  )}
+                </span>
+              </TableCell>
               <TableCell>{x.area || "—"}</TableCell>
               <TableCell>{[x.method, x.quantity].filter(Boolean).join(" · ") || "—"}</TableCell>
               <TableCell className="max-w-xs truncate">{x.description || "—"}</TableCell>
-              <TableCell className="space-x-2 whitespace-nowrap text-right">
-                {x.type === "DISEASE_SUSPICION" &&
-                  (x.notifiedAt ? (
-                    <span className="text-xs text-muted-foreground">Avisado {when(x.notifiedAt)}</span>
-                  ) : canRecord ? (
-                    <Button size="sm" onClick={() => notified.mutate(x.id)}>Ya avisé a SENASAG</Button>
-                  ) : null)}
-                {canDelete && (
-                  <ConfirmButton size="sm" variant="ghost" destructive title="¿Eliminar este registro?" description="Se borra de la bitácora." disabled={remove.isPending} onConfirm={() => remove.mutate(x.id)}>
-                    Eliminar
-                  </ConfirmButton>
-                )}
+              <TableCell className="text-right">
+                <RowActions
+                  actions={[
+                    { label: "Ya avisé a SENASAG", icon: <MailCheck />, primary: true, permission: "biosecurity.record", hidden: x.type !== "DISEASE_SUSPICION" || !!x.notifiedAt, onSelect: () => notified.mutate(x.id) },
+                    {
+                      label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "biosecurity.manage", disabled: remove.isPending, onSelect: () => remove.mutate(x.id),
+                      confirm: { title: "¿Eliminar este registro?", description: "Se borra de la bitácora." },
+                    },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}
@@ -243,7 +253,7 @@ export function BiosecurityPage() {
         <TabsTrigger value="logs">Actividades</TabsTrigger>
       </TabsList>
       <TabsContent value="visitors"><Visitors farmId={farmId} canRecord={canRecord} /></TabsContent>
-      <TabsContent value="logs"><Logs farmId={farmId} canRecord={canRecord} canDelete={canAny(["biosecurity.manage"])} /></TabsContent>
+      <TabsContent value="logs"><Logs farmId={farmId} canRecord={canRecord} /></TabsContent>
     </Tabs>
   );
 }

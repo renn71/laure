@@ -3,7 +3,7 @@ export * from "./status-badge";
 export * from "./page-header";
 export * from "./toolbar";
 export * from "./surface";
-export * from "./row-menu";
+export * from "./row-actions";
 export * from "./confirm-dialog";
 export * from "./filter-drawer";
 export * from "./callout";

@@ -7,6 +7,7 @@ import { Building2, Plus, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
+import { RowActions } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -321,10 +322,7 @@ export function FarmsTab() {
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{f.users}</TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" onClick={() => setManaging(f)}>
-                      <Settings2 className="size-3.5" />
-                      Configurar
-                    </Button>
+                    <RowActions actions={[{ label: "Configurar", icon: <Settings2 />, primary: true, onSelect: () => setManaging(f) }]} />
                   </TableCell>
                 </TableRow>
               );

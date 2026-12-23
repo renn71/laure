@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -9,9 +9,7 @@ import {
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  LayoutGrid, List, Plus, Search, ShoppingCart, SlidersHorizontal, X,
-} from "lucide-react";
+import { Ban, Eye, LayoutGrid, List, Plus, Search, ShoppingCart, SlidersHorizontal, Truck, X } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -114,36 +112,12 @@ function canCancel(order: SalesOrder) {
   return (order.status === "DRAFT" || order.status === "CONFIRMED") && (order.executions?.length ?? 0) === 0;
 }
 
-function CancelOrderButton({ order, farmId }: { order: SalesOrder; farmId: string }) {
-  const qc = useQueryClient();
-  const mut = useMutation({
-    mutationFn: () => cancelSalesOrder(farmId, order.id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["sales-orders", farmId] });
-      toast.success("Pedido cancelado");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="text-destructive"
-      disabled={mut.isPending}
-      onClick={() => {
-        if (window.confirm("¿Cancelar este pedido? Esta acción no se puede deshacer.")) mut.mutate();
-      }}
-    >
-      Cancelar
-    </Button>
-  );
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export function SalesOrdersPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
+  const qc = useQueryClient();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [detailOrder, setDetailOrder] = useState<SalesOrder | null>(null);
 
@@ -159,6 +133,15 @@ export function SalesOrdersPage() {
     queryKey: ["sales-orders", farmId],
     queryFn: () => listSalesOrders(farmId),
     enabled: !!farmId,
+  });
+
+  const { mutate: cancel } = useMutation({
+    mutationFn: (id: string) => cancelSalesOrder(farmId, id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sales-orders", farmId] });
+      toast.success("Pedido cancelado");
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   const filtered = useMemo(() => {
@@ -208,18 +191,20 @@ export function SalesOrdersPage() {
     {
       id: "actions", header: "", enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex justify-end gap-1">
-          <Button size="sm" variant="outline" onClick={() => setDetailOrder(row.original)}>Ver</Button>
-          {canDispatch(row.original.status) && (
-            <Button size="sm" asChild>
-              <Link href={`/ventas/despachos?orderId=${row.original.id}`}>Despachar</Link>
-            </Button>
-          )}
-          {canCancel(row.original) && <CancelOrderButton order={row.original} farmId={farmId} />}
-        </div>
+        <RowActions
+          actions={[
+            { label: "Ver pedido", icon: <Eye />, primary: true, onSelect: () => setDetailOrder(row.original) },
+            { label: "Despachar", icon: <Truck />, primary: true, permission: "sales.edit", hidden: !canDispatch(row.original.status), href: `/ventas/despachos?orderId=${row.original.id}` },
+            {
+              label: "Cancelar pedido", icon: <Ban />, destructive: true, permission: "sales.edit", hidden: !canCancel(row.original),
+              onSelect: () => cancel(row.original.id),
+              confirm: { title: "¿Cancelar este pedido?", description: "Esta acción no se puede deshacer." },
+            },
+          ]}
+        />
       ),
     },
-  ], [farmId]);
+  ], [cancel]);
 
   const table = useReactTable({
     data: filtered, columns,

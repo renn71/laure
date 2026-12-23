@@ -9,9 +9,7 @@ import {
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRightLeft, Ban, Clock, Heart, Pencil, QrCode, Scale, Trash2,
-} from "lucide-react";
+import { ArrowRightLeft, Ban, Clock, Eye, Heart, Pencil, QrCode, Scale, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Label } from "@/components/ui/label";
@@ -19,13 +17,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   ClearFiltersButton, ConfirmDialog, FilterButton, FilterDrawer, FilterGroup, MobileList,
-  Page, PageHeader, RowMenu, SearchField, StatusBadge, Toolbar, ViewToggle,
-  type RowMenuItem, type Tone, type ViewMode,
+  Page, PageHeader, RowActions, SearchField, StatusBadge, Toolbar, ViewToggle,
+  type RowAction, type Tone, type ViewMode,
 } from "@/components/ds";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
-import { cn } from "@/lib/utils";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
 
 import { fetchMe } from "@/features/auth/lib/fetch-me";
@@ -180,6 +177,7 @@ function DeleteDialog({ animal, farmId, onClose }: { animal: AnimalRow; farmId: 
 type RowActionHandlers = {
   onHistory?: () => void;
   onWeights?: () => void;
+  onDetail?: () => void;
   onQr: () => void;
   onEdit: () => void;
   onMove: () => void;
@@ -187,19 +185,18 @@ type RowActionHandlers = {
   onDelete: () => void;
 };
 
-function RowActions({ animal, isAdmin, className, ...h }: RowActionHandlers & { animal: AnimalRow; isAdmin: boolean; className?: string }) {
-  const items: RowMenuItem[] = [
+function AnimalActions({ animal, isAdmin, className, ...h }: RowActionHandlers & { animal: AnimalRow; isAdmin: boolean; className?: string }) {
+  const actions: RowAction[] = [
+    { label: "Ver ficha", icon: <Eye />, primary: true, onSelect: () => h.onDetail?.(), hidden: !h.onDetail },
+    { label: "Editar", icon: <Pencil />, primary: true, onSelect: h.onEdit, hidden: !isAdmin },
     { label: "Historial de ubicaciones", icon: <Clock />, onSelect: () => h.onHistory?.(), hidden: !h.onHistory },
     { label: "Historial de pesos", icon: <Scale />, onSelect: () => h.onWeights?.(), hidden: !h.onWeights },
     { label: "QR de trazabilidad", icon: <QrCode />, onSelect: h.onQr, hidden: animal.type !== "MOTHER" },
-    { separator: true },
-    { label: "Editar", icon: <Pencil />, onSelect: h.onEdit, hidden: !isAdmin },
     { label: "Mover a jaula", icon: <ArrowRightLeft />, onSelect: h.onMove, hidden: !isAdmin },
     { label: "Cambiar estado", icon: <Ban />, onSelect: h.onStatus, hidden: !isAdmin || animal.status !== "ALIVE" },
-    { separator: true },
     { label: "Eliminar", icon: <Trash2 />, onSelect: h.onDelete, destructive: true, hidden: !isAdmin },
   ];
-  return <RowMenu items={items} className={className} />;
+  return <RowActions actions={actions} className={className} />;
 }
 
 // ── Grid components ───────────────────────────────────────────────────────────
@@ -236,7 +233,6 @@ function AnimalCard({
 }: RowActionHandlers & {
   animal: AnimalRow;
   isAdmin: boolean;
-  onDetail?: () => void;
 }) {
   return (
     <Card className="flex flex-col gap-3 p-3.5 transition-colors hover:border-foreground/15">
@@ -251,7 +247,7 @@ function AnimalCard({
           )}
           <p className="mt-0.5 text-xs text-muted-foreground">{ANIMAL_TYPE_LABELS[animal.type]}</p>
         </div>
-        <RowActions animal={animal} isAdmin={isAdmin} className="-mr-1.5 -mt-1.5" {...handlers} />
+        <AnimalActions animal={animal} isAdmin={isAdmin} className="-mr-1.5 -mt-1.5" onDetail={onDetail} {...handlers} />
       </div>
       <StatusLabel status={animal.status} />
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t pt-3 text-xs">
@@ -367,16 +363,16 @@ export function AnimalsPage() {
     },
     {
       id: "actions", header: "", enableSorting: false,
-      meta: { className: "w-12 text-right" },
+      meta: { className: "text-right" },
       cell: ({ row }) => {
         const a = row.original;
         return (
-          <RowActions
+          <AnimalActions
             animal={a}
             isAdmin={isAdmin}
             onHistory={() => { setWeightOpenId(null); setHistoryOpenId((p) => p === a.id ? null : a.id); }}
             onWeights={() => { setHistoryOpenId(null); setWeightOpenId((p) => p === a.id ? null : a.id); }}
-            onQr={() => setQrTarget(a)}
+            onDetail={a.type === "MOTHER" ? () => setMotherTarget(a) : undefined} onQr={() => setQrTarget(a)}
             onEdit={() => setEditTarget(a)}
             onMove={() => setMoveTarget(a)}
             onStatus={() => setStatusTarget(a)}
@@ -466,10 +462,10 @@ export function AnimalsPage() {
                     {a.weight != null && <span className="tabular-nums">{a.weight} kg</span>}
                   </div>
                 </div>
-                <RowActions
+                <AnimalActions
                   animal={a}
                   isAdmin={isAdmin}
-                  onQr={() => setQrTarget(a)}
+                  onDetail={a.type === "MOTHER" ? () => setMotherTarget(a) : undefined} onQr={() => setQrTarget(a)}
                   onEdit={() => setEditTarget(a)}
                   onMove={() => setMoveTarget(a)}
                   onStatus={() => setStatusTarget(a)}

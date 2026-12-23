@@ -73,14 +73,21 @@ export function EnvDialog({
   initial,
   onDone,
   children,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   farmId: string;
   initial?: EnvironmentSummary;
   onDone: () => void;
-  children: React.ReactNode;
+  /** Botón que lo abre; sin él lo controla el padre con `open`. */
+  children?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const envTypes = useEnvTypes();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen ?? innerOpen;
+  const setOpen = (v: boolean) => { setInnerOpen(v); onOpenChange?.(v); };
   const [code, setCode] = useState(initial?.code ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [type, setType] = useState<EnvironmentType>(initial?.type ?? "MATERNITY");
@@ -109,7 +116,7 @@ export function EnvDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{initial ? "Editar ambiente" : "Nuevo ambiente"}</DialogTitle>
@@ -162,14 +169,21 @@ export function BarnDialog({
   initial,
   onDone,
   children,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   farmId: string;
   environments: EnvironmentSummary[];
   initial?: BarnSummary;
   onDone: () => void;
-  children: React.ReactNode;
+  /** Botón que lo abre; sin él lo controla el padre con `open`. */
+  children?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen ?? innerOpen;
+  const setOpen = (v: boolean) => { setInnerOpen(v); onOpenChange?.(v); };
   const [code, setCode] = useState(initial?.code ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [envId, setEnvId] = useState(initial?.environmentId ?? environments[0]?.id ?? "");
@@ -204,7 +218,7 @@ export function BarnDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar galpón" : "Nuevo galpón"}</DialogTitle>

@@ -2,19 +2,15 @@
 
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, History, MoreHorizontal, Package, PackagePlus, Search, X } from "lucide-react";
+import { ArrowLeftRight, Eye, Package, PackagePlus, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { EmptyState, TableSkeleton } from "@/components/ui/data-table-helpers";
 import { cn } from "@/lib/utils";
 import { canMe } from "@/features/access/lib/can";
@@ -131,24 +127,17 @@ export function StockPage() {
     );
   }
 
-  function rowMenu(item: InventoryItem) {
+  function rowActions(item: InventoryItem) {
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Acciones">
-            <MoreHorizontal className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          <DropdownMenuItem onSelect={() => setMovementItem(item)}><PackagePlus />Registrar movimiento</DropdownMenuItem>
-          {canManage && multi && item.stock > 0 && (
-            <DropdownMenuItem onSelect={() => setTransfer({ from: whFilter, itemId: item.id })}><ArrowLeftRight />Transferir</DropdownMenuItem>
-          )}
-          <DropdownMenuItem asChild>
-            <Link href={`/almacen/movimientos?insumo=${item.id}${whFilter ? `&almacen=${whFilter}` : ""}`}><History />Ver kardex</Link>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <RowActions
+        actions={[
+          { label: "Ver movimientos", icon: <Eye />, primary: true, href: `/almacen/movimientos?insumo=${item.id}${whFilter ? `&almacen=${whFilter}` : ""}` },
+          { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, onSelect: () => setMovementItem(item) },
+          ...(canManage && multi
+            ? [{ label: "Transferir", icon: <ArrowLeftRight />, hidden: item.stock <= 0, onSelect: () => setTransfer({ from: whFilter, itemId: item.id }) }]
+            : []),
+        ]}
+      />
     );
   }
 
@@ -237,7 +226,7 @@ export function StockPage() {
                   </div>
                   {!whFilter && multi && <div className="mt-1.5">{distribution(item)}</div>}
                 </div>
-                {rowMenu(item)}
+                {rowActions(item)}
               </li>
             ))}
           </ul>
@@ -267,7 +256,7 @@ export function StockPage() {
                     <TableCell className="hidden text-right tabular-nums xl:table-cell">{value != null ? bob(value) : <span className="text-muted-foreground">—</span>}</TableCell>
                   )}
                   <TableCell><LevelTag level={level} /></TableCell>
-                  <TableCell className="text-right">{rowMenu(item)}</TableCell>
+                  <TableCell className="text-right">{rowActions(item)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

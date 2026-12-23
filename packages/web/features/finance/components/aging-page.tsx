@@ -1,10 +1,10 @@
 "use client";
 
 import { PageTabs } from "@/components/page-tabs";
-import { PageHeader, StatGrid, StatTile, StatusBadge, type Tone } from "@/components/ds";
+import { PageHeader, StatGrid, StatTile, StatusBadge, type Tone, RowActions } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileText } from "lucide-react";
+import { Download, Eye } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -191,14 +191,11 @@ export function ReceivablesAgingPage() {
                 <TableCell className="text-right tabular-nums">{bob(c.pendingBob)}</TableCell>
                 <TableCell className="text-right tabular-nums text-destructive">{bob(c.overdueBob)}</TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setStatementFor({ id: c.customerId, name: c.customerName })}
-                  >
-                    <FileText className="size-3.5" />
-                    Estado
-                  </Button>
+                  <RowActions
+                    actions={[
+                      { label: "Ver estado de cuenta", icon: <Eye />, primary: true, onSelect: () => setStatementFor({ id: c.customerId, name: c.customerName }) },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}

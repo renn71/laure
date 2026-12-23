@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Download, Lock, LockOpen, Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { Callout, FormField, FormGrid, PageHeader, Panel, StatGrid, StatTile, StatusBadge } from "@/components/ds";
+import { Callout, FormField, FormGrid, PageHeader, Panel, StatGrid, StatTile, StatusBadge, RowActions } from "@/components/ds";
 import { Can } from "@/components/can";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -333,13 +333,14 @@ function SalesBookTab({ farmId, year, month, closed }: { farmId: string; year: n
                   {r.status === "V" ? <StatusBadge tone="success">Válida</StatusBadge> : <StatusBadge tone="danger">Anulada</StatusBadge>}
                 </TableCell>
                 <TableCell className="text-right">
-                  {r.status === "V" && !closed && (
-                    <Can permission="accounting.manage">
-                      <Button size="sm" variant="ghost" onClick={() => setVoiding({ id: r.id, number: r.invoiceNumber })}>
-                        <Ban className="size-4" /> Anular
-                      </Button>
-                    </Can>
-                  )}
+                  <RowActions
+                    actions={[
+                      {
+                        label: "Anular factura", icon: <Ban />, destructive: true, permission: "accounting.manage", hidden: r.status !== "V" || closed,
+                        onSelect: () => setVoiding({ id: r.id, number: r.invoiceNumber }),
+                      },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}

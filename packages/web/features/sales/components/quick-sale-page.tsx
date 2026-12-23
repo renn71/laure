@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban } from "lucide-react";
 import { toast } from "sonner";
 
 import { Page, PageHeader } from "@/components/ds/page-header";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { RowActions } from "@/components/ds";
 import { Can } from "@/components/can";
 import { listBatches } from "@/features/batches/lib/api";
 import { listCashAccounts } from "@/features/finance/lib/api";
@@ -267,9 +269,11 @@ export function QuickSalePage() {
                     {paid >= totalBob - 0.01 ? <Badge variant="secondary">Cobrado</Badge> : <Badge variant="outline">Por cobrar {bob(totalBob - paid)}</Badge>}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Can permission="sales.settle">
-                      <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => setVoiding({ id: s.id, reason: "" })}>Anular</Button>
-                    </Can>
+                    <RowActions
+                      actions={[
+                        { label: "Anular venta", icon: <Ban />, destructive: true, permission: "sales.settle", disabled: cancel.isPending, onSelect: () => setVoiding({ id: s.id, reason: "" }) },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               );

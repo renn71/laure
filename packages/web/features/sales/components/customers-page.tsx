@@ -1,16 +1,14 @@
 ﻿"use client";
 
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useEffect, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Building2, LayoutGrid, List, Pencil, Plus, Search, SlidersHorizontal, Trash2, X,
-} from "lucide-react";
+import { Ban, Building2, LayoutGrid, List, Pencil, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -74,14 +72,13 @@ function CustomerCard({ customer, onEdit, onDelete }: { customer: Customer; onEd
               </Badge>
             </div>
           </div>
-          <div className="flex shrink-0 -mt-0.5 -mr-0.5 gap-0">
-            <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={onEdit}>
-              <Pencil className="size-3" />
-            </Button>
-            <Button type="button" variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={onDelete}>
-              <Trash2 className="size-3" />
-            </Button>
-          </div>
+          <RowActions
+            className="-mr-1.5 -mt-1.5"
+            actions={[
+              { label: "Editar", icon: <Pencil />, primary: true, permission: "sales.edit", onSelect: onEdit },
+              { label: "Desactivar", icon: <Ban />, destructive: true, permission: "sales.edit", onSelect: onDelete },
+            ]}
+          />
         </div>
       </CardHeader>
       <CardContent className="px-3 pb-3 flex flex-col gap-1.5 text-xs">
@@ -218,14 +215,12 @@ export function CustomersPage() {
     {
       id: "actions", header: "", enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-0.5">
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Editar" onClick={() => { setEdit(row.original); setOpen(true); }}>
-            <Pencil className="size-3.5" />
-          </Button>
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Desactivar" onClick={() => setDeleteTarget(row.original)}>
-            <Trash2 className="size-3.5 text-destructive" />
-          </Button>
-        </div>
+        <RowActions
+          actions={[
+            { label: "Editar", icon: <Pencil />, primary: true, permission: "sales.edit", onSelect: () => { setEdit(row.original); setOpen(true); } },
+            { label: "Desactivar", icon: <Ban />, destructive: true, permission: "sales.edit", onSelect: () => setDeleteTarget(row.original) },
+          ]}
+        />
       ),
     },
   ], []);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Plus, Trash2 } from "lucide-react";
@@ -213,17 +213,21 @@ export function ExpensesPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{bob(e.amountBob)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
-                    {!e.isPaid && (
-                      <>
-                        <Button variant="ghost" size="icon" onClick={() => payMutation.mutate(e.id)} aria-label="Marcar pagado">
-                          <Check className="h-4 w-4 text-success-soft-foreground" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(e.id)} aria-label="Eliminar">
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </>
-                    )}
+                  <TableCell className="text-right">
+                    <RowActions
+                      actions={[
+                        {
+                          label: "Marcar como pagado", icon: <Check />, primary: true, permission: "finance.manage", hidden: e.isPaid,
+                          onSelect: () => payMutation.mutate(e.id),
+                          confirm: { title: "¿Marcar como pagado?", description: `${bob(e.amountBob)} saldrán de caja.` },
+                        },
+                        {
+                          label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "finance.manage", hidden: e.isPaid,
+                          onSelect: () => deleteMutation.mutate(e.id),
+                          confirm: { title: "¿Eliminar este gasto?", description: "No se puede deshacer." },
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

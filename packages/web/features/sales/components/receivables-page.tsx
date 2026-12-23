@@ -1,14 +1,13 @@
 ﻿"use client";
 
-import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, RowActions } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, SlidersHorizontal, Wallet, X } from "lucide-react";
+import { HandCoins, Search, SlidersHorizontal, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -106,14 +105,15 @@ export function ReceivablesPage() {
       id: "actions", header: "", enableSorting: false,
       cell: ({ row }) => {
         const r = row.original;
-        const pending = r.amountBob - r.paidAmountBob;
-        if (r.status === "PAID") return null;
         return (
-          <div className="flex justify-end">
-            <Can permission="sales.settle"><Button size="sm" onClick={() => setPayTarget({ executionId: r.saleExecution.id, installmentId: r.id, amount: r.amountBob, pending })}>
-              Registrar pago
-            </Button></Can>
-          </div>
+          <RowActions
+            actions={[
+              {
+                label: "Registrar pago", icon: <HandCoins />, primary: true, permission: "sales.settle", hidden: r.status === "PAID",
+                onSelect: () => setPayTarget({ executionId: r.saleExecution.id, installmentId: r.id, amount: r.amountBob, pending: r.amountBob - r.paidAmountBob }),
+              },
+            ]}
+          />
         );
       },
     },

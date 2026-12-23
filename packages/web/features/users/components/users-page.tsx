@@ -1,10 +1,10 @@
 ﻿"use client";
 
 import { LoginRedirect } from "@/components/login-redirect";
-import { Callout, PageHeader } from "@/components/ds";
+import { Callout, PageHeader, RowActions, StatusBadge } from "@/components/ds";
 import type { ColumnDef } from "@tanstack/react-table";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { Filter, Loader2, Plus } from "lucide-react";
+import { Filter, Loader2, Pencil, Plus, UserCheck, UserX } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -116,7 +116,7 @@ export function UsersPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const patchMembership = useMutation({
+  const { mutate: patchMembership, isPending: isPatching } = useMutation({
     mutationFn: async ({
       membershipId,
       isActive,
@@ -186,34 +186,39 @@ export function UsersPage() {
                 {r.name}
               </Badge>
             ))}
-            <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setEditing(row.original)}>
-              Editar
-            </Button>
           </div>
         ),
       },
       {
         id: "isActive",
-        header: "Activo",
+        header: "Estado",
         cell: ({ row }) => (
-          <Button
-            type="button"
-            variant={row.original.isActive ? "secondary" : "outline"}
-            size="sm"
-            disabled={patchMembership.isPending}
-            onClick={() =>
-              patchMembership.mutate({
-                membershipId: row.original.membershipId,
-                isActive: !row.original.isActive,
-              })
-            }
-          >
-            {row.original.isActive ? "Sí" : "No"}
-          </Button>
+          <StatusBadge tone={row.original.isActive ? "success" : "neutral"}>{row.original.isActive ? "Activo" : "Inactivo"}</StatusBadge>
         ),
       },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }) => {
+          const m = row.original;
+          return (
+            <RowActions
+              actions={[
+                { label: "Editar roles", icon: <Pencil />, primary: true, onSelect: () => setEditing(m) },
+                m.isActive
+                  ? {
+                      label: "Dar de baja", icon: <UserX />, destructive: true, disabled: isPatching,
+                      onSelect: () => patchMembership({ membershipId: m.membershipId, isActive: false }),
+                      confirm: { title: `¿Dar de baja a ${m.firstName} ${m.lastName}?`, description: "Ya no podrá entrar a esta granja. Puedes reactivarlo cuando quieras." },
+                    }
+                  : { label: "Reactivar", icon: <UserCheck />, disabled: isPatching, onSelect: () => patchMembership({ membershipId: m.membershipId, isActive: true }) },
+              ]}
+            />
+          );
+        },
+      },
     ],
-    [patchMembership],
+    [patchMembership, isPatching],
   );
 
   const table = useReactTable({
