@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from '@/common/lib/api-client';
+import { ApiError, apiGet, apiPatch, apiPost } from '@/common/lib/api-client';
 import type { SitePlan } from '@greeet/shared/site-plan';
 import type { InventoryContext, AlertRow, AnimalRow, AnimalStatus, AnimalWeightRecord, BajaReason, MortalityCause, BarnDetail, BarnSummary, BatchRow, BatchWeightRecord, BatchWeightTier, BoarRow, CycleStatus, EnvironmentSummary, FarmBarn, FarmPen, FoodBag, FoodConsumptionRecord, FullAnimalRow, FullBatchRow, MedicineItem, PendingWeaning, ReproLossType, ReproductiveCycle, ServiceType, PregnancyCheckMethod } from '../types';
 
@@ -17,6 +17,12 @@ export async function listBarns(token: string, farmId: string, environmentId: st
 }
 
 /** Todo lo que se dibuja en la granja 3D, de una vez. El almacén es opcional: puede faltar el permiso o el módulo. */
+/** Sin permiso para verlo se dibuja sin eso; cualquier otro fallo deja la granja como estaba, no la vacía. */
+const noAccess = (e: unknown): [] => {
+  if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return [];
+  throw e;
+};
+
 export async function getFarmMap(token: string, farmId: string) {
   const at = `/farms/${farmId}`;
   const [plan, environments, barns, pens, mothers, batches, warehouses] = await Promise.all([
@@ -24,8 +30,8 @@ export async function getFarmMap(token: string, farmId: string) {
     get<EnvironmentSummary[]>(token, `${at}/environments`),
     get<FarmBarn[]>(token, `${at}/barns`),
     get<FarmPen[]>(token, `${at}/pens`),
-    get<AnimalRow[]>(token, `${at}/animals?type=MOTHER`).catch(() => []),
-    get<BatchRow[]>(token, `${at}/batches?status=ACTIVE`).catch(() => []),
+    get<AnimalRow[]>(token, `${at}/animals?type=MOTHER`).catch(noAccess),
+    get<BatchRow[]>(token, `${at}/batches?status=ACTIVE`).catch(noAccess),
     get<{ id: string; name: string }[]>(token, `${at}/warehouses?active=true`).catch(() => []),
   ]);
   return { plan, environments, barns, pens, mothers, batches, warehouses };

@@ -2,7 +2,7 @@ import { useMemo, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import { getBarnDetail, listBarns, listEnvironments } from '../lib/api';
 import type { BarnDetail, BarnSummary, EnvironmentSummary, EnvironmentType, PenRow } from '../types';
 
@@ -30,35 +30,35 @@ function PenPickerCell({
 }) {
   const isSelectable = pen.status === 'empty' && !isCurrent;
 
-  let bg = '#f8fafc';
-  let border = '#cbd5e1';
-  let codeColor = '#475569';
-  let statusColor = '#94a3b8';
+  let bg = C.background;
+  let border = C.borderStrong;
+  let codeColor = C.textMuted;
+  let statusColor = C.textSubtle;
   let statusLabel = '';
 
   if (isCurrent) {
-    bg = '#fef3c7';
-    border = '#fbbf24';
-    codeColor = '#92400e';
-    statusColor = '#b45309';
+    bg = C.warningSoft;
+    border = '#F6D08F';
+    codeColor = C.warning;
+    statusColor = C.warning;
     statusLabel = 'AQUÍ';
   } else if (isSelected) {
-    bg = '#0f172a';
-    border = '#0f172a';
-    codeColor = '#ffffff';
-    statusColor = '#94a3b8';
+    bg = C.text;
+    border = C.text;
+    codeColor = C.surface;
+    statusColor = C.textSubtle;
     statusLabel = '✓';
   } else if (pen.status === 'occupied') {
-    bg = '#f1f5f9';
-    border = '#e2e8f0';
-    codeColor = '#94a3b8';
-    statusColor = '#cbd5e1';
+    bg = C.surfaceMuted;
+    border = C.border;
+    codeColor = C.textSubtle;
+    statusColor = C.borderStrong;
     statusLabel = 'Ocup.';
   } else if (pen.status === 'maintenance') {
-    bg = '#f8fafc';
-    border = '#e2e8f0';
-    codeColor = '#cbd5e1';
-    statusColor = '#e2e8f0';
+    bg = C.background;
+    border = C.border;
+    codeColor = C.borderStrong;
+    statusColor = C.border;
     statusLabel = 'Mant.';
   }
 
@@ -84,7 +84,7 @@ function PenPickerCell({
         </Text>
       ) : null}
       <Text style={[pg.cellPos, { color: statusColor }]}>
-        F{pen.row}·C{pen.col}
+        Fila {pen.row}, col. {pen.col}
       </Text>
     </Pressable>
   );
@@ -126,10 +126,10 @@ function PenPickerGrid({
       {/* Leyenda */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
         <View style={pg.legend}>
-          <LegendItem bg="#f8fafc" border="#cbd5e1" label="Vacía" />
-          <LegendItem bg="#0f172a" border="#0f172a" label="Selec." />
-          {currentPenId ? <LegendItem bg="#fef3c7" border="#fbbf24" label="Actual" /> : null}
-          <LegendItem bg="#f1f5f9" border="#e2e8f0" label="Ocupada" />
+          <LegendItem bg={C.background} border={C.borderStrong} label="Vacía" />
+          <LegendItem bg={C.text} border={C.text} label="Selec." />
+          {currentPenId ? <LegendItem bg={C.warningSoft} border="#fbbf24" label="Actual" /> : null}
+          <LegendItem bg={C.surfaceMuted} border={C.border} label="Ocupada" />
         </View>
       </ScrollView>
 
@@ -210,9 +210,9 @@ const pg = StyleSheet.create({
   legend: { flexDirection: 'row', gap: Spacing.three, paddingVertical: 2 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   legendDot: { width: 12, height: 12, borderRadius: 3, borderWidth: 1 },
-  legendLabel: { fontSize: 11, fontFamily: 'GeistMono_400Regular', color: '#64748b' },
+  legendLabel: { fontSize: 11, fontFamily: Fonts.sans, color: C.textMuted },
   colHeaders: { flexDirection: 'row', marginBottom: 4 },
-  headerLabel: { fontSize: 10, fontFamily: 'GeistMono_500Medium', color: '#94a3b8', textAlign: 'center' },
+  headerLabel: { fontSize: 11, fontFamily: Fonts.medium, color: C.textSubtle, textAlign: 'center' },
   gridRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: GAP },
   cell: {
     width: CELL_W,
@@ -222,16 +222,16 @@ const pg = StyleSheet.create({
     padding: 5,
     justifyContent: 'space-between',
   },
-  cellCode: { fontSize: 10, fontFamily: 'GeistMono_600SemiBold' },
-  cellStatus: { fontSize: 10, fontFamily: 'GeistMono_500Medium', textAlign: 'center', flex: 1, textAlignVertical: 'center' },
-  cellPos: { fontSize: 9, fontFamily: 'GeistMono_400Regular' },
+  cellCode: { fontSize: 11, fontFamily: Fonts.semibold },
+  cellStatus: { fontSize: 11, fontFamily: Fonts.medium, textAlign: 'center', flex: 1, textAlignVertical: 'center' },
+  cellPos: { fontSize: 11, fontFamily: Fonts.sans },
   emptySlot: {
     width: CELL_W,
     height: CELL_H,
     borderRadius: 7,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#e2e8f0',
+    borderColor: C.border,
   },
   aisleRow: {
     flexDirection: 'row',
@@ -240,11 +240,11 @@ const pg = StyleSheet.create({
     marginBottom: GAP,
     paddingLeft: LABEL_W + GAP,
   },
-  aisleLine: { flex: 1, height: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#cbd5e1' },
-  aisleLabel: { fontSize: 9, fontFamily: 'GeistMono_500Medium', color: '#94a3b8', letterSpacing: 2 },
+  aisleLine: { flex: 1, height: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: C.borderStrong },
+  aisleLabel: { fontSize: 11, fontFamily: Fonts.medium, color: C.textSubtle, letterSpacing: 0 },
   entranceRow: { alignItems: 'center', paddingTop: Spacing.two },
-  entranceLabel: { fontSize: 10, fontFamily: 'GeistMono_500Medium', color: '#94a3b8', letterSpacing: 1.5 },
-  emptyCount: { fontSize: 12, fontFamily: 'GeistMono_400Regular', color: '#64748b' },
+  entranceLabel: { fontSize: 11, fontFamily: Fonts.medium, color: C.textSubtle, letterSpacing: 0 },
+  emptyCount: { fontSize: 12, fontFamily: Fonts.sans, color: C.textMuted },
 });
 
 // ── EnvBarnPenPicker ──────────────────────────────────────────────────────────
@@ -376,7 +376,7 @@ export function EnvBarnPenPicker({
       {/* Paso 1: ambientes */}
       {step === 'env' &&
         (loading ? (
-          <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+          <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
         ) : environments.length === 0 ? (
           <Text style={styles.emptyText}>{emptyEnvText}</Text>
         ) : (
@@ -393,7 +393,7 @@ export function EnvBarnPenPicker({
       {/* Paso 2: galpones */}
       {step === 'barn' &&
         (barnLoading ? (
-          <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+          <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
         ) : barns.length === 0 ? (
           <Text style={styles.emptyText}>Sin galpones en este ambiente.</Text>
         ) : (
@@ -414,7 +414,7 @@ export function EnvBarnPenPicker({
                       <Text style={styles.itemCurrentTag}>animal aquí</Text>
                     )}
                   </View>
-                  <Text style={[styles.itemMeta, isCurrentBarn && { color: '#b45309' }]}>
+                  <Text style={[styles.itemMeta, isCurrentBarn && { color: C.warning }]}>
                     {b._count.pens} jaulas ›
                   </Text>
                 </Pressable>
@@ -426,7 +426,7 @@ export function EnvBarnPenPicker({
       {/* Paso 3: mapa de jaulas */}
       {step === 'pen' &&
         (penLoading ? (
-          <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+          <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
         ) : !hasPens && !currentPenInThisBarn ? (
           <Text style={styles.emptyText}>{noPensText}</Text>
         ) : barnDetail ? (
@@ -451,29 +451,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    backgroundColor: '#fef3c7',
+    backgroundColor: C.warningSoft,
     borderWidth: 1,
-    borderColor: '#fbbf24',
+    borderColor: '#F6D08F',
     borderRadius: 8,
     paddingHorizontal: Spacing.three,
     paddingVertical: 7,
   },
   currentBannerLabel: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#92400e',
+    fontFamily: Fonts.sans,
+    color: C.warning,
   },
   currentBannerValue: {
     fontSize: 12,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#92400e',
+    fontFamily: Fonts.bold,
+    color: C.warning,
   },
-  hint: { fontSize: 13, fontFamily: 'GeistMono_400Regular', color: '#94a3b8', lineHeight: 20 },
+  hint: { fontSize: 13, fontFamily: Fonts.sans, color: C.textSubtle, lineHeight: 20 },
   breadcrumb: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  breadcrumbActive: { fontSize: 12, color: '#2563eb', fontFamily: 'GeistMono_600SemiBold' },
-  breadcrumbSep: { fontSize: 12, color: '#94a3b8' },
-  emptyText: { fontSize: 13, color: '#94a3b8', fontFamily: 'GeistMono_400Regular', paddingVertical: Spacing.one },
-  list: { maxHeight: 160, borderRadius: 10, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: Spacing.one },
+  breadcrumbActive: { fontSize: 12, color: C.primary, fontFamily: Fonts.semibold },
+  breadcrumbSep: { fontSize: 12, color: C.textSubtle },
+  emptyText: { fontSize: 13, color: C.textSubtle, fontFamily: Fonts.sans, paddingVertical: Spacing.one },
+  list: { maxHeight: 160, borderRadius: 10, borderWidth: 1, borderColor: C.border, marginBottom: Spacing.one },
   item: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -481,17 +481,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
+    borderBottomColor: C.border,
+    backgroundColor: C.surface,
   },
-  itemCurrentBarn: { backgroundColor: '#fffbeb' },
-  itemCurrentBarnText: { color: '#92400e' },
+  itemCurrentBarn: { backgroundColor: C.warningSoft },
+  itemCurrentBarnText: { color: C.warning },
   itemCurrentTag: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#b45309',
+    fontSize: 11,
+    fontFamily: Fonts.sans,
+    color: C.warning,
     marginTop: 1,
   },
-  itemTitle: { fontSize: 13, fontFamily: 'GeistMono_600SemiBold', color: '#0f172a' },
-  itemMeta: { fontSize: 12, fontFamily: 'GeistMono_400Regular', color: '#94a3b8' },
+  itemTitle: { fontSize: 13, fontFamily: Fonts.semibold, color: C.text },
+  itemMeta: { fontSize: 12, fontFamily: Fonts.sans, color: C.textSubtle },
 });

@@ -9,7 +9,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useBackToClose } from '@/common/hooks/use-back-to-close';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import { QueuedOfflineError } from '@/features/offline/lib/outbox';
 import { createExternalBatch, createWeaningBatch } from '../lib/api';
 import {
@@ -148,15 +148,15 @@ const refStyles = StyleSheet.create({
   wrap: {
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
-    backgroundColor: '#f0fdf4',
+    borderColor: C.successSoft,
+    backgroundColor: C.successSoft,
     marginBottom: Spacing.two,
     overflow: 'hidden',
   },
   sectionTitle: {
     fontSize: 11,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#15803d',
+    fontFamily: Fonts.semibold,
+    color: C.success,
     letterSpacing: 0.4,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
@@ -172,12 +172,12 @@ const refStyles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#dcfce7',
-    backgroundColor: '#ffffff',
+    borderColor: C.successSoft,
+    backgroundColor: C.surface,
   },
   optionSelected: {
-    borderColor: '#16a34a',
-    backgroundColor: '#ecfdf5',
+    borderColor: C.success,
+    backgroundColor: C.successSoft,
   },
   singleHeader: {
     flexDirection: 'row',
@@ -190,35 +190,35 @@ const refStyles = StyleSheet.create({
   optionText: { flex: 1, gap: 2 },
   earTag: {
     fontSize: 14,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#166534',
+    fontFamily: Fonts.bold,
+    color: C.success,
   },
-  earTagSelected: { color: '#14532d' },
+  earTagSelected: { color: C.success },
   optionMeta: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
-  optionMetaSelected: { color: '#15803d' },
+  optionMetaSelected: { color: C.success },
   countBadge: {
     minWidth: 44,
     alignItems: 'center',
     paddingHorizontal: Spacing.two,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#dcfce7',
+    backgroundColor: C.successSoft,
   },
-  countBadgeSelected: { backgroundColor: '#16a34a' },
+  countBadgeSelected: { backgroundColor: C.success },
   countBadgeNum: {
     fontSize: 16,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#15803d',
+    fontFamily: Fonts.bold,
+    color: C.success,
   },
-  countBadgeNumSelected: { color: '#ffffff' },
+  countBadgeNumSelected: { color: C.onPrimary },
   countBadgeLabel: {
-    fontSize: 9,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#15803d',
+    fontSize: 11,
+    fontFamily: Fonts.medium,
+    color: C.success,
     marginTop: 1,
   },
   toggle: {
@@ -228,32 +228,32 @@ const refStyles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#bbf7d0',
-    backgroundColor: '#ecfdf5',
+    borderTopColor: C.successSoft,
+    backgroundColor: C.successSoft,
   },
   toggleText: {
     fontSize: 12,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#166534',
+    fontFamily: Fonts.medium,
+    color: C.success,
   },
   toggleChevron: {
     fontSize: 18,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#16a34a',
+    fontFamily: Fonts.sans,
+    color: C.success,
     lineHeight: 20,
   },
   detail: {
     borderTopWidth: 1,
-    borderTopColor: '#bbf7d0',
+    borderTopColor: C.successSoft,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     gap: Spacing.two,
-    backgroundColor: '#ffffff',
+    backgroundColor: C.surface,
   },
   detailSummary: {
     fontSize: 12,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#15803d',
+    fontFamily: Fonts.medium,
+    color: C.success,
   },
   detailGrid: { gap: 6 },
   detailRow: {
@@ -264,15 +264,15 @@ const refStyles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
   detailValue: {
     fontSize: 13,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#0f172a',
+    fontFamily: Fonts.semibold,
+    color: C.text,
   },
-  detailValueHighlight: { color: '#15803d' },
+  detailValueHighlight: { color: C.success },
   weightsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -281,18 +281,18 @@ const refStyles = StyleSheet.create({
   },
   weightRef: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
   weightKey: {
     fontSize: 12,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#15803d',
+    fontFamily: Fonts.bold,
+    color: C.success,
   },
   notes: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
     fontStyle: 'italic',
   },
 });
@@ -428,7 +428,7 @@ export function NewBatchSheet({
         <View style={s.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={s.title}>Nuevo lote</Text>
-            <Text style={s.penMeta}>Jaula {pen.code} · F{pen.row} C{pen.col}</Text>
+            <Text style={s.penMeta}>Jaula {pen.code} · fila {pen.row}, columna {pen.col}</Text>
           </View>
         </View>
 
@@ -488,7 +488,6 @@ export function NewBatchSheet({
               onChangeText={setQty}
               placeholder={selected ? String(selected.remainingCount) : '4'}
               editable={!submitting}
-              className="font-mono"
             />
           </View>
           <View style={s.col}>
@@ -499,7 +498,6 @@ export function NewBatchSheet({
               onChangeText={setAvgKg}
               placeholder="7.2"
               editable={!submitting}
-              className="font-mono"
             />
           </View>
         </View>
@@ -510,7 +508,6 @@ export function NewBatchSheet({
           onChangeText={setCode}
           placeholder="LOTE-…"
           editable={!submitting}
-          className="font-mono"
           autoCapitalize="characters"
         />
 
@@ -520,7 +517,6 @@ export function NewBatchSheet({
           onChangeText={setNotes}
           placeholder="Opcional"
           editable={!submitting}
-          className="font-mono"
         />
 
         <View style={s.actions}>
@@ -547,9 +543,9 @@ const s = StyleSheet.create({
   sheetBg: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    backgroundColor: '#ffffff',
+    backgroundColor: C.surface,
   },
-  handle: { backgroundColor: '#cbd5e1', width: 36 },
+  handle: { backgroundColor: C.borderStrong, width: 36 },
   scroll: { paddingHorizontal: Spacing.four, paddingTop: Spacing.one },
 
   headerRow: {
@@ -557,23 +553,23 @@ const s = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: Spacing.two,
   },
-  title: { fontSize: 22, fontFamily: 'GeistMono_700Bold', color: '#0f172a', letterSpacing: 0.5 },
-  penMeta: { fontSize: 12, fontFamily: 'GeistMono_500Medium', color: '#64748b', marginTop: 2 },
+  title: { fontSize: 20, fontFamily: Fonts.black, color: C.text, letterSpacing: 0 },
+  penMeta: { fontSize: 12, fontFamily: Fonts.medium, color: C.textMuted, marginTop: 2 },
 
   errorBanner: {
-    backgroundColor: '#fff1f2',
+    backgroundColor: C.dangerSoft,
     borderWidth: 1,
-    borderColor: '#fda4af',
+    borderColor: '#F9B4BB',
     borderRadius: 8,
     padding: Spacing.two,
     marginBottom: Spacing.two,
   },
-  errorText: { fontSize: 13, fontFamily: 'GeistMono_500Medium', color: '#e11d48' },
+  errorText: { fontSize: 13, fontFamily: Fonts.medium, color: C.danger },
 
   fieldLabel: {
     fontSize: 11,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#64748b',
+    fontFamily: Fonts.semibold,
+    color: C.textMuted,
     letterSpacing: 0.4,
     marginTop: Spacing.two,
     marginBottom: 4,
@@ -586,14 +582,14 @@ const s = StyleSheet.create({
   chip: {
     paddingHorizontal: Spacing.three,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#f8fafc',
+    borderColor: C.border,
+    backgroundColor: C.background,
   },
-  chipSelected: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
-  chipText: { fontSize: 13, fontFamily: 'GeistMono_500Medium', color: '#475569' },
-  chipTextSelected: { color: '#ffffff' },
+  chipSelected: { backgroundColor: C.primary, borderColor: C.primary },
+  chipText: { fontSize: 13, fontFamily: Fonts.medium, color: C.textMuted },
+  chipTextSelected: { color: C.onPrimary },
 
   actions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.three },
   cancelBtn: {
@@ -601,18 +597,18 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#f8fafc',
+    borderColor: C.border,
+    backgroundColor: C.background,
     alignItems: 'center',
   },
-  cancelBtnText: { fontSize: 14, fontFamily: 'GeistMono_600SemiBold', color: '#475569' },
+  cancelBtnText: { fontSize: 14, fontFamily: Fonts.semibold, color: C.textMuted },
   saveBtn: {
     flex: 2,
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: '#0f172a',
+    backgroundColor: C.primary,
     alignItems: 'center',
   },
   saveBtnDisabled: { opacity: 0.4 },
-  saveBtnText: { fontSize: 14, fontFamily: 'GeistMono_600SemiBold', color: '#ffffff' },
+  saveBtnText: { fontSize: 14, fontFamily: Fonts.semibold, color: C.onPrimary },
 });

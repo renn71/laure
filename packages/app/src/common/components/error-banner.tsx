@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/common/components/icon';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import { Text } from '@/components/ui/text';
 
 export function ErrorBanner({
@@ -13,7 +13,7 @@ export function ErrorBanner({
 }) {
   return (
     <View style={styles.banner}>
-      <Icon name="alert-triangle" size={16} color="#dc2626" />
+      <Icon name="alert-triangle" size={16} color={C.danger} />
       <Text style={styles.text}>{message}</Text>
       <Pressable style={styles.retryBtn} onPress={onRetry}>
         <Text style={styles.retryText}>Reintentar</Text>
@@ -31,24 +31,24 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#fda4af',
-    backgroundColor: '#fff1f2',
+    borderColor: '#F9B4BB',
+    backgroundColor: C.dangerSoft,
   },
   text: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#9f1239',
+    fontFamily: Fonts.sans,
+    color: C.danger,
   },
   retryBtn: {
     paddingHorizontal: Spacing.two,
     paddingVertical: 6,
     borderRadius: 6,
-    backgroundColor: '#dc2626',
+    backgroundColor: C.danger,
   },
   retryText: {
     fontSize: 11,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#ffffff',
+    fontFamily: Fonts.semibold,
+    color: C.onPrimary,
   },
 });

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import { listPenFoodToday } from '../../lib/api';
 import type { FoodConsumptionRecord } from '../../types';
-import { Divider, InfoRow, s } from './shared';
+import { SectionTitle, InfoRow, s } from './shared';
 
 export function FoodTab({
   todayFood, token, farmId, penId,
@@ -39,7 +39,7 @@ export function FoodTab({
 
   return (
     <>
-      <Divider title="HOY" />
+      <SectionTitle title="Hoy" />
       {todayFood.length === 0 ? (
         <Text style={[s.emptyText, { marginBottom: Spacing.two }]}>Sin alimento registrado hoy.</Text>
       ) : (
@@ -49,15 +49,15 @@ export function FoodTab({
         </View>
       )}
 
-      <Divider title="ÚLTIMOS 7 DÍAS" />
+      <SectionTitle title="Últimos 7 días" />
       {histLoading ? (
-        <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start', marginBottom: Spacing.two }} />
+        <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start', marginBottom: Spacing.two }} />
       ) : (
         <>
           <View style={s.block}>
             <View style={s.infoRow}>
-              <Text style={[s.infoLabel, { color: '#0f172a', fontFamily: 'GeistMono_600SemiBold' }]}>Hoy</Text>
-              <Text style={[s.infoValue, todayTotal === 0 && { color: '#cbd5e1' }]}>
+              <Text style={[s.infoLabel, { color: C.text, fontFamily: Fonts.semibold }]}>Hoy</Text>
+              <Text style={[s.infoValue, todayTotal === 0 && { color: C.borderStrong }]}>
                 {todayTotal > 0 ? `${todayTotal.toFixed(1)} kg` : '—'}
               </Text>
             </View>
@@ -68,7 +68,7 @@ export function FoodTab({
               return (
                 <View key={d.date} style={[s.infoRow, i === history.length - 1 && { borderBottomWidth: 0 }]}>
                   <Text style={s.infoLabel}>{displayDate}</Text>
-                  <Text style={[s.infoValue, d.total === 0 && { color: '#cbd5e1' }]}>
+                  <Text style={[s.infoValue, d.total === 0 && { color: C.borderStrong }]}>
                     {d.total > 0 ? `${d.total.toFixed(1)} kg` : '—'}
                   </Text>
                 </View>

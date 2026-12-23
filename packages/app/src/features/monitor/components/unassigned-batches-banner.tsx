@@ -1,14 +1,14 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import type { BatchRow } from '@/features/monitor/types';
 
 export function UnassignedBatches({ batches }: { batches: BatchRow[] }) {
   if (batches.length === 0) return null;
   return (
     <View style={styles.unassignedContainer}>
-      <Text style={styles.sectionLabel}>LOTES SIN JAULA</Text>
+      <Text style={styles.sectionLabel}>Lotes sin jaula</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View style={styles.unassignedRow}>
           {batches.map((b) => (
@@ -29,12 +29,7 @@ export function UnassignedBatches({ batches }: { batches: BatchRow[] }) {
 }
 
 const styles = StyleSheet.create({
-  sectionLabel: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#94a3b8',
-    letterSpacing: 1.2,
-  },
+  sectionLabel: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text },
   unassignedContainer: {
     marginTop: Spacing.three,
     gap: Spacing.two,
@@ -49,23 +44,23 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
-    backgroundColor: '#eff6ff',
+    borderColor: '#B9C8FF',
+    backgroundColor: C.primarySoft,
     gap: 3,
   },
   batchCode: {
     fontSize: 13,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#1e40af',
+    fontFamily: Fonts.bold,
+    color: C.primary,
   },
   batchCount: {
     fontSize: 12,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#3b82f6',
+    fontFamily: Fonts.medium,
+    color: C.primary,
   },
   batchWeight: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#60a5fa',
+    fontFamily: Fonts.sans,
+    color: C.primary,
   },
 });

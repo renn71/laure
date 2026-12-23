@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { C, Spacing } from '@/common/constants/theme';
 import { getInventoryContext } from '../lib/api';
 import type { InventoryContext } from '../types';
 
@@ -38,6 +38,15 @@ export function useTreatmentWarehouse(token: string, farmId: string) {
     payloadWarehouseId: context?.canChooseWarehouse ? warehouseId ?? undefined : undefined,
     noWarehouse: !!context?.restricted && context.warehouses.length === 0,
   };
+}
+
+/** Por qué no hay nada que aplicar: el almacén del que se descuenta puede no ser donde están los medicamentos. */
+export function noMedicineText({ context, warehouseId, canChoose }: { context: InventoryContext | null; warehouseId: string | null; canChoose: boolean }) {
+  const name = context?.warehouses.find((w) => w.id === warehouseId)?.name;
+  if (!name || (context?.warehouses.length ?? 0) < 2) return 'No hay medicamentos en el inventario. Se registran desde la web.';
+  return canChoose
+    ? `${name} no tiene medicamentos. Elige otro almacén.`
+    : `${name} no tiene medicamentos. Si están en otro almacén, un administrador puede cambiar en la web de dónde se descuentan.`;
 }
 
 export function WarehouseChips({
@@ -77,11 +86,11 @@ export function WarehouseHint({ context, warehouseId }: { context: InventoryCont
 
 const st = StyleSheet.create({
   wrap: { gap: Spacing.one + 2 },
-  label: { fontSize: 12, color: '#64748b' },
+  label: { fontSize: 12, color: C.textMuted },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc' },
-  chipSelected: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
-  chipText: { fontSize: 13, color: '#475569' },
-  chipTextSelected: { color: '#ffffff' },
-  hint: { fontSize: 12, color: '#64748b' },
+  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.background },
+  chipSelected: { backgroundColor: C.primary, borderColor: C.primary },
+  chipText: { fontSize: 13, color: C.textMuted },
+  chipTextSelected: { color: C.onPrimary },
+  hint: { fontSize: 12, color: C.textMuted },
 });

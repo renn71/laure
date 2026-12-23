@@ -226,13 +226,15 @@ async function taskSummaryHandler(req: FastifyRequest<{ Params: FarmParams }>, r
   if (!farmId) return;
   const userId = req.claims!.sub;
   const now = new Date();
+  // Por día, igual que en la app: lo que vence hoy todavía no está vencido.
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
   const open = { in: [TaskStatus.PENDING, TaskStatus.IN_PROGRESS] };
 
   const [pending, overdue, today, mine] = await Promise.all([
     prisma.farmTask.count({ where: { farmId, status: open } }),
-    prisma.farmTask.count({ where: { farmId, status: open, dueDate: { lt: now } } }),
-    prisma.farmTask.count({ where: { farmId, status: open, dueDate: { gte: now, lte: endOfDay } } }),
+    prisma.farmTask.count({ where: { farmId, status: open, dueDate: { lt: startOfDay } } }),
+    prisma.farmTask.count({ where: { farmId, status: open, dueDate: { gte: startOfDay, lte: endOfDay } } }),
     prisma.farmTask.count({ where: { farmId, status: open, assignedToId: userId } }),
   ]);
   return reply.send({ pending, overdue, today, mine });

@@ -44,12 +44,11 @@ export default function DiagnosticScreen() {
       <View style={{ gap: Spacing.four }}>
         <Banner tone="info" icon="stethoscope" message="Es una ayuda para orientarte, no un diagnóstico: consulta a tu veterinario antes de tratar." />
         {!problem || !node ? (
-          <Section title="¿Qué problema ves?">
+          <Section title="¿Qué problema ves?" list>
             {DIAGNOSTIC_PROBLEMS.map((p, i) => (
               <ListItem
                 key={p.id}
                 first={i === 0}
-                icon="stethoscope"
                 title={p.title}
                 subtitle={p.description}
                 chevron

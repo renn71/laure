@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,10 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { ErrorBanner } from '@/common/components/error-banner';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
-import { Icon } from '@/common/components/icon';
-import { BottomTabInset, Fonts, Spacing } from '@/common/constants/theme';
-import { useTheme } from '@/common/hooks/use-theme';
-import { Pressable } from '@/components/ui/pressable';
+import { C, SHEET_LAYER, Spacing, Type } from '@/common/constants/theme';
+import { SegmentedControl } from '@/components/ui/chip';
 import { canPerform, useActiveRole, useAuth } from '@/features/auth';
 import { FarmView3D } from '@/features/farm3d/farm-view';
 import { useFarmData, type PenOwner } from '@/features/farm3d/use-farm-data';
@@ -64,7 +62,7 @@ function MonitorScreenInner() {
   const { width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const farmId = user?.activeFarmId ?? user?.memberships?.[0]?.farmId;
-  const { openAlerts, openSearch, view } = useLocalSearchParams<{ openAlerts?: string; openSearch?: string; view?: string }>();
+  const { openAlerts, openSearch, openWeanings, view, barn } = useLocalSearchParams<{ openAlerts?: string; openSearch?: string; openWeanings?: string; view?: string; barn?: string }>();
   const canCreateMother = canPerform(role, 'create_mother');
   const canCreateBatch = canPerform(role, 'create_batch');
 
@@ -75,8 +73,8 @@ function MonitorScreenInner() {
   const farm = useFarmData();
 
   const [selectedType, setSelectedType] = useState<EnvironmentType>('MATERNITY');
-  const [selectedEnvId, setSelectedEnvId] = useState<string | null>(null);
-  const [selectedBarnId, setSelectedBarnId] = useState<string | null>(null);
+  const [pickedEnvId, setSelectedEnvId] = useState<string | null>(null);
+  const [pickedBarnId, setSelectedBarnId] = useState<string | null>(null);
   const [sheetTarget, setSheetTarget] = useState<SheetTarget | null>(null);
   const [newBatchTarget, setNewBatchTarget] = useState<{ pen: PenRow; environmentId: string } | null>(null);
   const [alertsVisible, setAlertsVisible] = useState(false);
@@ -87,6 +85,10 @@ function MonitorScreenInner() {
 
   const [environments, setEnvironments] = useState<EnvironmentSummary[]>([]);
   const [barns, setBarns] = useState<BarnSummary[]>([]);
+  // Sin elegir nada se muestra el primero: menos toques hasta ver las jaulas.
+  const filteredEnvs = useMemo(() => environments.filter((e) => e.type === selectedType), [environments, selectedType]);
+  const selectedEnvId = pickedEnvId ?? filteredEnvs[0]?.id ?? null;
+  const selectedBarnId = pickedBarnId ?? barns[0]?.id ?? null;
   const [barnDetail, setBarnDetail] = useState<BarnDetail | null>(null);
   const [mothers, setMothers] = useState<AnimalRow[]>([]);
   const [batches, setBatches] = useState<BatchRow[]>([]);
@@ -212,9 +214,7 @@ function MonitorScreenInner() {
         tasks.push(listPendingWeanings(token, farmId).then(setPendingWeanings).catch(() => {}));
       }
     }
-    if (selectedType === 'MATERNITY') {
-      tasks.push(listMothers(token, farmId).then(setMothers).catch(() => {}));
-    }
+    tasks.push(listMothers(token, farmId).then(setMothers).catch(() => {}));
     if (selectedBarnId) {
       tasks.push(getBarnDetail(token, farmId, selectedBarnId).then(setBarnDetail).catch(() => {}));
     }
@@ -228,11 +228,6 @@ function MonitorScreenInner() {
     await refreshMonitorData();
     setRefreshing(false);
   }, [loadEnvs, refreshMonitorData]);
-
-  const filteredEnvs = useMemo(
-    () => environments.filter((e) => e.type === selectedType),
-    [environments, selectedType],
-  );
 
   const penMotherMap = useMemo(() => {
     const map = new Map<string, AnimalRow>();
@@ -258,19 +253,18 @@ function MonitorScreenInner() {
   const unreadCount = useMemo(() => alerts.filter((a) => !a.isRead).length, [alerts]);
 
   const isBatchSection = BATCH_SECTION_TYPES.includes(selectedType);
-  const showMotherData = selectedType === 'MATERNITY';
+  const showMotherData = !isBatchSection; // reproducción y cuarentena también alojan madres
   const showBatchData = isBatchSection;
 
   // Calculate pen cell width based on screen and barn columns
   const cellWidth = useMemo(() => {
     if (!barnDetail) return 80;
-    const horizontalPadding = Spacing.four * 2;
-    const rowLabelWidth = 24 + Spacing.two;
+    const horizontalPadding = Spacing.four * 2 + 26;
     const gap = Spacing.two;
-    const available = screenWidth - horizontalPadding - rowLabelWidth;
+    const available = screenWidth - horizontalPadding;
     const computed = (available - gap * (barnDetail.cols - 1)) / barnDetail.cols;
-    return Math.max(72, Math.min(computed, 120));
-  }, [barnDetail, screenWidth]);
+    return Math.max(showBatchData ? 98 : 74, Math.min(computed, 120));
+  }, [barnDetail, screenWidth, showBatchData]);
 
   function handleTypeChange(type: EnvironmentType) {
     setSelectedType(type);
@@ -283,19 +277,15 @@ function MonitorScreenInner() {
   }
 
   function handleEnvSelect(envId: string) {
-    if (selectedEnvId === envId) {
-      setSelectedEnvId(null);
-      setSelectedBarnId(null);
-      setBarnDetail(null);
-    } else {
-      setSelectedEnvId(envId);
-      setSelectedBarnId(null);
-      setBarnDetail(null);
-    }
+    if (selectedEnvId === envId) return;
+    setSelectedEnvId(envId);
+    setSelectedBarnId(null);
+    setBarns([]);
+    setBarnDetail(null);
   }
 
   function handleBarnSelect(barnId: string) {
-    setSelectedBarnId(selectedBarnId === barnId ? null : barnId);
+    setSelectedBarnId(barnId);
   }
 
   function handleSearchJump(target: SearchJumpTarget) {
@@ -356,19 +346,30 @@ function MonitorScreenInner() {
 
   useEffect(() => {
     if (openAlerts !== '1') return;
-    const timer = setTimeout(() => setAlertsVisible(true), 0);
+    const timer = setTimeout(() => {
+      setAlertsVisible(true);
+      router.setParams({ openAlerts: undefined }); // consumido: volver a tocarlo en Inicio lo abre otra vez
+    }, 0);
     return () => clearTimeout(timer);
   }, [openAlerts]);
 
-  // Accesos rápidos de Inicio: "Buscar animal" y "Granja 3D".
+  // Accesos de Inicio: buscar, un galpón en 3D y destetes sin lote.
   useEffect(() => {
-    if (openSearch !== '1' && view !== '3d') return;
+    if (openSearch !== '1' && openWeanings !== '1' && view !== '3d') return;
     const timer = setTimeout(() => {
       if (openSearch === '1') setSearchVisible(true);
-      else setMode('3d');
+      else if (openWeanings === '1') {
+        setMode('lista');
+        handleTypeChange('NURSERY');
+      } else {
+        setNo3d(false);
+        if (barn) setBarn3d(barn);
+        setMode('3d');
+      }
+      router.setParams({ openSearch: undefined, openWeanings: undefined, view: undefined, barn: undefined });
     }, 0);
     return () => clearTimeout(timer);
-  }, [openSearch, view]);
+  }, [openSearch, openWeanings, view, barn]);
 
   useEffect(() => {
     if (!pendingAlertTarget || !barnDetail || barnDetail.id !== pendingAlertTarget.barnId) return;
@@ -380,49 +381,45 @@ function MonitorScreenInner() {
     return () => clearTimeout(timer);
   }, [pendingAlertTarget, barnDetail, handlePenPress]);
 
+  function changeMode(m: '3d' | 'lista') {
+    setBarn3d(null);
+    if (m === '3d') setNo3d(false); // por si el primer intento falló
+    setMode(m);
+  }
+
   return (
     <View style={[styles.safe, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <SegmentedControl<'3d' | 'lista'>
+          value={mode === '3d' && !no3d ? '3d' : 'lista'}
+          onChange={changeMode}
+          options={[{ value: '3d', label: 'En 3D' }, { value: 'lista', label: 'Por ambiente' }]}
+          style={{ flex: 1, maxWidth: 280, marginRight: 'auto' }}
+        />
+        <MonitorHeader loading={envsLoading} unreadCount={unreadCount} onPressAlerts={() => setAlertsVisible(true)} onPressSearch={() => setSearchVisible(true)} />
+      </View>
       {mode === '3d' && !no3d ? (
         <View style={styles.flex}>
-          <View style={styles.header3d}>
-            <MonitorHeader
-              loading={envsLoading}
-              unreadCount={unreadCount}
-              onPressAlerts={() => setAlertsVisible(true)}
-              onPressSearch={() => setSearchVisible(true)}
-            />
-            <ModeSwitch mode={mode} onChange={setMode} />
-            <OfflineBanner />
-          </View>
-          <View style={styles.flex}>
-            <FarmView3D
-              key={farm.model ? `listo-${barn3d ?? ''}` : 'cargando'}
-              data={farm}
-              initialBarnId={barn3d}
-              bottomInset={0}
-              onOpenPen={openFrom3d}
-              canCreateBatch={canCreateBatch}
-              onUnsupported={() => { setNo3d(true); setMode('lista'); }}
-            />
-          </View>
+          <FarmView3D
+            key={farm.model ? `listo-${barn3d ?? ''}` : 'cargando'}
+            data={farm}
+            farmId={farmId ?? null}
+            initialBarnId={barn3d}
+            bottomInset={0}
+            onOpenPen={openFrom3d}
+            canCreateBatch={canCreateBatch}
+            onUnsupported={() => { setNo3d(true); setMode('lista'); }}
+          />
+          <View style={styles.offline3d} pointerEvents="box-none"><OfflineBanner /></View>
         </View>
       ) : (
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[C.primary]} />
         }
         showsVerticalScrollIndicator={false}>
-
-        <MonitorHeader
-          loading={envsLoading}
-          unreadCount={unreadCount}
-          onPressAlerts={() => setAlertsVisible(true)}
-          onPressSearch={() => setSearchVisible(true)}
-        />
-
-        {no3d ? null : <ModeSwitch mode={mode} onChange={(m) => { setBarn3d(null); setMode(m); }} />}
 
         <OfflineBanner />
 
@@ -453,7 +450,8 @@ function MonitorScreenInner() {
           </View>
         )}
 
-        {selectedEnvId && (
+        {/* Con un solo galpón no hay nada que elegir */}
+        {selectedEnvId && (barnsLoading || barns.length !== 1) && (
           <BarnSelector
             envLabel={selectedEnv ? (selectedEnv.name ?? selectedEnv.code) : null}
             barns={barns}
@@ -477,11 +475,13 @@ function MonitorScreenInner() {
           <View style={styles.section}>
             <View style={styles.barnHeader}>
               <Text style={styles.sectionLabel}>
-                {selectedBarn ? (selectedBarn.name ?? selectedBarn.code) : 'PLANTA'}
+                {selectedBarn ? (selectedBarn.name ?? selectedBarn.code) : 'Planta'}
               </Text>
-              {barnDetailLoading && barnDetail && (
-                <ActivityIndicator size="small" color="#94a3b8" />
-              )}
+              {barnDetailLoading && barnDetail ? (
+                <ActivityIndicator size="small" color={C.textSubtle} />
+              ) : barnDetail ? (
+                <Text accessibilityRole="button" suppressHighlighting style={styles.link} onPress={() => { setBarn3d(barnDetail.id); setMode('3d'); }}>Ver en 3D</Text>
+              ) : null}
             </View>
 
             {barnDetailError ? (
@@ -500,7 +500,6 @@ function MonitorScreenInner() {
                 showBatchData={showBatchData}
                 cellWidth={cellWidth}
                 onPenPress={handlePenPress}
-                onShow3d={() => { setBarn3d(barnDetail.id); setMode('3d'); }}
               />
             ) : null}
           </View>
@@ -511,10 +510,10 @@ function MonitorScreenInner() {
           <UnassignedBatches batches={unassignedBatches} />
         )}
 
-        <View style={{ height: BottomTabInset + Spacing.three }} />
       </ScrollView>
       )}
 
+      <View style={[StyleSheet.absoluteFill, SHEET_LAYER]} pointerEvents="box-none" collapsable={false}>
       {sheetTarget && farmId && token && (
         <PenDetailSheet
           target={sheetTarget}
@@ -570,47 +569,25 @@ function MonitorScreenInner() {
           }}
         />
       )}
-    </View>
-  );
-}
-
-function ModeSwitch({ mode, onChange }: { mode: '3d' | 'lista'; onChange: (m: '3d' | 'lista') => void }) {
-  const c = useTheme();
-  return (
-    <View style={[styles.switch, { backgroundColor: c.surfaceMuted }]}>
-      {([['3d', 'Granja 3D', 'box'], ['lista', 'Por ambiente', 'layout-grid']] as const).map(([m, label, icon]) => {
-        const on = mode === m;
-        return (
-          <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(m)} style={[styles.switchBtn, on && { backgroundColor: c.surface, elevation: 2 }]}>
-            <Icon name={icon} size={17} color={on ? c.primary : c.textMuted} />
-            <Text style={[styles.switchText, { color: on ? c.text : c.textMuted }]}>{label}</Text>
-          </Pressable>
-        );
-      })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
+  safe: { flex: 1, backgroundColor: C.surface },
   flex: { flex: 1 },
-  header3d: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.two, gap: Spacing.one },
-  switch: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
-  switchBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 42, borderRadius: 11 },
-  switchText: { fontSize: 14, lineHeight: 18, fontFamily: Fonts.semibold },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: Spacing.four },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border },
+  offline3d: { position: 'absolute', top: 56, left: 12, right: 12 },
+  scroll: { flex: 1, backgroundColor: C.background },
+  scrollContent: { paddingHorizontal: Spacing.four, paddingTop: Spacing.one, paddingBottom: Spacing.four },
 
   section: {
     marginTop: Spacing.three,
     gap: Spacing.two,
   },
-  sectionLabel: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#94a3b8',
-    letterSpacing: 1.2,
-  },
+  sectionLabel: { ...Type.heading, color: C.text },
+  link: { ...Type.heading, fontSize: 12.5, color: C.primary, paddingVertical: 8, paddingLeft: 16 },
 
   barnHeader: {
     flexDirection: 'row',
@@ -625,8 +602,8 @@ export default function MonitorScreen() {
   if (!canPerform(role, 'view_monitor')) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: Spacing.two }}>
-        <Text style={{ fontSize: 16, fontFamily: 'GeistMono_700Bold', color: '#0f172a' }}>Sin acceso al monitor</Text>
-        <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center' }}>
+        <Text style={{ ...Type.heading, color: C.text }}>Sin acceso al monitor</Text>
+        <Text style={{ fontSize: 13, color: C.textMuted, textAlign: 'center' }}>
           Tus roles no incluyen este módulo, o no está activo en tu granja. Pide a un administrador que lo revise.
         </Text>
       </View>

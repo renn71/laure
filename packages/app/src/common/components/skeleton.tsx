@@ -8,6 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { C } from '@/common/constants/theme';
 
 export function Skeleton({
   width,
@@ -45,6 +46,6 @@ export function SkeletonRow({ children, gap = 8 }: { children: React.ReactNode; 
 }
 
 const styles = StyleSheet.create({
-  base: { backgroundColor: '#e2e8f0' },
+  base: { backgroundColor: C.border },
   row: { flexDirection: 'row' },
 });

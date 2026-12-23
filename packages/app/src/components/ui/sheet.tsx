@@ -75,12 +75,12 @@ export function Sheet({
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"
       style={{ marginHorizontal: sideMargin }}
-      handleIndicatorStyle={{ backgroundColor: c.borderStrong, width: 40 }}
+      handleIndicatorStyle={{ backgroundColor: c.borderStrong, width: 32 }}
       backgroundStyle={{ backgroundColor: c.surface, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl }}>
       <Body
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingHorizontal: Spacing.three + 4,
+          paddingHorizontal: Spacing.four,
           paddingBottom: footer ? Spacing.three : insets.bottom + Spacing.four,
           gap: Spacing.three,
         }}>
@@ -91,7 +91,7 @@ export function Sheet({
                 {title}
               </Text>
               {subtitle ? (
-                <Text style={{ fontFamily: Fonts.sans, fontSize: 15, color: c.textMuted }}>{subtitle}</Text>
+                <Text style={{ fontFamily: Fonts.sans, fontSize: 12.5, color: c.textMuted }}>{subtitle}</Text>
               ) : null}
             </View>
             <Pressable
@@ -100,14 +100,14 @@ export function Sheet({
               hitSlop={10}
               onPress={onClose}
               style={({ pressed }) => ({
-                width: 40,
-                height: 40,
-                borderRadius: 20,
+                width: 32,
+                height: 32,
+                borderRadius: 16,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: pressed ? c.surfacePressed : c.surfaceMuted,
               })}>
-              <Icon name="x" size={20} color={c.text} />
+              <Icon name="x" size={16} color={c.text} />
             </Pressable>
           </View>
         ) : null}

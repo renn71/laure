@@ -1,10 +1,11 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/ui/text';
 import { Icon } from '@/common/components/icon';
-import { Spacing } from '@/common/constants/theme';
-import { useTheme } from '@/common/hooks/use-theme';
+import { C, Fonts, Radius } from '@/common/constants/theme';
+import { Pressable } from '@/components/ui/pressable';
+import { Text } from '@/components/ui/text';
 
+/** Buscar y alertas, a la derecha de la cabecera. */
 export function MonitorHeader({
   loading,
   unreadCount,
@@ -16,65 +17,30 @@ export function MonitorHeader({
   onPressAlerts: () => void;
   onPressSearch: () => void;
 }) {
-  const c = useTheme();
-  const round = [styles.bellBtn, { backgroundColor: c.surface, borderColor: c.border }];
   return (
-    <View style={styles.header}>
-      <Text variant="h3" style={{ color: c.text }}>Monitor</Text>
-      <View style={styles.headerRight}>
-        {loading && <ActivityIndicator size="small" color={c.textSubtle} />}
-        <Pressable accessibilityLabel="Buscar" style={round} onPress={onPressSearch}>
-          <Icon name="search" size={18} color={c.textMuted} />
-        </Pressable>
-        <Pressable accessibilityLabel="Alertas" style={round} onPress={onPressAlerts}>
-          <Icon name="bell" size={18} color={c.textMuted} />
-          {unreadCount > 0 && (
-            <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : String(unreadCount)}</Text>
-            </View>
-          )}
-        </Pressable>
+    <View style={s.row}>
+      {loading && <ActivityIndicator size="small" color={C.textSubtle} />}
+      <Pressable accessibilityRole="button" accessibilityLabel="Buscar" hitSlop={6} style={({ pressed }) => [s.btn, pressed && { backgroundColor: C.surfacePressed }]} onPress={onPressSearch}>
+        <Icon name="search" size={17} color={C.text} strokeWidth={2.3} />
+      </Pressable>
+      <View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Alertas, ${unreadCount} sin leer`} hitSlop={6} style={({ pressed }) => [s.btn, pressed && { backgroundColor: C.surfacePressed }]} onPress={onPressAlerts}>
+        <Icon name="bell" size={17} color={C.text} strokeWidth={2.3} />
+      </Pressable>
+        {/* fuera del botón: dentro, Android recorta lo que sobresale */}
+        {unreadCount > 0 && (
+          <View style={s.badge} pointerEvents="none">
+            <Text style={s.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+          </View>
+        )}
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.two,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  bellBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bellBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#dc2626',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  bellBadgeText: {
-    fontSize: 9,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#ffffff',
-  },
+const s = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  btn: { width: 38, height: 38, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surfaceMuted },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 17, height: 17, borderRadius: 6, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent },
+  badgeText: { fontFamily: Fonts.bold, fontSize: 10, lineHeight: 13, color: C.onPrimary },
 });

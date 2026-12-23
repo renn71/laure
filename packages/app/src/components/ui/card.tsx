@@ -3,7 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 
 import { Icon, type IconName } from '@/common/components/icon';
-import { Fonts, Radius, Spacing } from '@/common/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/common/constants/theme';
 import { makeStyles } from '@/common/theme/make-styles';
 import { useTheme } from '@/common/hooks/use-theme';
 import { Text } from '@/components/ui/text';
@@ -15,36 +15,36 @@ const useStyles = makeStyles((c) => ({
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: c.border,
+    overflow: 'hidden',
   },
   cardPadded: { padding: Spacing.three },
   pressed: { backgroundColor: c.surfaceMuted },
   section: { gap: Spacing.two },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
-  sectionTitle: { fontFamily: Fonts.semibold, fontSize: 13, letterSpacing: 0.6, color: c.textMuted, textTransform: 'uppercase' },
-  sectionAction: { fontFamily: Fonts.semibold, fontSize: 14, color: c.primary },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 22 },
+  sectionTitle: { ...Type.heading, color: c.text },
+  sectionAction: { fontFamily: Fonts.semibold, fontSize: 12.5, color: c.primary },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 10,
     paddingHorizontal: Spacing.three,
-    paddingVertical: 12,
-    minHeight: 60,
+    paddingVertical: 9,
+    minHeight: 48,
   },
   itemBorder: { borderTopWidth: 1, borderTopColor: c.border },
-  itemIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  itemBody: { flex: 1, gap: 2 },
-  itemTitle: { fontFamily: Fonts.semibold, fontSize: 16, color: c.text },
-  itemSub: { fontFamily: Fonts.sans, fontSize: 14, color: c.textMuted },
+  itemBody: { flex: 1, gap: 0 },
+  itemTitle: { fontFamily: Fonts.semibold, fontSize: 13.5, lineHeight: 18, color: c.text },
+  itemSub: { fontFamily: Fonts.sans, fontSize: 12, lineHeight: 16, color: c.textMuted },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.three,
-    paddingVertical: 12,
+    paddingVertical: 9,
     paddingHorizontal: Spacing.three,
   },
-  infoLabel: { fontFamily: Fonts.sans, fontSize: 14, color: c.textMuted, flexShrink: 1 },
-  infoValue: { fontFamily: Fonts.semibold, fontSize: 15, color: c.text, flexShrink: 1, textAlign: 'right' },
+  infoLabel: { fontFamily: Fonts.sans, fontSize: 12.5, color: c.textMuted, flexShrink: 1 },
+  infoValue: { fontFamily: Fonts.semibold, fontSize: 13, color: c.text, flexShrink: 1, textAlign: 'right' },
   divider: { height: 1, backgroundColor: c.border },
 }));
 
@@ -76,17 +76,20 @@ export function Card({
   return <View style={[s.card, padded && s.cardPadded, style]}>{children}</View>;
 }
 
-/** Bloque con título en mayúsculas pequeñas y acción opcional a la derecha. */
+/** Bloque con título y acción opcional a la derecha. */
 export function Section({
   title,
   action,
   onAction,
+  list,
   children,
   style,
 }: {
   title?: string;
   action?: string;
   onAction?: () => void;
+  /** Mete las filas (`ListItem`) dentro de una tarjeta. */
+  list?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -100,17 +103,17 @@ export function Section({
           </Text>
           {action && onAction ? (
             <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button">
-              <Text style={s.sectionAction}>{action}</Text>
+              <Text key={action} style={s.sectionAction} numberOfLines={1}>{action}</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
-      {children}
+      {list ? <Card padded={false}>{children}</Card> : children}
     </View>
   );
 }
 
-/** Fila de lista táctil (≥ 60 px) con icono en recuadro de color, título, subtítulo y chevron. */
+/** Fila de lista táctil (≥ 48 px) con icono chico opcional, título, subtítulo y chevron. */
 export function ListItem({
   icon,
   tone = 'neutral',
@@ -139,9 +142,7 @@ export function ListItem({
   const body = (
     <>
       {icon ? (
-        <View style={[s.itemIcon, { backgroundColor: t.bg }]}>
-          <Icon name={icon} size={20} color={t.fg} />
-        </View>
+        <Icon name={icon} size={17} color={t.fg} />
       ) : null}
       <View style={s.itemBody}>
         <Text style={[s.itemTitle, danger && { color: c.danger }]} numberOfLines={2}>
@@ -154,7 +155,7 @@ export function ListItem({
         ) : null}
       </View>
       {right}
-      {chevron ? <Icon name="chevron-right" size={20} color={c.textSubtle} /> : null}
+      {chevron ? <Icon name="chevron-right" size={16} color={c.textSubtle} /> : null}
     </>
   );
   if (!onPress) return <View style={[s.item, !first && s.itemBorder]}>{body}</View>;

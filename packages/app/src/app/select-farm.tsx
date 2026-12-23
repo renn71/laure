@@ -1,20 +1,19 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
-import { Pressable } from '@/components/ui/pressable';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/common/components/icon';
+import { C, Fonts, Radius, Spacing } from '@/common/constants/theme';
+import { Banner, LoadingState } from '@/components/ui/feedback';
+import { Pressable } from '@/components/ui/pressable';
+import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Separator } from '@/components/ui/separator';
-import { Spacing } from '@/common/constants/theme';
-import { cn } from '@/lib/utils';
-import { needsFarmSelection, useAuth, type MembershipDto } from '@/features/auth';
+import { needsFarmSelection, ROLE_LABELS, useAuth, type MembershipDto } from '@/features/auth';
 
 export default function SelectFarmScreen() {
   const { user, setActiveFarm, token, isReady } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const insets = useSafeAreaInsets();
 
   const memberships = user?.memberships?.filter((m) => m.isActive) ?? [];
 
@@ -44,93 +43,53 @@ export default function SelectFarmScreen() {
     }
   }
 
-  if (!user) {
-    return (
-      <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <Text variant="muted">Cargando perfil…</Text>
-      </View>
-    );
-  }
-
-  if (memberships.length === 0) {
-    return (
-      <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <Text variant="h2">Sin granjas</Text>
-        <Text variant="muted" className="mt-2">
-          Esta cuenta no tiene membresías activas. Solicitá acceso desde un administrador o usá la
-          web de consola.
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.header}>
-        <Text variant="h2">Selecciona la granja</Text>
-        <Text variant="muted" className="mt-1">
-          Vas a trabajar con los datos de la granja que elijas (rol y permisos según membresía).
-        </Text>
-      </View>
-
-      {err ? (
-        <Text className="text-destructive text-sm mb-3">{err}</Text>
-      ) : null}
-
-      <FlatList
-        data={memberships}
-        keyExtractor={(item) => item.farmId}
-        contentContainerStyle={styles.list}
-        ItemSeparatorComponent={() => <Separator className="my-1" />}
-        renderItem={({ item }) => {
-          const active = item.farmId === user.activeFarmId;
-          const loading = busy === item.farmId;
-          return (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Granja ${item.farmName}`}
-              disabled={busy !== null}
-              onPress={() => void pick(item)}
-              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-              <View
-                className={cn(
-                  'rounded-lg border p-4 gap-2',
-                  active ? 'border-primary' : 'border-border'
-                )}>
-                <Text variant="large">{item.farmName}</Text>
-                <Text variant="muted">Rol: {item.role}</Text>
-                {active ? (
-                  <Text className="text-primary text-sm font-mono-bold">Actual</Text>
-                ) : (
-                  <Text variant="muted" className="text-sm">
-                    {loading ? 'Guardando…' : 'Usar esta granja'}
+    <Screen
+      tabs={false}
+      header={
+        <ScreenHeader
+          title={memberships.length ? 'Elige tu granja' : 'Sin granjas'}
+          subtitle={memberships.length ? 'Verás los datos y permisos que tienes en ella.' : undefined}
+        />
+      }>
+      <View style={{ gap: Spacing.three }}>
+        {err ? <Banner tone="danger" message={err} /> : null}
+        {!user ? (
+          <LoadingState />
+        ) : memberships.length === 0 ? (
+          <Text style={s.text}>Tu cuenta no está activa en ninguna granja. Pide acceso al administrador.</Text>
+        ) : (
+          memberships.map((m) => {
+            const active = m.farmId === user.activeFarmId;
+            return (
+              <Pressable
+                key={m.farmId}
+                accessibilityRole="button"
+                accessibilityLabel={`Granja ${m.farmName}`}
+                accessibilityState={{ selected: active }}
+                disabled={busy !== null}
+                onPress={() => void pick(m)}
+                style={({ pressed }) => [s.farm, active && s.active, pressed && { opacity: 0.85 }]}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[s.name, active && { color: '#fff' }]}>{m.farmName}</Text>
+                  <Text style={[s.text, active && { color: '#fff' }]}>
+                    {ROLE_LABELS[m.role] ?? m.role}
+                    {active ? ', la que usas ahora' : ''}
                   </Text>
-                )}
-              </View>
-            </Pressable>
-          );
-        }}
-      />
-    </View>
+                </View>
+                {busy === m.farmId ? <ActivityIndicator color={active ? '#fff' : C.primary} /> : <Icon name="chevron-right" size={18} color={active ? '#fff' : C.textSubtle} />}
+              </Pressable>
+            );
+          })
+        )}
+      </View>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-  },
-  header: {
-    marginBottom: Spacing.three,
-  },
-  list: {
-    gap: Spacing.two,
-    paddingBottom: Spacing.four,
-  },
-  card: {
-    borderRadius: Spacing.two,
-  },
-  cardPressed: {
-    opacity: 0.9,
-  },
+const s = StyleSheet.create({
+  farm: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: Radius.xl, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  active: { backgroundColor: C.primary, borderColor: C.primary },
+  name: { fontFamily: Fonts.bold, fontSize: 16, lineHeight: 21, color: C.text },
+  text: { fontFamily: Fonts.medium, fontSize: 12.5, lineHeight: 17, color: C.textMuted },
 });

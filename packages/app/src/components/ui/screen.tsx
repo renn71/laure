@@ -14,18 +14,18 @@ import { Text } from '@/components/ui/text';
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.background },
   inner: { width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 50 },
   back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: -8,
   },
-  headerBody: { flex: 1, gap: 2 },
+  headerBody: { flex: 1, gap: 0 },
   title: { ...Type.title, color: c.text },
-  subtitle: { fontFamily: Fonts.sans, fontSize: 15, color: c.textMuted },
+  subtitle: { fontFamily: Fonts.sans, fontSize: 12.5, color: c.textMuted },
 }));
 
 /**
@@ -62,7 +62,7 @@ export function Screen({
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { gutter } = useLayout();
-  const bottom = (tabs ? BottomTabInset : insets.bottom) + 24;
+  const bottom = (tabs ? BottomTabInset : insets.bottom) + 20;
 
   const content = (
     <View style={[s.inner, { maxWidth, paddingHorizontal: gutter }, contentStyle]}>{children}</View>
@@ -123,7 +123,7 @@ export function ScreenHeader({
           hitSlop={8}
           style={({ pressed }) => [s.back, pressed && { backgroundColor: c.surfaceMuted }]}
           onPress={() => (onBack ? onBack() : router.canGoBack() ? router.back() : router.replace('/home'))}>
-          <Icon name="arrow-left" size={24} color={c.text} />
+          <Icon name="arrow-left" size={20} color={c.text} />
         </Pressable>
       ) : null}
       <View style={s.headerBody}>

@@ -1,18 +1,12 @@
 import {
-  Geist_400Regular,
-  Geist_500Medium,
-  Geist_600SemiBold,
-  Geist_700Bold,
-} from '@expo-google-fonts/geist';
-import {
-  GeistMono_400Regular,
-  GeistMono_500Medium,
-  GeistMono_600SemiBold,
-  GeistMono_700Bold,
-} from '@expo-google-fonts/geist-mono';
+  Montserrat_500Medium,
+  Montserrat_600SemiBold,
+  Montserrat_700Bold,
+  Montserrat_800ExtraBold,
+} from '@expo-google-fonts/montserrat';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -21,6 +15,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplashOverlay } from '@/common/components/animated-icon';
+import { Fonts } from '@/common/constants/theme';
 import { useLayout } from '@/common/hooks/use-layout';
 import { queryClient, queryPersister, wireQueryManagers } from '@/common/lib/query-client';
 import { ThemePreferenceProvider, useThemeContext } from '@/common/theme/theme-provider';
@@ -46,12 +41,11 @@ function OrientationLock() {
 }
 
 function ThemedStack() {
-  const { scheme, colors } = useThemeContext();
-  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const { colors } = useThemeContext();
   const navTheme = {
-    ...base,
+    ...DefaultTheme,
     colors: {
-      ...base.colors,
+      ...DefaultTheme.colors,
       primary: colors.primary,
       background: colors.background,
       card: colors.surface,
@@ -62,7 +56,7 @@ function ThemedStack() {
   };
   return (
     <ThemeProvider value={navTheme}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style="dark" />
       <AnimatedSplashOverlay />
       <OfflineSync />
       <PushRegistration />
@@ -73,7 +67,7 @@ function ThemedStack() {
           contentStyle: { backgroundColor: colors.background },
           headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: 'Geist_600SemiBold' },
+          headerTitleStyle: { fontFamily: Fonts.bold },
           animation: 'slide_from_right',
         }}>
         <Stack.Screen name="index" />
@@ -95,16 +89,12 @@ function ThemedStack() {
 
 export default function RootLayout() {
   // Sin esperar a las fuentes, Android mide el texto con la fuente del sistema y luego lo
-  // dibuja con Geist (más ancha): las etiquetas salen recortadas. El splash sigue visible mientras tanto.
+  // dibuja con Montserrat (más ancha): las etiquetas salen recortadas. El splash sigue visible mientras tanto.
   const [fontsLoaded, fontError] = useFonts({
-    Geist_400Regular,
-    Geist_500Medium,
-    Geist_600SemiBold,
-    Geist_700Bold,
-    GeistMono_400Regular,
-    GeistMono_500Medium,
-    GeistMono_600SemiBold,
-    GeistMono_700Bold,
+    Montserrat_500Medium,
+    Montserrat_600SemiBold,
+    Montserrat_700Bold,
+    Montserrat_800ExtraBold,
   });
 
   if (!fontsLoaded && !fontError) return null;

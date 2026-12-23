@@ -1,13 +1,30 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useStatusColors } from '@/common/hooks/use-status-colors';
-import { Spacing, type StatusColorKey } from '@/common/constants/theme';
+import { Fonts, C, Spacing, type StatusColorKey } from '@/common/constants/theme';
 import { getMotherCycleLabel, getMotherStyleKey } from '@/features/monitor/lib/cycle-utils';
 import type { AnimalRow, BarnDetail, BatchRow, PenRow } from '@/features/monitor/types';
 import { PEN_STATUS_LABELS } from '@/features/monitor/types';
+
+const LEGEND: [StatusColorKey, string][] = [
+  ['motherAlive', 'Sin ciclo'],
+  ['motherGestating', 'Gestando'],
+  ['motherLactating', 'Lactando'],
+  ['motherWeanReady', 'Destetar'],
+  ['motherOther', 'Baja'],
+  ['occupied', 'Ocupada'],
+  ['empty', 'Vacía'],
+  ['maintenance', 'Mantenimiento'],
+];
+
+function penStyleKey(pen: PenRow, mother: AnimalRow | null | undefined, batch: BatchRow | null | undefined, showMother: boolean, showBatch: boolean): StatusColorKey {
+  if (showMother && mother) return getMotherStyleKey(mother);
+  if (showBatch && batch) return 'occupied';
+  if (pen.status === 'maintenance') return 'maintenance';
+  return pen.status === 'occupied' ? 'occupied' : 'empty';
+}
 
 function PenCell({
   pen,
@@ -28,19 +45,7 @@ function PenCell({
 }) {
   const colors = useStatusColors();
 
-  let styleKey: StatusColorKey;
-  if (showMotherData && mother) {
-    styleKey = getMotherStyleKey(mother);
-  } else if (showBatchData && batch) {
-    styleKey = 'occupied';
-  } else if (pen.status === 'maintenance') {
-    styleKey = 'maintenance';
-  } else if (pen.status === 'occupied') {
-    styleKey = 'occupied';
-  } else {
-    styleKey = 'empty';
-  }
-  const tokens = colors[styleKey];
+  const tokens = colors[penStyleKey(pen, mother, batch, showMotherData, showBatchData)];
 
   return (
     <Pressable
@@ -89,11 +94,6 @@ function PenCell({
           </Text>
         )}
       </View>
-
-      {/* Position */}
-      <Text style={styles.penPos}>
-        F{pen.row}·C{pen.col}
-      </Text>
     </Pressable>
   );
 }
@@ -123,7 +123,6 @@ export function FloorPlan({
   showBatchData,
   cellWidth,
   onPenPress,
-  onShow3d,
 }: {
   barn: BarnDetail;
   penMotherMap: Map<string, AnimalRow>;
@@ -132,8 +131,6 @@ export function FloorPlan({
   showBatchData: boolean;
   cellWidth: number;
   onPenPress: (pen: PenRow) => void;
-  /** Abre este mismo galpón en la granja 3D. */
-  onShow3d: () => void;
 }) {
   const cols = barn.cols;
   const midRow = Math.ceil(barn.rows / 2);
@@ -162,9 +159,10 @@ export function FloorPlan({
       }).length
     : 0;
 
-  const rowLabelWidth = 24;
+  const present = new Set(barn.pens.map((p) => penStyleKey(p, penMotherMap.get(p.id), penBatchMap.get(p.id), showMotherData, showBatchData)));
+
   const gapWidth = Spacing.two;
-  const gridWidth = rowLabelWidth + gapWidth + cols * cellWidth + (cols - 1) * gapWidth;
+  const gridWidth = cols * cellWidth + (cols - 1) * gapWidth;
 
   return (
     <View style={styles.floorplanContainer}>
@@ -173,7 +171,7 @@ export function FloorPlan({
         <Text style={styles.statText}>
           <Text style={styles.statValue}>{occupied}</Text>/{total} ocupadas
         </Text>
-        {withMother !== null && (
+        {!!withMother && (
           <Text style={styles.statText}>
             <Text style={[styles.statValue, { color: colors.motherAlive.accent }]}>
               {withMother}
@@ -199,44 +197,18 @@ export function FloorPlan({
       {/* Legend */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.legendScroll}>
         <View style={styles.legendRow}>
-          {showMotherData && (
-            <>
-              <LegendDot color={colors.motherAlive.bg}     border={colors.motherAlive.border}     label="S/ciclo" />
-              <LegendDot color={colors.motherGestating.bg} border={colors.motherGestating.border} label="Gestando" />
-              <LegendDot color={colors.motherLactating.bg} border={colors.motherLactating.border} label="Lactando" />
-              <LegendDot color={colors.motherWeanReady.bg} border={colors.motherWeanReady.border} label="Destetar" />
-              <LegendDot color={colors.motherOther.bg}     border={colors.motherOther.border}     label="Baja" />
-            </>
-          )}
-          {showBatchData && (
-            <LegendDot color={colors.occupied.bg} border={colors.occupied.border} label="Con lote" />
-          )}
-          <LegendDot color={colors.empty.bg} border={colors.empty.border} label="Vacía" />
-          <LegendDot color={colors.maintenance.bg} border={colors.maintenance.border} label="Mant." />
+          {LEGEND.filter(([k]) => present.has(k)).map(([k, label]) => (
+            <LegendDot key={k} color={colors[k].bg} border={colors[k].border} label={label} />
+          ))}
         </View>
       </ScrollView>
 
-      <Button size="sm" variant="soft" icon="box" label="Ver en 3D" onPress={onShow3d} style={{ alignSelf: 'flex-start' }} />
-
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.gridScroll}>
         <View style={{ width: gridWidth, paddingBottom: Spacing.two }}>
-          {/* Column headers */}
-          <View style={[styles.colHeaderRow, { paddingLeft: rowLabelWidth + gapWidth }]}>
-            {Array.from({ length: cols }, (_, c) => (
-              <View key={c} style={{ width: cellWidth, marginLeft: c > 0 ? gapWidth : 0 }}>
-                <Text style={styles.headerLabel}>C{c + 1}</Text>
-              </View>
-            ))}
-          </View>
-
           {/* Rows */}
           {grid.map((rowPens, ri) => (
             <View key={ri}>
               <View style={styles.gridRow}>
-                {/* Row label */}
-                <Text style={[styles.headerLabel, { width: rowLabelWidth, textAlign: 'right', marginRight: gapWidth }]}>
-                  F{ri + 1}
-                </Text>
                 {/* Cells */}
                 {rowPens.map((pen, ci) =>
                   pen ? (
@@ -253,7 +225,7 @@ export function FloorPlan({
                   ) : (
                     <View
                       key={ci}
-                      style={[styles.penCellEmpty, { width: cellWidth, marginLeft: ci > 0 ? gapWidth : 0 }]}
+                      style={[styles.penCellEmpty, { width: cellWidth }]}
                     />
                   ),
                 )}
@@ -263,17 +235,11 @@ export function FloorPlan({
               {ri === midRow - 1 && barn.rows > 1 && (
                 <View style={styles.aisleRow}>
                   <View style={styles.aisleLine} />
-                  <Text style={styles.aisleLabel}>PASILLO</Text>
-                  <View style={styles.aisleLine} />
                 </View>
               )}
             </View>
           ))}
 
-          {/* Entrance */}
-          <View style={styles.entranceRow}>
-            <Text style={styles.entranceLabel}>▲ ENTRADA</Text>
-          </View>
         </View>
       </ScrollView>
     </View>
@@ -283,13 +249,11 @@ export function FloorPlan({
 const styles = StyleSheet.create({
   floorplanContainer: {
     gap: Spacing.two,
-    marginHorizontal: -Spacing.four,
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    backgroundColor: '#f8fafc',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#e2e8f0',
+    padding: 12,
+    backgroundColor: C.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: C.border,
   },
 
   // Stats
@@ -300,12 +264,12 @@ const styles = StyleSheet.create({
   },
   statText: {
     fontSize: 12,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
   statValue: {
-    fontFamily: 'GeistMono_700Bold',
-    color: '#0f172a',
+    fontFamily: Fonts.bold,
+    color: C.text,
     fontSize: 13,
   },
 
@@ -329,48 +293,37 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
 
   // Grid
   gridScroll: { flexGrow: 0 },
-  colHeaderRow: {
-    flexDirection: 'row',
-    marginBottom: 4,
-  },
-  headerLabel: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#94a3b8',
-    textAlign: 'center',
-  },
   gridRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    gap: Spacing.two,
     marginBottom: Spacing.two,
   },
 
   // Pen cell
   penCell: {
-    height: 80,
-    marginLeft: Spacing.two,
-    borderRadius: 8,
+    height: 66,
+    borderRadius: 10,
     borderWidth: 1,
-    padding: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
     justifyContent: 'space-between',
   },
   penCellEmpty: {
-    height: 80,
-    marginLeft: Spacing.two,
-    borderRadius: 8,
+    height: 66,
+    borderRadius: 10,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#e2e8f0',
+    borderColor: C.border,
   },
   penCode: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_600SemiBold',
+    fontSize: 11,
+    fontFamily: Fonts.semibold,
   },
   penContent: {
     flex: 1,
@@ -378,19 +331,20 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   penMainLabel: {
-    fontSize: 12,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#0f172a',
+    fontSize: 12.5,
+    lineHeight: 16,
+    fontFamily: Fonts.bold,
+    color: C.text,
   },
   penSubLabel: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#475569',
+    fontSize: 11,
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
   penEmptyLabel: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#94a3b8',
+    fontSize: 11,
+    fontFamily: Fonts.sans,
+    color: C.textSubtle,
   },
   penStatusDot: {
     width: 8,
@@ -399,15 +353,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   penCycleLabel: {
-    fontSize: 9,
-    fontFamily: 'GeistMono_600SemiBold',
-    letterSpacing: 0.2,
+    fontSize: 11,
+    fontFamily: Fonts.semibold,
+    letterSpacing: 0,
     marginTop: 1,
-  },
-  penPos: {
-    fontSize: 9,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#94a3b8',
   },
 
   // Aisle
@@ -416,31 +365,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     marginBottom: Spacing.two,
-    paddingLeft: 24 + Spacing.two,
   },
   aisleLine: {
     flex: 1,
     height: 1,
     borderTopWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#cbd5e1',
-  },
-  aisleLabel: {
-    fontSize: 9,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#94a3b8',
-    letterSpacing: 2,
+    borderColor: C.borderStrong,
   },
 
-  // Entrance
-  entranceRow: {
-    alignItems: 'center',
-    paddingTop: Spacing.two,
-  },
-  entranceLabel: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#94a3b8',
-    letterSpacing: 1.5,
-  },
 });

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import { isFeatureOn } from '@/features/auth';
 
 export type PlanInput = { applications: number; intervalDays: number; prescribedBy?: string };
@@ -42,15 +42,15 @@ export function useTreatmentPlan() {
               <View style={st.row}>
                 <View style={st.col}>
                   <Text style={st.label}>Aplicaciones</Text>
-                  <Input keyboardType="number-pad" value={applications} onChangeText={setApplications} editable={!submitting} className="font-mono" />
+                  <Input keyboardType="number-pad" value={applications} onChangeText={setApplications} editable={!submitting} />
                 </View>
                 <View style={st.col}>
                   <Text style={st.label}>Cada (días)</Text>
-                  <Input keyboardType="number-pad" value={intervalDays} onChangeText={setIntervalDays} editable={!submitting} className="font-mono" />
+                  <Input keyboardType="number-pad" value={intervalDays} onChangeText={setIntervalDays} editable={!submitting} />
                 </View>
               </View>
               <Text style={st.label}>Indicado por (opcional)</Text>
-              <Input value={prescribedBy} onChangeText={setPrescribedBy} placeholder="Veterinario" editable={!submitting} className="font-mono" />
+              <Input value={prescribedBy} onChangeText={setPrescribedBy} placeholder="Veterinario" editable={!submitting} />
               <Text style={st.hint}>
                 La cantidad de arriba es por aplicación ({unit}). Cada dosis queda como tarea, la primera para hoy, y se descuenta del almacén al completarla.
               </Text>
@@ -65,10 +65,10 @@ const st = StyleSheet.create({
   wrap: { gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   col: { flex: 1, minWidth: 120, gap: Spacing.one },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc' },
-  chipOn: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
-  chipText: { fontSize: 13, color: '#475569' },
-  chipTextOn: { color: '#ffffff' },
-  label: { fontSize: 12, fontFamily: 'GeistMono_600SemiBold', color: '#64748b', letterSpacing: 0.5 },
-  hint: { fontSize: 12, color: '#64748b', lineHeight: 18 },
+  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.background },
+  chipOn: { backgroundColor: C.primary, borderColor: C.primary },
+  chipText: { fontSize: 13, color: C.textMuted },
+  chipTextOn: { color: C.onPrimary },
+  label: { fontSize: 12, fontFamily: Fonts.semibold, color: C.textMuted, letterSpacing: 0 },
+  hint: { fontSize: 12, color: C.textMuted, lineHeight: 18 },
 });

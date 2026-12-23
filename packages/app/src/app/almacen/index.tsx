@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { Spacing } from '@/common/constants/theme';
+import { C, Fonts, Spacing } from '@/common/constants/theme';
 import { apiGet, apiPost, QueuedOfflineError } from '@/common/lib/api-client';
 import { useFarm } from '@/common/hooks/use-farm';
 import { ListItem, Section } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/chip';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/feedback';
 import { TextField } from '@/components/ui/fields';
+import { Text } from '@/components/ui/text';
 import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
@@ -42,6 +43,18 @@ const CATEGORY_LABELS: Record<Item['category'], string> = { MEDICINE: 'Medicamen
 const fmt = (n: number) => n.toLocaleString('es-BO', { maximumFractionDigits: 2 });
 
 /** Almacén en el celular: existencias, movimientos, transferencias por recibir y bolsas de alimento. Sin señal muestra la última copia y encola lo registrado. */
+/** Cantidad a la derecha de la fila: el número manda, la unidad acompaña. */
+function Amount({ value, unit, note, low }: { value: string; unit: string; note?: string; low?: boolean }) {
+  return (
+    <View style={{ alignItems: 'flex-end' }}>
+      <Text style={{ fontFamily: Fonts.bold, fontSize: 15, lineHeight: 19, color: low ? C.danger : C.text }}>
+        {value} <Text style={{ fontFamily: Fonts.medium, fontSize: 11.5, color: C.textMuted }}>{unit}</Text>
+      </Text>
+      {note ? <Text style={{ fontFamily: Fonts.medium, fontSize: 11, lineHeight: 14, color: low ? C.danger : C.textMuted }}>{note}</Text> : null}
+    </View>
+  );
+}
+
 export default function WarehouseScreen() {
   const { token, farmId } = useFarm();
   const [tab, setTab] = useState<Tab>('stock');
@@ -122,8 +135,8 @@ export default function WarehouseScreen() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'stock', label: 'Existencias', icon: 'package' },
-              { value: 'food', label: 'Alimento', icon: 'utensils' },
+              { value: 'stock', label: 'Existencias' },
+              { value: 'food', label: 'Alimento' },
             ]}
           />
         ) : null}
@@ -134,14 +147,12 @@ export default function WarehouseScreen() {
         ) : tab === 'stock' ? (
           <>
             {transfers.length > 0 ? (
-              <Section title="Transferencias por recibir">
+              <Section title="Transferencias por recibir" list>
                 {transfers.map((t, idx) => (
                   <ListItem
                     key={t.id}
                     first={idx === 0}
-                    icon="truck"
-                    tone="warning"
-                    title={`#${t.number} ${t.fromWarehouse.name} → ${t.toWarehouse.name}`}
+                    title={`${t.fromWarehouse.name} → ${t.toWarehouse.name}`}
                     subtitle={t.lines.map((l) => `${l.item.name}: ${fmt(l.quantity)} ${l.item.unit}`).join(' · ')}
                     right={<Button size="sm" variant="outline" label="Recibir" loading={receiving === t.id} onPress={() => void receive(t.id)} />}
                   />
@@ -152,19 +163,20 @@ export default function WarehouseScreen() {
             {filtered.length === 0 ? (
               <EmptyState icon="package" title="Sin insumos" message={q ? 'No hay coincidencias.' : 'Aún no hay insumos registrados.'} />
             ) : (
-              <Section title={`${filtered.length} insumos`}>
+              <Section title={`${filtered.length} insumos`} list>
                 {filtered.map((i, idx) => {
                   const low = i.minStock != null && i.stock <= i.minStock;
-                  const where = i.stocks.filter((s) => s.quantity !== 0).map((s) => `${s.warehouse.name}: ${fmt(s.quantity)}`).join(' · ');
+                  const places = i.stocks.filter((s) => s.quantity !== 0);
+                  const where = places.length === 1 ? places[0].warehouse.name : places.map((s) => `${s.warehouse.name} ${fmt(s.quantity)}`).join(' · ');
                   return (
                     <ListItem
                       key={i.id}
                       first={idx === 0}
                       onPress={canOperate ? () => setPicked(i) : undefined}
-                      icon={i.category === 'MEDICINE' ? 'syringe' : i.category === 'FOOD' ? 'utensils' : 'package'}
-                      tone={low ? 'danger' : 'neutral'}
-                      title={`${i.name} — ${fmt(i.stock)} ${i.unit}`}
-                      subtitle={[CATEGORY_LABELS[i.category], low ? `bajo el mínimo (${fmt(i.minStock!)})` : null, where || null].filter(Boolean).join(' · ')}
+                      chevron={false}
+                      title={i.name}
+                      subtitle={where || CATEGORY_LABELS[i.category]}
+                      right={<Amount value={fmt(i.stock)} unit={i.unit} note={low ? `mínimo ${fmt(i.minStock!)}` : undefined} low={low} />}
                     />
                   );
                 })}
@@ -174,19 +186,18 @@ export default function WarehouseScreen() {
         ) : (bags ?? []).length === 0 ? (
           <EmptyState icon="utensils" title="Sin bolsas abiertas o selladas" message="Las bolsas de alimento aparecen al registrar una compra o entrada." />
         ) : (
-          <Section title="Bolsas de alimento">
+          <Section title="Bolsas de alimento" list>
             {(bags ?? []).map((b, idx) => (
               <ListItem
                 key={b.bagId}
                 first={idx === 0}
-                icon="utensils"
-                tone={b.estimatedDaysRemaining != null && b.estimatedDaysRemaining <= 2 ? 'warning' : 'neutral'}
-                title={`#${b.bagNumber} ${b.item.name} — ${fmt(b.remainingKg ?? b.weightKg)} de ${fmt(b.weightKg)} kg`}
+                title={b.item.name}
+                right={<Amount value={fmt(b.remainingKg ?? b.weightKg)} unit="kg" note={`de ${fmt(b.weightKg)}`} low={b.estimatedDaysRemaining != null && b.estimatedDaysRemaining <= 2} />}
                 subtitle={[
-                  b.status === 'SEALED' ? 'Sellada' : 'Abierta',
+                  `Bolsa ${b.bagNumber}, ${b.status === 'SEALED' ? 'sellada' : 'abierta'}`,
                   b.warehouse?.name ?? null,
                   b.dailyConsumptionKg > 0 ? `${fmt(b.dailyConsumptionKg)} kg/día` : null,
-                  b.estimatedDaysRemaining != null ? `≈ ${b.estimatedDaysRemaining} días` : null,
+                  b.estimatedDaysRemaining != null ? `quedan ${b.estimatedDaysRemaining} días` : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}

@@ -1,19 +1,21 @@
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, type Href } from 'expo-router';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 
+import { C, Fonts, MaxReadableWidth, Radius, Spacing, Type } from '@/common/constants/theme';
+import { LogoMark } from '@/components/brand/logo-mark';
+import { Card, ListItem, Section } from '@/components/ui/card';
+import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Icon } from '@/common/components/icon';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/common/constants/theme';
-import { ROLE_LABELS, useActiveRole, useActiveRoleNames, useAuth } from '@/features/auth';
+import { canPerform, canSwitchFarm, hasModule, isFeatureOn, ROLE_LABELS, useActiveRole, useActiveRoleNames, useAuth } from '@/features/auth';
 import { getOfflineStatus } from '@/features/offline/lib/outbox';
+
+const go = (href: string) => () => router.push(href as Href);
 
 export default function MoreScreen() {
   const { user, signOut } = useAuth();
   const role = useActiveRole();
   const roleNames = useActiveRoleNames();
-  const insets = useSafeAreaInsets();
 
   async function signOutAsync(): Promise<void> {
     await signOut();
@@ -36,149 +38,52 @@ export default function MoreScreen() {
     ]);
   }
 
-  const farmLabel = user?.activeFarm?.name ?? user?.memberships?.[0]?.farmName;
+  const work = [
+    { title: 'Observación', sub: 'Enfermedad, muerte o conducta', href: '/observe', show: canPerform(role, 'record_observation') },
+    { title: 'Bioseguridad', sub: 'Visitas, limpieza y plagas', href: '/visitas', show: canPerform(role, 'record_visitor') && hasModule('biosecurity') },
+    { title: 'Ventas', sub: 'Pedidos y cobros', href: '/ventas', show: canPerform(role, 'view_sales') && hasModule('sales') },
+    { title: 'Almacén', sub: 'Existencias y movimientos', href: '/almacen', show: canPerform(role, 'view_warehouse') || canPerform(role, 'operate_warehouse') },
+    { title: 'Guía sanitaria', sub: 'Diagnóstico paso a paso', href: '/diagnostic', show: canPerform(role, 'apply_treatment') && isFeatureOn('diagnosis') },
+  ].filter((w) => w.show);
 
   return (
-    <ScrollView
-      style={s.scroll}
-      contentContainerStyle={[s.content, { paddingTop: insets.top + Spacing.four }]}>
-      <View style={s.inner}>
-        <View style={s.profileCard}>
-          <View style={s.avatar}>
-            <Text style={s.avatarText}>{(user?.firstName ?? '?').charAt(0).toUpperCase()}</Text>
-          </View>
-          <View style={s.profileInfo}>
-            <Text style={s.profileName}>
-              {user ? `${user.firstName} ${user.lastName}` : '—'}
-            </Text>
-            <Text style={s.profileEmail}>{user?.email}</Text>
-          </View>
+    <Screen maxWidth={MaxReadableWidth}>
+      <View style={s.profile}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.name} accessibilityRole="header">{user ? `${user.firstName} ${user.lastName}` : '—'}</Text>
+          <Text style={s.email} numberOfLines={1}>{user?.email}</Text>
+          <Text style={s.role}>{roleNames.length ? roleNames.join(', ') : role ? ROLE_LABELS[role] : 'Sin rol'}</Text>
         </View>
-
-        <View style={s.infoBlock}>
-          <View style={s.infoRow}>
-            <Text style={s.infoLabel}>{roleNames.length > 1 ? 'Roles' : 'Rol'}</Text>
-            <Text style={s.infoValue}>{roleNames.length ? roleNames.join(', ') : role ? ROLE_LABELS[role] : '—'}</Text>
-          </View>
-          <View style={s.infoRow}>
-            <Text style={s.infoLabel}>Granja activa</Text>
-            <Text style={s.infoValue}>{farmLabel ?? 'Sin granja asignada'}</Text>
-          </View>
-        </View>
-
-        <Pressable style={s.menuItem} onPress={() => router.push('/help')}>
-          <Icon name="help-circle" size={18} color="#475569" />
-          <Text style={s.menuItemText}>Ayuda y referencia</Text>
-          <Icon name="chevron-right" size={16} color="#94a3b8" />
-        </Pressable>
-
-        <Pressable style={s.menuItem} onPress={logout}>
-          <Icon name="log-out" size={18} color="#dc2626" />
-          <Text style={[s.menuItemText, { color: '#dc2626' }]}>Cerrar sesión</Text>
-        </Pressable>
-
-        <Text style={s.version}>Dehesa v{Constants.expoConfig?.version ?? '—'}</Text>
+        <LogoMark size={44} onDark />
       </View>
-    </ScrollView>
+
+      <View style={{ gap: Spacing.four }}>
+        {work.length ? (
+          <Section title="Registrar y consultar">
+            <Card padded={false}>
+              {work.map((w, i) => <ListItem key={w.href} first={i === 0} title={w.title} subtitle={w.sub} onPress={go(w.href)} />)}
+            </Card>
+          </Section>
+        ) : null}
+        <Section title="Cuenta">
+          <Card padded={false}>
+            <ListItem title="Granja activa" subtitle={user?.activeFarm?.name ?? user?.memberships?.[0]?.farmName ?? 'Sin granja asignada'} onPress={canSwitchFarm(user) ? go('/select-farm') : undefined} />
+            <ListItem first={false} title="Avisos" onPress={go('/avisos')} />
+            <ListItem first={false} title="Envíos pendientes" subtitle="Lo que registraste sin señal" onPress={go('/sync')} />
+            <ListItem first={false} title="Ayuda y referencia" onPress={go('/help')} />
+            <ListItem first={false} title="Cerrar sesión" danger chevron={false} onPress={logout} />
+          </Card>
+        </Section>
+        <Text style={s.version}>Dehesa {Constants.expoConfig?.version ?? ''}</Text>
+      </View>
+    </Screen>
   );
 }
 
 const s = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: BottomTabInset + Spacing.four,
-    alignItems: 'center',
-  },
-  inner: {
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    gap: Spacing.four,
-  },
-  profileCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    padding: Spacing.four,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#0f172a',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontFamily: 'GeistMono_700Bold',
-  },
-  profileInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  profileName: {
-    fontSize: 16,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#0f172a',
-  },
-  profileEmail: {
-    fontSize: 12,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
-  },
-  infoBlock: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    padding: Spacing.four,
-    gap: Spacing.two,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  infoLabel: {
-    fontSize: 13,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#64748b',
-  },
-  infoValue: {
-    fontSize: 13,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#0f172a',
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    padding: Spacing.four,
-  },
-  menuItemText: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#0f172a',
-  },
-  version: {
-    textAlign: 'center',
-    fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#94a3b8',
-    marginTop: Spacing.two,
-  },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: Spacing.three, marginBottom: Spacing.four, padding: 16, borderRadius: Radius.xl, backgroundColor: C.primary },
+  name: { ...Type.title, color: '#fff' },
+  email: { fontFamily: Fonts.sans, fontSize: 12.5, lineHeight: 17, color: '#fff' },
+  role: { fontFamily: Fonts.bold, fontSize: 12, lineHeight: 16, color: '#fff', marginTop: 6 },
+  version: { textAlign: 'center', fontFamily: Fonts.sans, fontSize: 11, lineHeight: 15, color: C.textMuted },
 });

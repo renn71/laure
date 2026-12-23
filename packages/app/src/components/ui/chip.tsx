@@ -12,38 +12,38 @@ import { toneColors, type Tone } from '@/components/ui/tone';
 
 const useStyles = makeStyles((c) => ({
   chip: {
-    minHeight: 44,
-    paddingHorizontal: 14,
+    minHeight: 34,
+    paddingHorizontal: 12,
     borderRadius: Radius.pill,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  chipText: { fontFamily: Fonts.semibold, fontSize: 15 },
+  chipText: { fontFamily: Fonts.semibold, fontSize: 12.5 },
   count: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    paddingHorizontal: 6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  countText: { fontFamily: Fonts.monoSemibold, fontSize: 12 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  scroll: { gap: 8, paddingRight: 8 },
+  countText: { fontFamily: Fonts.bold, fontSize: 11 },
+  dot: { width: 8, height: 8, borderRadius: 5 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  scroll: { gap: 6, paddingRight: 8 },
   segment: {
     flexDirection: 'row',
     backgroundColor: c.surfaceMuted,
     borderRadius: Radius.md,
-    padding: 4,
-    gap: 4,
+    padding: 3,
+    gap: 2,
   },
   segmentItem: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: Radius.sm + 2,
+    minHeight: 32,
+    borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -58,18 +58,18 @@ const useStyles = makeStyles((c) => ({
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
-  segmentText: { fontFamily: Fonts.semibold, fontSize: 14, color: c.textMuted },
-  segmentTextActive: { color: c.text },
+  segmentText: { fontFamily: Fonts.semibold, fontSize: 12.5, color: c.textMuted },
+  segmentTextActive: { color: c.primary, fontFamily: Fonts.bold },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     borderRadius: Radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
-  pillText: { fontFamily: Fonts.semibold, fontSize: 13 },
+  pillText: { fontFamily: Fonts.bold, fontSize: 11, lineHeight: 15 },
 }));
 
 function tick() {
@@ -102,6 +102,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected, disabled: !!disabled }}
       disabled={disabled}
+      hitSlop={{ top: 5, bottom: 5 }}
       onPress={() => {
         tick();
         onPress?.();
@@ -110,12 +111,12 @@ export function Chip({
         s.chip,
         {
           backgroundColor: selected ? c.primary : pressed ? c.surfacePressed : c.surface,
-          borderColor: selected ? c.primary : c.borderStrong,
+          borderColor: selected ? c.primary : c.border,
           opacity: disabled ? 0.45 : 1,
         },
       ]}>
       {color ? <View style={[s.dot, { backgroundColor: color, borderWidth: selected ? 1.5 : 0, borderColor: c.onPrimary }]} /> : null}
-      {icon ? <Icon name={icon} size={18} color={fg} /> : null}
+      {icon ? <Icon name={icon} size={15} color={fg} /> : null}
       <Text style={[s.chipText, { color: fg }]} numberOfLines={1}>
         {label}
       </Text>
@@ -204,7 +205,7 @@ export function SegmentedControl<T extends string>({
               onChange(o.value);
             }}
             style={[s.segmentItem, active && s.segmentActive]}>
-            {o.icon ? <Icon name={o.icon} size={16} color={active ? c.primary : c.textMuted} /> : null}
+            {o.icon ? <Icon name={o.icon} size={14} color={active ? c.primary : c.textMuted} /> : null}
             <Text style={[s.segmentText, active && s.segmentTextActive]} numberOfLines={1}>
               {o.label}
             </Text>
@@ -235,7 +236,7 @@ export function StatusPill({
   const t = color ?? toneColors(c, tone);
   return (
     <View style={[s.pill, { backgroundColor: t.bg }, style]}>
-      {icon ? <Icon name={icon} size={14} color={t.fg} /> : null}
+      {icon ? <Icon name={icon} size={12} color={t.fg} /> : null}
       <Text style={[s.pillText, { color: t.fg }]} numberOfLines={1}>
         {label}
       </Text>

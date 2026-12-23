@@ -440,6 +440,12 @@ export class FarmWorld {
     mesh.userData.y = r.at;
   }
 
+  /** Sigue donde iba la granja anterior al llegar datos nuevos: techos abiertos y reloj, sin saltos. */
+  resumeFrom(prev: FarmWorld) {
+    this.time = prev.time;
+    for (const [id, b] of this.barns) b.open = prev.barns.get(id)?.open ?? 0;
+  }
+
   update(dt: number) {
     const moving = !this.opts.still;
     if (moving || this.time === 0) {

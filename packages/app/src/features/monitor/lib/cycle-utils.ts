@@ -22,13 +22,13 @@ export function getMotherCycleLabel(mother: AnimalRow): string | null {
   if (cycle.status === 'GESTATING') {
     if (cycle.expectedFarrowDate) {
       const days = Math.ceil((new Date(cycle.expectedFarrowDate).getTime() - Date.now()) / 86400000);
-      return days > 0 ? `~${days}d` : 'parto!';
+      return days > 0 ? `En ${days} d` : 'Parto hoy';
     }
-    return 'gest.';
+    return 'Gestando';
   }
   if (cycle.status === 'LACTATING' && cycle.actualFarrowDate) {
     const days = Math.floor((Date.now() - new Date(cycle.actualFarrowDate).getTime()) / 86400000);
-    return days >= 21 ? 'DESTETAR' : `lact.${days}d`;
+    return days >= 21 ? 'Destetar' : `Lact. ${days} d`;
   }
   return null;
 }

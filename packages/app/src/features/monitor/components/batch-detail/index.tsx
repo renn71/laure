@@ -1,21 +1,22 @@
 import { isFeatureOn } from '@/features/auth';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
-import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { useKeyboardHeight } from '@/common/hooks/use-keyboard-open';
+import { C, Spacing } from '@/common/constants/theme';
 import { canPerform, useActiveRole } from '@/features/auth';
 import type { BatchRow, PenRow } from '../../types';
 import { FoodTab } from './food-tab';
 import {
   BatchWeightForm, CloseBatchForm, FoodForm, MortalityForm, MoveBatchForm, ObservationForm, SplitBatchForm, TreatmentForm,
 } from './forms';
-import { Divider, ErrorBanner, s, SuccessBanner, TabBar, type ActiveTab } from './shared';
+import { BackToDetail, Badge, DetailHeader, DetailTabs, SectionTitle, ErrorBanner, s, SuccessBanner, type ActiveTab } from './shared';
 import { SummaryTab } from './summary-tab';
 import { useBatchDetail } from './use-batch-detail';
 import { WeightsTab } from './weights-tab';
+
+const TABS: { value: ActiveTab; label: string }[] = [{ value: 'resumen', label: 'Resumen' }, { value: 'pesos', label: 'Pesos' }, { value: 'alimento', label: 'Alimento' }];
 
 export function BatchDetail({
   batch: basic,
@@ -37,6 +38,7 @@ export function BatchDetail({
   onActionEnd: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
+  const keyboard = useKeyboardHeight();
   const role = useActiveRole();
   const permissions = {
     weight: canPerform(role, 'record_weight'),
@@ -58,23 +60,21 @@ export function BatchDetail({
   const currentQty = batch?.currentQuantity ?? basic.currentQuantity;
 
   return (
-    <BottomSheetScrollView contentContainerStyle={s.scroll}>
-      <View style={s.header}>
-        <View style={s.badge}>
-          <Text style={s.badgeText}>Lote activo</Text>
-        </View>
-        <Text style={s.title}>{basic.code}</Text>
-        <Text style={s.subtitle}>Jaula: {pen.code} · F{pen.row} C{pen.col}</Text>
-      </View>
+    <BottomSheetScrollView contentContainerStyle={[s.scroll, keyboard > 0 && { paddingBottom: keyboard + 24 }]} keyboardShouldPersistTaps="handled">
+      <DetailHeader
+        title={basic.code}
+        subtitle={`Jaula ${pen.code} · fila ${pen.row}, columna ${pen.col}`}
+        badge={<Badge label="Lote activo" bg={C.primarySoft} text={C.primary} />}
+      />
 
       {successMsg && <SuccessBanner msg={successMsg} />}
       {errorMsg && <ErrorBanner msg={errorMsg} />}
 
       {loading ? (
-        <ActivityIndicator size="large" color="#94a3b8" style={{ marginVertical: Spacing.five }} />
+        <ActivityIndicator size="large" color={C.textSubtle} style={{ marginVertical: Spacing.five }} />
       ) : activeAction.kind === 'none' ? (
         <>
-          <TabBar active={activeTab} onChange={setActiveTab} />
+          <DetailTabs<ActiveTab> active={activeTab} onChange={setActiveTab} tabs={TABS} />
 
           {activeTab === 'resumen' && (
             <SummaryTab batch={batch} basic={basic} todayFood={todayFood} onAction={activateAction} permissions={permissions} />
@@ -82,7 +82,7 @@ export function BatchDetail({
 
           {activeTab === 'pesos' && (
             <>
-              <Divider title="HISTORIAL DE PESOS" />
+              <SectionTitle title="Historial de pesos" />
               <WeightsTab weights={weights} />
             </>
           )}
@@ -93,14 +93,7 @@ export function BatchDetail({
         </>
       ) : (
         <>
-          <Pressable style={s.formBackBtn} onPress={goBackToMain} disabled={submitting}>
-            <SymbolView
-              name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' } as SymbolViewProps['name']}
-              size={16}
-              tintColor="#0f172a"
-            />
-            <Text style={s.formBackText}>Volver</Text>
-          </Pressable>
+          <BackToDetail onPress={goBackToMain} disabled={submitting} />
 
           {activeAction.kind === 'weight' ? (
             <BatchWeightForm submitting={submitting} onSave={handleWeight} onCancel={deactivateAction} />

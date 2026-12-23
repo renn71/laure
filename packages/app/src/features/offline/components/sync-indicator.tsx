@@ -1,5 +1,4 @@
 import { router, type Href } from 'expo-router';
-import { View } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 
 import { Icon } from '@/common/components/icon';
@@ -13,6 +12,7 @@ export function SyncIndicator({ compact }: { compact?: boolean }) {
   const c = useTheme();
   const { offline, pending, failed } = useOfflineStatus();
   const state = failed.length > 0 ? 'failed' : offline ? 'offline' : pending > 0 ? 'pending' : 'online';
+  if (compact && state === 'online') return null; // con señal y todo enviado no hay nada que avisar
   const conf = {
     online: { fg: c.success, bg: c.successSoft, icon: 'check-circle' as const, label: 'En línea' },
     pending: { fg: c.info, bg: c.infoSoft, icon: 'cloud-upload' as const, label: `${pending} por enviar` },
@@ -35,17 +35,13 @@ export function SyncIndicator({ compact }: { compact?: boolean }) {
         alignItems: 'center',
         gap: 6,
         paddingHorizontal: compact ? 10 : 12,
-        minHeight: 36,
+        minHeight: 30,
         borderRadius: Radius.pill,
         backgroundColor: conf.bg,
         opacity: pressed ? 0.75 : 1,
       })}>
-      <Icon name={conf.icon} size={16} color={conf.fg} />
-      {!compact || state !== 'online' ? (
-        <Text style={{ fontFamily: Fonts.semibold, fontSize: 13, color: conf.fg }}>{conf.label}</Text>
-      ) : (
-        <View />
-      )}
+      <Icon name={conf.icon} size={14} color={conf.fg} />
+      <Text style={{ fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16, color: conf.fg }}>{conf.label}</Text>
     </Pressable>
   );
 }

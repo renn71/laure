@@ -4,7 +4,8 @@ import { Text } from '@/components/ui/text';
 import type { BatchRow, FoodConsumptionRecord, FullBatchRow } from '../../types';
 import { BATCH_ORIGIN_LABELS, BATCH_WEIGHT_TIER_LABELS } from '../../types';
 import type { ActiveAction } from './use-batch-detail';
-import { ActionButton, Divider, fmt, formatDate, InfoRow, s } from './shared';
+import { ActionButton, SectionTitle, fmt, formatDate, InfoRow, s } from './shared';
+import { C } from '@/common/constants/theme';
 
 export type SummaryTabPermissions = {
   weight: boolean;
@@ -47,15 +48,15 @@ export function SummaryTab({
           <Text style={s.statCardSub}>kg</Text>
         </View>
         {mortality != null && mortality > 0 && (
-          <View style={[s.statCard, { borderColor: '#fda4af' }]}>
+          <View style={[s.statCard, { borderColor: '#F9B4BB' }]}>
             <Text style={s.statCardLabel}>Bajas</Text>
-            <Text style={[s.statCardValue, { color: '#dc2626' }]}>{mortality}</Text>
+            <Text style={[s.statCardValue, { color: C.danger }]}>{mortality}</Text>
             <Text style={s.statCardSub}>{mortalityPct?.toFixed(1)}%</Text>
           </View>
         )}
       </View>
 
-      <Divider title="INFORMACIÓN" />
+      <SectionTitle title="Datos" />
       <View style={s.block}>
         {batch?.origin && <InfoRow label="Origen" value={BATCH_ORIGIN_LABELS[batch.origin] ?? batch.origin} />}
         {batch?.weightTier && (
@@ -84,7 +85,7 @@ export function SummaryTab({
         });
         return (
           <>
-            <Divider title="ALIMENTO HOY" />
+            <SectionTitle title="Alimento de hoy" />
             <View style={s.block}>
               <InfoRow label="Total" value={`${totalKg.toFixed(1)} kg`} />
               <InfoRow label="Veces" value={String(todayFood.length)} />
@@ -94,53 +95,45 @@ export function SummaryTab({
         );
       })()}
 
-      <Divider title="ACCIONES" />
+      <SectionTitle title="Registrar" />
       <View style={s.actionGrid}>
         <ActionButton
-          symbol={{ ios: 'scalemass.fill', android: 'monitor_weight', web: 'monitor_weight' }}
-          accent="#dbeafe" tint="#2563eb" label="Peso"
+          icon="scale" label="Peso"
           onPress={() => onAction('weight')}
           disabled={!permissions.weight}
         />
         <ActionButton
-          symbol={{ ios: 'leaf.fill', android: 'grass', web: 'grass' }}
-          accent="#dcfce7" tint="#16a34a" label="Alimento"
+          icon="utensils" label="Alimento"
           onPress={() => onAction('food')}
           disabled={!permissions.food}
         />
         <ActionButton
-          symbol={{ ios: 'syringe.fill', android: 'vaccines', web: 'vaccines' }}
-          accent="#f3e8ff" tint="#9333ea" label="Tratamiento"
+          icon="syringe" label="Tratamiento"
           onPress={() => onAction('treatment')}
           disabled={!permissions.treatment}
         />
         <ActionButton
-          symbol={{ ios: 'note.text', android: 'description', web: 'description' }}
-          accent="#fef9c3" tint="#b45309" label="Observación"
+          icon="eye" label="Observación"
           onPress={() => onAction('observation')}
           disabled={!permissions.observation}
         />
         <ActionButton
-          symbol={{ ios: 'arrow.right.square.fill', android: 'swap_horiz', web: 'swap_horiz' }}
-          accent="#e0f2fe" tint="#0284c7" label="Mover lote"
+          icon="arrow-right-left" label="Mover lote"
           onPress={() => onAction('move')}
           disabled={!permissions.move}
         />
         <ActionButton
-          symbol={{ ios: 'square.split.2x1.fill', android: 'call_split', web: 'call_split' }}
-          accent="#ecfccb" tint="#4d7c0f" label="Dividir lote"
+          icon="split" label="Dividir lote"
           onPress={() => onAction('split')}
           disabled={!permissions.move}
         />
         <ActionButton
-          symbol={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }}
-          accent="#fee2e2" tint="#dc2626" label="Bajas" danger
+          icon="trending-down" label="Bajas" danger
           onPress={() => onAction('baja')}
           disabled={!permissions.baja}
         />
         <ActionButton
-          symbol={{ ios: 'xmark.bin.fill', android: 'inventory_2', web: 'inventory_2' }}
-          accent="#f1f5f9" tint="#475569" label="Cerrar lote" danger
+          icon="package-check" label="Cerrar lote" danger
           onPress={() => onAction('close')}
           disabled={!permissions.close}
         />

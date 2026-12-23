@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { C, Spacing } from '@/common/constants/theme';
 import type { AnimalWeightRecord } from '../../types';
 import { fmt, formatDate, s } from './shared';
 
@@ -37,7 +37,7 @@ export function WeightsTab({ weights }: { weights: AnimalWeightRecord[] }) {
         {totalGain != null && (
           <View style={[s.weightStatCard, { flex: 1 }]}>
             <Text style={s.weightStatLabel}>Variación</Text>
-            <Text style={[s.weightStatValue, { color: totalGain >= 0 ? '#16a34a' : '#dc2626' }]}>
+            <Text style={[s.weightStatValue, { color: totalGain >= 0 ? C.success : C.danger }]}>
               {totalGain >= 0 ? '+' : ''}{totalGain.toFixed(1)} kg
             </Text>
           </View>

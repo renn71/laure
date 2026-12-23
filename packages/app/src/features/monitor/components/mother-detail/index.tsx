@@ -1,21 +1,19 @@
 import { isFeatureOn } from '@/features/auth';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
-import { ActivityIndicator, LogBox, Pressable, View } from 'react-native';
+import { ActivityIndicator, LogBox, View } from 'react-native';
 
-import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { useKeyboardHeight } from '@/common/hooks/use-keyboard-open';
+import { C, Spacing } from '@/common/constants/theme';
 import { canPerform, useActiveRole } from '@/features/auth';
 import type { AnimalRow, PenRow } from '../../types';
-import { ANIMAL_STATUS_LABELS } from '../../types';
 import { CyclesTab } from './cycles-tab';
 import { FoodTab } from './food-tab';
 import {
   BajaForm, DesteteForm, FoodForm, FosterForm, LossForm, PigletDeathForm, MoveForm, NewCycleForm, ObservationForm, PregnancyCheckForm,
   PartoForm, ServiceForm, TreatmentForm, WeightForm,
 } from './forms';
-import { Divider, ErrorBanner, s, StatusBadge, SuccessBanner, TabBar, type ActiveTab } from './shared';
+import { BackToDetail, DetailHeader, DetailTabs, SectionTitle, ErrorBanner, s, StatusBadge, SuccessBanner, type ActiveTab } from './shared';
 import { SummaryTab } from './summary-tab';
 import { useMotherDetail } from './use-mother-detail';
 import { WeightsTab } from './weights-tab';
@@ -25,6 +23,8 @@ LogBox.ignoreLogs([
   "Couldn't find the scrollable node handle id",
   'SafeAreaView has been deprecated',
 ]);
+
+const TABS: { value: ActiveTab; label: string }[] = [{ value: 'resumen', label: 'Resumen' }, { value: 'ciclos', label: 'Ciclos' }, { value: 'pesos', label: 'Pesos' }, { value: 'alimento', label: 'Alimento' }];
 
 export function MotherDetail({
   animal: basic,
@@ -46,6 +46,7 @@ export function MotherDetail({
   onActionEnd: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
+  const keyboard = useKeyboardHeight();
   const role = useActiveRole();
   const permissions = {
     weight: canPerform(role, 'record_weight'),
@@ -67,21 +68,21 @@ export function MotherDetail({
   const animalStatus = animal?.status ?? basic.status;
 
   return (
-    <BottomSheetScrollView contentContainerStyle={s.scroll}>
-      <View style={s.header}>
-        <StatusBadge status={animalStatus} label={ANIMAL_STATUS_LABELS[animalStatus]} />
-        <Text style={s.title}>{basic.earTag}</Text>
-        <Text style={s.subtitle}>Jaula: {pen.code} · F{pen.row} C{pen.col}</Text>
-      </View>
+    <BottomSheetScrollView contentContainerStyle={[s.scroll, keyboard > 0 && { paddingBottom: keyboard + 24 }]} keyboardShouldPersistTaps="handled">
+      <DetailHeader
+        title={basic.earTag}
+        subtitle={`Jaula ${pen.code} · fila ${pen.row}, columna ${pen.col}`}
+        badge={<StatusBadge status={animalStatus} />}
+      />
 
       {successMsg && <SuccessBanner msg={successMsg} />}
       {errorMsg && <ErrorBanner msg={errorMsg} />}
 
       {loading ? (
-        <ActivityIndicator size="large" color="#94a3b8" style={{ marginVertical: Spacing.five }} />
+        <ActivityIndicator size="large" color={C.textSubtle} style={{ marginVertical: Spacing.five }} />
       ) : activeAction.kind === 'none' ? (
         <>
-          <TabBar active={activeTab} onChange={setActiveTab} />
+          <DetailTabs<ActiveTab> active={activeTab} onChange={setActiveTab} tabs={TABS} />
 
           {activeTab === 'resumen' && (
             <SummaryTab
@@ -98,14 +99,14 @@ export function MotherDetail({
 
           {activeTab === 'ciclos' && (
             <>
-              <Divider title="CICLOS REPRODUCTIVOS" />
+              <SectionTitle title="Ciclos" />
               <CyclesTab token={token} farmId={farmId} animalId={basic.id} />
             </>
           )}
 
           {activeTab === 'pesos' && (
             <>
-              <Divider title="HISTORIAL DE PESOS" />
+              <SectionTitle title="Historial de pesos" />
               <WeightsTab weights={weights} />
             </>
           )}
@@ -122,10 +123,7 @@ export function MotherDetail({
         </>
       ) : (
         <>
-          <Pressable style={s.formBackBtn} onPress={goBackToMain} disabled={submitting}>
-            <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' } as SymbolViewProps['name']} size={16} tintColor="#0f172a" />
-            <Text style={s.formBackText}>Volver</Text>
-          </Pressable>
+          <BackToDetail onPress={goBackToMain} disabled={submitting} />
 
           {activeAction.kind === 'weight' ? (
             <WeightForm submitting={submitting} onSave={handleWeight} onCancel={deactivateAction} />

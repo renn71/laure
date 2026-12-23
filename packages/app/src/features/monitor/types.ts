@@ -312,6 +312,7 @@ export type BoarRow = {
   earTag: string;
   breed: string | null;
   status: AnimalStatus;
+  penId?: string | null;
 };
 
 // ── Alertas ───────────────────────────────────────────────────────────────────

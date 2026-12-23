@@ -18,10 +18,19 @@ const PEN_LABEL_DP = 46;
 const LABEL_W = 180;
 const LABEL_H = 64;
 
+/** Dónde quedó la cámara. Vive fuera del lienzo: Android lo destruye cada vez que se sale de la pantalla. */
+export type CameraMemory = {
+  orbit: Orbit | null;
+  /** Qué estaba encuadrando; si al volver es lo mismo, la cámara no se mueve. */
+  frame: string | null;
+};
+
 export type SceneLabel = {
   key: string;
   itemId?: string;
   penId?: string;
+  /** Tocar la etiqueta elige el elemento. */
+  tap?: boolean;
   /** Se muestra aunque la jaula se vea chica (elegida). */
   pinned?: boolean;
   node: ReactNode;
@@ -40,6 +49,7 @@ type Props = {
   insets: { top: number; bottom: number };
   labels: SceneLabel[];
   onPick: (p: Pick | null) => void;
+  memory: CameraMemory;
   onError: () => void;
 };
 
@@ -71,33 +81,66 @@ function fakeCanvas(gl: ExpoWebGLRenderingContext) {
 
 type Size = { width: number; height: number };
 
-function buildGestures(engine: RefObject<Engine | null>, latest: RefObject<Props>, size: RefObject<Size>) {
+/** Punto del piso bajo un punto de la pantalla (null si apunta al cielo). */
+function groundAt(e: Engine, x: number, y: number, size: Size): THREE.Vector3 | null {
+  orbitPosition(e.orbit, e.camera.position);
+  e.camera.lookAt(e.orbit.target);
+  e.camera.updateMatrixWorld();
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((x / size.width) * 2 - 1, 1 - (y / size.height) * 2), e.camera);
+  return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+}
+
+function buildGestures(engine: RefObject<Engine | null>, latest: RefObject<Props>, size: RefObject<Size>, spots: SharedValue<number[]>) {
+  /** Dedos del último evento y si en este toque hubo dos: al soltar uno, el otro no debe girar la granja. */
+  let fingers = 0;
+  let multi = false;
+  let multiAt = 0;
+  const limit = (o: Orbit) => {
+    const p = latest.current.plan;
+    o.target.x = THREE.MathUtils.clamp(o.target.x, -p.width * 0.7, p.width * 0.7);
+    o.target.z = THREE.MathUtils.clamp(o.target.z, -p.height * 0.7, p.height * 0.7);
+  };
   const touch = () => {
     const e = engine.current;
     if (e) { e.goal = null; e.touched = performance.now(); }
     return e;
   };
-  const zoomBy = (k: number) => {
+  /** Acerca hacia donde están los dedos, como un mapa. */
+  const zoomBy = (k: number, x: number, y: number) => {
     const e = touch();
+    if (!e || !Number.isFinite(k) || k <= 0) return;
     const p = latest.current.plan;
-    if (e) e.orbit.distance = THREE.MathUtils.clamp(e.orbit.distance / k, 5, Math.max(p.width, p.height, 30) * 4);
+    const before = groundAt(e, x, y, size.current);
+    e.orbit.distance = THREE.MathUtils.clamp(e.orbit.distance / k, 5, Math.max(p.width, p.height, 30) * 4);
+    const after = before && groundAt(e, x, y, size.current);
+    if (before && after && before.distanceTo(after) < e.orbit.distance) {
+      e.orbit.target.x += before.x - after.x;
+      e.orbit.target.z += before.z - after.z;
+      limit(e.orbit);
+    }
   };
   const pan = Gesture.Pan()
     .runOnJS(true)
     .minDistance(6)
     .averageTouches(true)
+    .onBegin(() => { fingers = 0; multi = false; })
     .onChange((g) => {
       const e = touch();
       if (!e) return;
       const o = e.orbit;
+      const changed = fingers !== g.numberOfPointers;
+      fingers = g.numberOfPointers;
+      if (fingers >= 2) { multi = true; multiAt = performance.now(); }
+      if (changed) return; // al poner o quitar un dedo el punto medio salta: ese cuadro no cuenta
       if (g.numberOfPointers >= 2) {
         const m = (2 * o.distance * Math.tan((FOV * Math.PI) / 360)) / size.current.height;
         const s = Math.sin(o.azimuth);
         const c = Math.cos(o.azimuth);
-        const p = latest.current.plan;
-        o.target.x = THREE.MathUtils.clamp(o.target.x - (g.changeX * c + g.changeY * s) * m, -p.width * 0.7, p.width * 0.7);
-        o.target.z = THREE.MathUtils.clamp(o.target.z - (-g.changeX * s + g.changeY * c) * m, -p.height * 0.7, p.height * 0.7);
-      } else {
+        o.target.x -= (g.changeX * c + g.changeY * s) * m;
+        o.target.z -= (-g.changeX * s + g.changeY * c) * m;
+        limit(o);
+      } else if (!multi) {
         o.azimuth -= g.changeX * 0.007;
         o.polar = THREE.MathUtils.clamp(o.polar - g.changeY * 0.005, 0.05, MAX_POLAR);
       }
@@ -106,13 +149,18 @@ function buildGestures(engine: RefObject<Engine | null>, latest: RefObject<Props
   const pinch = Gesture.Pinch()
     .runOnJS(true)
     .onStart(() => { lastScale = 1; })
-    .onUpdate((g) => { zoomBy(g.scale / lastScale); lastScale = g.scale; });
+    .onUpdate((g) => { multiAt = performance.now(); zoomBy(g.scale / lastScale, g.focalX, g.focalY); lastScale = g.scale; });
   const tap = Gesture.Tap()
     .runOnJS(true)
     .maxDistance(12)
+    .maxDuration(300)
     .onEnd((g, ok) => {
       const e = engine.current;
-      if (!ok || !e?.world) return;
+      if (!ok || !e?.world || performance.now() - multiAt < 400) return; // soltar un pellizco no es tocar
+      // Primero las etiquetas de los galpones, que flotan por encima de la escena.
+      const s = spots.value;
+      const tag = latest.current.labels.findIndex((l, i) => l.itemId && l.tap && s[i * 3 + 2] === 1 && Math.abs(g.x - s[i * 3]) < 54 && g.y > s[i * 3 + 1] - 46 && g.y < s[i * 3 + 1] + 6);
+      if (tag >= 0) return latest.current.onPick({ itemId: latest.current.labels[tag].itemId!, penId: null });
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((g.x / size.current.width) * 2 - 1, 1 - (g.y / size.current.height) * 2), e.camera);
       latest.current.onPick(e.world.pick(ray.ray));
@@ -122,10 +170,12 @@ function buildGestures(engine: RefObject<Engine | null>, latest: RefObject<Props
 
 /** Lienzo 3D con gestos: arrastrar gira, pellizcar acerca, dos dedos mueven, tocar elige. */
 export function FarmCanvas(props: Props) {
-  const { plan, interiors, view, night, focusId, focusPenId, reframe, insets, labels } = props;
+  const { plan, interiors, view, night, focusId, focusPenId, reframe, insets, labels, memory } = props;
   const still = useReducedMotion();
   const engine = useRef<Engine | null>(null);
-  const [ready, setReady] = useState(false);
+  /** Sube cada vez que Android entrega un lienzo nuevo (primera vez y al volver a la pantalla). */
+  const [context, setContext] = useState(0);
+  const ready = context > 0;
   const size = useRef({ width: 1, height: 1 });
   const latest = useRef(props);
   useEffect(() => { latest.current = props; });
@@ -140,11 +190,16 @@ export function FarmCanvas(props: Props) {
       renderer.setSize(gl.drawingBufferWidth, gl.drawingBufferHeight, false);
       renderer.debug.checkShaderErrors = false; // expo-gl no implementa los registros del compilador
       const camera = new THREE.PerspectiveCamera(FOV, gl.drawingBufferWidth / gl.drawingBufferHeight, 1, 3000);
+      const old = engine.current;
+      if (old?.world) {
+        // El lienzo anterior ya no existe: soltar lo suyo no debe impedir armar el nuevo.
+        try { old.world.dispose(); old.renderer.dispose(); } catch { /* contexto perdido */ }
+      }
       engine.current = {
         gl, renderer, camera, scene: new THREE.Scene(), world: null, goal: null, touched: 0,
-        orbit: { target: new THREE.Vector3(), azimuth: ANGLES[0] + 0.6, polar: POLAR * 0.7, distance: 0 },
+        orbit: latest.current.memory.orbit ?? { target: new THREE.Vector3(), azimuth: ANGLES[0] + 0.6, polar: POLAR * 0.7, distance: 0 },
       };
-      setReady(true);
+      setContext((n) => n + 1);
     } catch {
       latest.current.onError();
     }
@@ -156,7 +211,7 @@ export function FarmCanvas(props: Props) {
     if (!ready || !e) return;
     const next = new FarmWorld(plan, interiors, { night, quality: 'low', shadows: false, still });
     if (e.world) {
-      for (const [id, b] of next.barns) b.open = e.world.barns.get(id)?.open ?? 0;
+      next.resumeFrom(e.world);
       e.scene.remove(e.world.root);
       e.world.dispose();
     }
@@ -165,14 +220,17 @@ export function FarmCanvas(props: Props) {
     e.scene.add(next.root);
     e.world = next;
     next.setView(latest.current.view);
-  }, [ready, plan, interiors, night, still]);
+  }, [ready, context, plan, interiors, night, still]);
 
-  useEffect(() => { engine.current?.world?.setView(view); }, [ready, view]);
+  useEffect(() => { engine.current?.world?.setView(view); }, [ready, context, view]);
 
-  // Encuadre
+  // Encuadre: solo al elegir otra cosa o pedirlo. Que lleguen datos nuevos no mueve la cámara.
+  const frameKey = [focusId, focusPenId, reframe, insets.top, insets.bottom].join('|');
   useEffect(() => {
     const e = engine.current;
     if (!ready || !e?.world) return;
+    if (memory.orbit && memory.frame === frameKey) return;
+    memory.frame = frameKey;
     const { width, height } = size.current;
     const free = Math.max(0.35, 1 - (insets.top + insets.bottom) / height);
     const box = e.world.bounds(focusId, focusPenId);
@@ -185,12 +243,13 @@ export function FarmCanvas(props: Props) {
     best.target.x -= Math.sin(best.azimuth) * shift;
     best.target.z -= Math.cos(best.azimuth) * shift;
     if (!e.orbit.distance) {
-      e.orbit = still ? best : { ...best, target: best.target.clone(), azimuth: best.azimuth + 0.6, polar: best.polar * 0.7, distance: best.distance * 1.7 };
+      e.orbit = still ? { ...best, target: best.target.clone() } : { ...best, target: best.target.clone(), azimuth: best.azimuth + 0.6, polar: best.polar * 0.7, distance: best.distance * 1.7 };
     }
     // Girar por el lado corto
     e.orbit.azimuth = best.azimuth + Math.atan2(Math.sin(e.orbit.azimuth - best.azimuth), Math.cos(e.orbit.azimuth - best.azimuth));
     e.goal = best;
-  }, [ready, focusId, focusPenId, reframe, insets.top, insets.bottom, plan, still]);
+    memory.orbit = e.orbit;
+  }, [ready, context, frameKey, focusId, focusPenId, insets.top, insets.bottom, still, memory]);
 
   // ── Bucle de dibujo: solo con la pantalla a la vista ──
   const loop = useCallback(() => {
@@ -217,6 +276,9 @@ export function FarmCanvas(props: Props) {
         o.distance += (e.goal.distance - o.distance) * k;
         if (Math.abs(o.distance - e.goal.distance) < 0.05 && o.target.distanceTo(e.goal.target) < 0.05) e.goal = null;
       }
+      // Si aparece un aviso y la vista cambia de alto, la imagen no se estira.
+      const aspect = size.current.width / size.current.height;
+      if (Math.abs(aspect - e.camera.aspect) > 0.001) { e.camera.aspect = aspect; e.camera.updateProjectionMatrix(); }
       orbitPosition(e.orbit, e.camera.position);
       e.camera.lookAt(e.orbit.target);
       e.camera.updateMatrixWorld();
@@ -268,7 +330,7 @@ export function FarmCanvas(props: Props) {
 
   // Las refs solo se leen dentro de los gestos, nunca al dibujar.
   // eslint-disable-next-line react-hooks/refs
-  const gestures = useMemo(() => buildGestures(engine, latest, size), []);
+  const gestures = useMemo(() => buildGestures(engine, latest, size, spots), [spots]);
 
   const onLayout = (ev: LayoutChangeEvent) => {
     const { width, height } = ev.nativeEvent.layout;
@@ -282,7 +344,7 @@ export function FarmCanvas(props: Props) {
           <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
         </View>
       </GestureDetector>
-      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="box-none">
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
         {labels.map((l, i) => (
           <FloatingLabel key={l.key} index={i} spots={spots} top={l.pinned}>{l.node}</FloatingLabel>
         ))}
@@ -302,7 +364,7 @@ function FloatingLabel({ index, spots, top, children }: { index: number; spots: 
     };
   });
   return (
-    <Animated.View style={[styles.label, top && { zIndex: 5 }, style]} pointerEvents="box-none">
+    <Animated.View style={[styles.label, top && { zIndex: 5 }, style]}>
       {children}
     </Animated.View>
   );

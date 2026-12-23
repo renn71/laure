@@ -5,7 +5,7 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/common/components/icon';
-import { BottomTabInset, Fonts, Radius } from '@/common/constants/theme';
+import { Fonts, Radius } from '@/common/constants/theme';
 import { useTheme } from '@/common/hooks/use-theme';
 import { makeStyles } from '@/common/theme/make-styles';
 import { Text } from '@/components/ui/text';
@@ -59,9 +59,9 @@ const useStyles = makeStyles((c) => ({
     maxWidth: 520,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     borderRadius: Radius.lg,
     backgroundColor: c.text,
     shadowColor: c.shadow,
@@ -71,8 +71,8 @@ const useStyles = makeStyles((c) => ({
     elevation: 6,
   },
   body: { flex: 1, gap: 2 },
-  title: { fontFamily: Fonts.semibold, fontSize: 15, color: c.background },
-  message: { fontFamily: Fonts.sans, fontSize: 14, color: c.background, opacity: 0.85 },
+  title: { fontFamily: Fonts.semibold, fontSize: 13.5, color: c.background },
+  message: { fontFamily: Fonts.sans, fontSize: 12.5, color: c.background, opacity: 0.85 },
 }));
 
 /** Montar una vez en el layout raíz. */
@@ -101,14 +101,14 @@ export function ToastHost() {
     item.kind === 'success' ? c.success : item.kind === 'error' ? c.danger : item.kind === 'offline' ? c.warning : c.info;
 
   return (
-    <View pointerEvents="box-none" style={[s.host, { bottom: insets.bottom + BottomTabInset + 12 }]}>
+    <View pointerEvents="box-none" style={[s.host, { bottom: insets.bottom + 70 }]}>
       <Animated.View key={item.id} entering={FadeInDown.duration(180)} exiting={FadeOutDown.duration(160)} style={{ width: '100%', alignItems: 'center' }}>
         <Pressable
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
           onPress={() => setItem(null)}
           style={s.toast}>
-          <Icon name={ICON[item.kind]} size={22} color={color} />
+          <Icon name={ICON[item.kind]} size={18} color={color} />
           <View style={s.body}>
             <Text style={s.title}>{item.title}</Text>
             {item.message ? <Text style={s.message}>{item.message}</Text> : null}

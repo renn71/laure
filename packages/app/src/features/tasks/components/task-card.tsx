@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/common/components/icon';
-import { Fonts, Radius, Spacing } from '@/common/constants/theme';
+import { Fonts, Radius } from '@/common/constants/theme';
 import { useTheme } from '@/common/hooks/use-theme';
 import { makeStyles } from '@/common/theme/make-styles';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { TASK_PRIORITY_LABELS, TASK_TYPE_LABELS, type FarmTask, type TaskPriorit
 
 const PRIORITY_TONE: Record<TaskPriority, Tone> = { LOW: 'neutral', NORMAL: 'info', HIGH: 'warning', URGENT: 'danger' };
 
-export const TASK_TYPE_ICON: Record<TaskType, IconName> = {
+const TASK_TYPE_ICON: Record<TaskType, IconName> = {
   FEEDING: 'utensils',
   VACCINATION: 'syringe',
   WEIGHING: 'scale',
@@ -44,19 +44,18 @@ const useStyles = makeStyles((c) => ({
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: c.border,
-    padding: Spacing.three,
-    gap: 12,
+    padding: 12,
+    gap: 8,
   },
-  overdue: { borderColor: c.danger, borderLeftWidth: 4 },
-  head: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  icon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, gap: 4 },
-  title: { fontFamily: Fonts.semibold, fontSize: 17, lineHeight: 22, color: c.text },
-  meta: { fontFamily: Fonts.sans, fontSize: 14, color: c.textMuted },
-  desc: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 21, color: c.text },
+  head: { flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
+  icon: { paddingTop: 1 },
+  body: { flex: 1, gap: 1 },
+  title: { fontFamily: Fonts.semibold, fontSize: 14, lineHeight: 18, color: c.text },
+  meta: { fontFamily: Fonts.sans, fontSize: 12, lineHeight: 16, color: c.textMuted },
+  desc: { fontFamily: Fonts.sans, fontSize: 12.5, lineHeight: 17, color: c.text },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   due: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 120 },
-  dueText: { fontFamily: Fonts.medium, fontSize: 14 },
+  dueText: { fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16 },
   done: { opacity: 0.6 },
 }));
 
@@ -83,29 +82,28 @@ export function TaskCard({
   const dueColor = due.overdue ? c.danger : due.today ? c.warning : c.textMuted;
 
   return (
-    <View style={[s.card, due.overdue && !done && s.overdue, done && s.done]}>
+    <View style={[s.card, done && s.done]}>
       <View style={s.head}>
-        <View style={[s.icon, { backgroundColor: done ? c.successSoft : c.surfaceMuted }]}>
-          <Icon name={done ? 'check' : TASK_TYPE_ICON[task.type]} size={22} color={done ? c.success : c.text} />
+        <View style={s.icon}>
+          <Icon name={done ? 'check' : TASK_TYPE_ICON[task.type]} size={16} color={done ? c.success : c.primary} strokeWidth={2.3} />
         </View>
         <View style={s.body}>
           <Text style={[s.title, done && { textDecorationLine: 'line-through' }]}>{task.title}</Text>
           <Text style={s.meta}>{[TASK_TYPE_LABELS[task.type], ...location].join(' · ')}</Text>
         </View>
-        <StatusPill label={TASK_PRIORITY_LABELS[task.priority]} tone={PRIORITY_TONE[task.priority]} />
+        {task.priority === 'HIGH' || task.priority === 'URGENT' ? <StatusPill label={TASK_PRIORITY_LABELS[task.priority]} tone={PRIORITY_TONE[task.priority]} /> : null}
       </View>
 
       {task.description ? <Text style={s.desc}>{task.description}</Text> : null}
 
       <View style={s.footer}>
         <View style={s.due}>
-          <Icon name={due.overdue ? 'alert-circle' : 'clock'} size={16} color={dueColor} />
           <Text style={[s.dueText, { color: dueColor }]}>
             {done ? 'Completada' : task.status === 'IN_PROGRESS' ? `En curso · ${due.text}` : due.text}
           </Text>
         </View>
         {!done && onStart && task.status === 'PENDING' ? (
-          <Button variant="outline" size="sm" icon="play" label="Iniciar" onPress={() => onStart(task)} disabled={busy} />
+          <Button variant="outline" size="sm" label="Iniciar" onPress={() => onStart(task)} disabled={busy} />
         ) : null}
         {!done && onComplete ? (
           <Button size="sm" icon="check" label="Hecha" haptic loading={busy} onPress={() => onComplete(task)} />

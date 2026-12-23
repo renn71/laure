@@ -1,8 +1,8 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
+import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import { ROLE_LABELS, useActiveRole } from '@/features/auth';
 import { HelpSection } from '@/features/help/components/help-section';
 import { PhaseReferenceCard, ReferenceList, ReferenceTable } from '@/features/help/components/reference-table';
@@ -18,7 +18,6 @@ import {
 } from '@/features/help/content/reference-data';
 
 export default function HelpScreen() {
-  const insets = useSafeAreaInsets();
   const role = useActiveRole();
 
   const showCaretaker = role === 'CARETAKER' || role === 'FARM_ADMIN';
@@ -28,15 +27,9 @@ export default function HelpScreen() {
   const showFarmParams = role === 'FARM_ADMIN';
 
   return (
-    <ScrollView
-      style={s.scroll}
-      contentContainerStyle={[s.content, { paddingBottom: insets.bottom + Spacing.six }]}>
-      <Text style={s.title}>Ayuda y referencia</Text>
-      <Text style={s.subtitle}>
-        {role ? `Contenido para tu rol: ${ROLE_LABELS[role]}` : 'Cifras del flujo estándar de granja'}
-      </Text>
-
-      <HelpSection title="Ciclo productivo estándar" icon="trending-up">
+    <Screen tabs={false} header={<ScreenHeader title="Ayuda" subtitle={role ? `Lo que usa un ${ROLE_LABELS[role].toLowerCase()}` : 'Cifras de una granja estándar'} back />}>
+      <View style={{ gap: Spacing.four }}>
+      <HelpSection title="Ciclo productivo estándar">
         <View style={s.phaseList}>
           {PHASE_REFERENCE.map((phase) => (
             <PhaseReferenceCard key={phase.phase} phase={phase} />
@@ -51,98 +44,78 @@ export default function HelpScreen() {
       </HelpSection>
 
       {showCaretaker && (
-        <HelpSection title="Señales de alerta de salud" icon="heart-pulse">
+        <HelpSection title="Señales de alerta de salud">
           <ReferenceList items={HEALTH_SYMPTOMS.map((symptom) => `Síntoma visible: ${symptom}`)} />
         </HelpSection>
       )}
 
       {showCaretaker && (
-        <HelpSection title="Consumo: normal vs. bajo" icon="utensils">
+        <HelpSection title="Consumo: normal vs. bajo">
           <ReferenceList items={ALERT_THRESHOLDS.consumption.items} />
         </HelpSection>
       )}
 
       {showVet && (
-        <HelpSection title="Umbrales de mortalidad por sección" icon="skull">
+        <HelpSection title="Umbrales de mortalidad por sección">
           <ReferenceList items={ALERT_THRESHOLDS.mortality.items} />
         </HelpSection>
       )}
 
       {showVet && (
-        <HelpSection title="Síntomas de enfermedad" icon="stethoscope">
+        <HelpSection title="Síntomas de enfermedad">
           <ReferenceList items={ALERT_THRESHOLDS.health.items} />
         </HelpSection>
       )}
 
       {showCaretaker && (
-        <HelpSection title="Peso / crecimiento" icon="scale">
+        <HelpSection title="Peso / crecimiento">
           <ReferenceList items={ALERT_THRESHOLDS.weight.items} />
         </HelpSection>
       )}
 
       {showSecurity && (
-        <HelpSection title="Eventos críticos a reportar" icon="shield">
+        <HelpSection title="Eventos críticos a reportar">
           <ReferenceList items={SECURITY_CRITICAL_EVENTS} />
         </HelpSection>
       )}
 
       {showWarehouse && (
-        <HelpSection title="Stock e inventario" icon="warehouse">
+        <HelpSection title="Stock e inventario">
           <Text style={s.note}>{LOW_STOCK_CRITERIA}</Text>
           <ReferenceList items={STOCK_MOVEMENT_TYPES.map((m) => m.label)} />
         </HelpSection>
       )}
 
       {showFarmParams && (
-        <HelpSection title="Parámetros estándar de granja" icon="clipboard-list">
+        <HelpSection title="Parámetros estándar de granja">
           <ReferenceTable rows={FARM_PARAMETERS_REFERENCE} />
         </HelpSection>
       )}
-    </ScrollView>
+      </View>
+    </Screen>
   );
 }
 
 const s = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  content: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
-    gap: Spacing.one,
-  },
-  title: {
-    fontSize: 22,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#0f172a',
-  },
-  subtitle: {
-    fontSize: 13,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
-    marginBottom: Spacing.three,
-  },
   phaseList: {
     gap: Spacing.two,
   },
   totalRow: {
     marginTop: Spacing.two,
     padding: Spacing.three,
-    borderRadius: 10,
-    backgroundColor: '#f0f9ff',
-    borderWidth: 1,
-    borderColor: '#bae6fd',
+    borderRadius: 14,
+    backgroundColor: C.primary,
   },
   totalText: {
     fontSize: 12,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#0c4a6e',
+    fontFamily: Fonts.semibold,
+    lineHeight: 17,
+    color: C.onPrimary,
   },
   note: {
     fontSize: 12,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
     marginBottom: Spacing.two,
   },
 });

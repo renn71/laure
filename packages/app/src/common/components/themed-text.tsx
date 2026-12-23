@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { ThemeColor } from '@/common/constants/theme';
+import { Fonts, C, ThemeColor } from '@/common/constants/theme';
 import { useTheme } from '@/common/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
@@ -33,46 +33,46 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 
 const styles = StyleSheet.create({
   base: {
-    fontFamily: 'GeistMono_400Regular',
+    fontFamily: Fonts.sans,
   },
   small: {
     fontSize: 14,
     lineHeight: 20,
-    fontFamily: 'GeistMono_500Medium',
+    fontFamily: Fonts.medium,
   },
   smallBold: {
     fontSize: 14,
     lineHeight: 20,
-    fontFamily: 'GeistMono_700Bold',
+    fontFamily: Fonts.bold,
   },
   default: {
     fontSize: 16,
     lineHeight: 24,
-    fontFamily: 'GeistMono_500Medium',
+    fontFamily: Fonts.medium,
   },
   title: {
     fontSize: 48,
-    fontFamily: 'GeistMono_700Bold',
+    fontFamily: Fonts.bold,
     lineHeight: 52,
   },
   subtitle: {
     fontSize: 32,
     lineHeight: 44,
-    fontFamily: 'GeistMono_600SemiBold',
+    fontFamily: Fonts.semibold,
   },
   link: {
     lineHeight: 30,
     fontSize: 14,
-    fontFamily: 'GeistMono_400Regular',
+    fontFamily: Fonts.sans,
   },
   linkPrimary: {
     lineHeight: 30,
     fontSize: 14,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#3c87f7',
+    fontFamily: Fonts.sans,
+    color: C.primary,
   },
   code: {
-    fontFamily: 'GeistMono_500Medium',
+    fontFamily: Fonts.medium,
     fontSize: 12,
   },
 });

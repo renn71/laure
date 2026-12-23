@@ -7,8 +7,9 @@ import type {
 import { REPRO_LOSS_LABELS, SERVICE_TYPE_LABELS } from '../../types';
 import type { ActiveAction } from './use-mother-detail';
 import {
-  ActionButton, CycleBadge, daysSince, Divider, fmt, formatDate, InfoRow, s,
+  ActionButton, CycleBadge, daysSince, SectionTitle, fmt, formatDate, InfoRow, s,
 } from './shared';
+import { C } from '@/common/constants/theme';
 
 // ── Cycle section ─────────────────────────────────────────────────────────────
 
@@ -40,10 +41,10 @@ export function CycleSection({
 
   return (
     <>
-      <Divider title="CICLO REPRODUCTIVO" />
+      <SectionTitle title="Ciclo reproductivo" />
       <View style={s.cycleSection}>
         {loading ? (
-          <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+          <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
         ) : !cycle || (canStartNew && cycle.status !== 'OPEN' && cycle.status !== 'GESTATING' && cycle.status !== 'LACTATING') ? (
           <>
             {!cycle && <Text style={s.emptyText}>Sin ciclo activo.</Text>}
@@ -96,7 +97,7 @@ export function CycleSection({
                     </View>
                     {rem != null && (
                       <View style={[s.dayStat, isLate ? s.dayStatAlert : isClose ? s.dayStatWarn : null]}>
-                        <Text style={[s.dayStatNum, isLate && { color: '#dc2626' }, isClose && !isLate && { color: '#d97706' }]}>
+                        <Text style={[s.dayStatNum, isLate && { color: C.danger }, isClose && !isLate && { color: C.warning }]}>
                           {Math.abs(rem)}
                         </Text>
                         <Text style={s.dayStatLabel}>
@@ -120,20 +121,20 @@ export function CycleSection({
                   <Text style={s.cycleInfo}>Parto: {formatDate(cycle.actualFarrowDate)}</Text>
                   <View style={s.dayStatRow}>
                     <View style={[s.dayStat, isLate ? s.dayStatAlert : isOptimal ? s.dayStatGood : null]}>
-                      <Text style={[s.dayStatNum, isLate ? { color: '#dc2626' } : isOptimal ? { color: '#16a34a' } : {}]}>
+                      <Text style={[s.dayStatNum, isLate ? { color: C.danger } : isOptimal ? { color: C.success } : {}]}>
                         {daysLact}
                       </Text>
                       <Text style={s.dayStatLabel}>{'días en\nlactancia'}</Text>
                     </View>
                     {isOptimal && (
                       <View style={[s.dayStat, s.dayStatGood]}>
-                        <Text style={[s.dayStatNum, { color: '#16a34a', fontSize: 14, lineHeight: 18 }]}>{'Zona\nóptima'}</Text>
+                        <Text style={[s.dayStatNum, { color: C.success, fontSize: 14, lineHeight: 18 }]}>{'Zona\nóptima'}</Text>
                         <Text style={s.dayStatLabel}>21 – 28 días</Text>
                       </View>
                     )}
                     {isLate && (
                       <View style={[s.dayStat, s.dayStatAlert]}>
-                        <Text style={[s.dayStatNum, { color: '#dc2626', fontSize: 14, lineHeight: 18 }]}>{'Destete\nurgente'}</Text>
+                        <Text style={[s.dayStatNum, { color: C.danger, fontSize: 14, lineHeight: 18 }]}>{'Destete\nurgente'}</Text>
                         <Text style={s.dayStatLabel}>{`> 28 días`}</Text>
                       </View>
                     )}
@@ -208,7 +209,7 @@ export function SummaryTab({
     <>
       <CycleSection cycle={cycle} loading={cycleLoading} animalStatus={animalStatus} onAction={onAction} />
 
-      <Divider title="INFORMACIÓN" />
+      <SectionTitle title="Datos" />
       <View style={s.block}>
         {animal?.breed && <InfoRow label="Raza" value={animal.breed} />}
         {animal?.birthDate && (() => {
@@ -239,7 +240,7 @@ export function SummaryTab({
         const lastTime = new Date(todayFood[0].recordedAt).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
         return (
           <>
-            <Divider title="ALIMENTO HOY" />
+            <SectionTitle title="Alimento de hoy" />
             <View style={s.block}>
               <InfoRow label="Total" value={`${totalKg.toFixed(1)} kg`} />
               <InfoRow label="Veces" value={String(todayFood.length)} />
@@ -249,21 +250,21 @@ export function SummaryTab({
         );
       })()}
 
-      <Divider title="ACCIONES" />
+      <SectionTitle title="Registrar" />
       <View style={s.actionGrid}>
-        <ActionButton symbol={{ ios: 'scalemass.fill', android: 'monitor_weight', web: 'monitor_weight' }} accent="#dbeafe" tint="#2563eb" label="Peso" onPress={() => onAction('weight')} disabled={!permissions.weight} />
-        <ActionButton symbol={{ ios: 'leaf.fill', android: 'grass', web: 'grass' }} accent="#dcfce7" tint="#16a34a" label="Alimento" onPress={() => onAction('food')} disabled={!permissions.food} />
-        <ActionButton symbol={{ ios: 'syringe.fill', android: 'vaccines', web: 'vaccines' }} accent="#f3e8ff" tint="#9333ea" label="Tratamiento" onPress={() => onAction('treatment')} disabled={!permissions.treatment} />
-        <ActionButton symbol={{ ios: 'note.text', android: 'description', web: 'description' }} accent="#fef9c3" tint="#b45309" label="Observación" onPress={() => onAction('observation')} disabled={!permissions.observation} />
-        <ActionButton symbol={{ ios: 'arrow.right.square.fill', android: 'swap_horiz', web: 'swap_horiz' }} accent="#e0f2fe" tint="#0284c7" label="Cambiar jaula" onPress={() => onAction('move')} disabled={!permissions.move} />
+        <ActionButton icon="scale" label="Peso" onPress={() => onAction('weight')} disabled={!permissions.weight} />
+        <ActionButton icon="utensils" label="Alimento" onPress={() => onAction('food')} disabled={!permissions.food} />
+        <ActionButton icon="syringe" label="Tratamiento" onPress={() => onAction('treatment')} disabled={!permissions.treatment} />
+        <ActionButton icon="eye" label="Observación" onPress={() => onAction('observation')} disabled={!permissions.observation} />
+        <ActionButton icon="arrow-right-left" label="Cambiar jaula" onPress={() => onAction('move')} disabled={!permissions.move} />
         {cycle?.status === 'GESTATING' && (
-          <ActionButton symbol={{ ios: 'heart.fill', android: 'favorite', web: 'favorite' }} accent="#fce7f3" tint="#db2777" label="Nacimiento" onPress={() => onAction('parto')} />
+          <ActionButton icon="baby" label="Nacimiento" onPress={() => onAction('parto')} />
         )}
         {cycle?.status === 'LACTATING' && (
-          <ActionButton symbol={{ ios: 'figure.and.child.holdinghands', android: 'child_care', web: 'child_care' }} accent="#f0fdf4" tint="#16a34a" label="Destete" onPress={() => onAction('destete')} />
+          <ActionButton icon="baby" label="Destete" onPress={() => onAction('destete')} />
         )}
         {animalStatus === 'ALIVE' && (
-          <ActionButton symbol={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }} accent="#fee2e2" tint="#dc2626" label="Baja" danger onPress={() => onAction('baja')} disabled={!permissions.baja} />
+          <ActionButton icon="trending-down" label="Baja" danger onPress={() => onAction('baja')} disabled={!permissions.baja} />
         )}
       </View>
     </>

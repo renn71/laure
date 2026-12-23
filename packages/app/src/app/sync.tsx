@@ -75,7 +75,7 @@ export default function SyncScreen() {
           />
         )}
 
-        <Section title={`Por enviar (${items.length})`}>
+        <Section title={`Por enviar (${items.length})`} list={items.length > 0}>
           {items.length === 0 ? (
             <EmptyState icon="check-circle" title="Todo enviado" message="No hay registros pendientes." />
           ) : (
@@ -94,7 +94,7 @@ export default function SyncScreen() {
         {items.length > 0 && <Button size="lg" label="Enviar ahora" icon="refresh" block loading={sending} onPress={() => void retry()} />}
 
         {failed.length > 0 && (
-          <Section title={`Rechazados (${failed.length})`} action="Limpiar" onAction={dismissFailed}>
+          <Section list title={`Rechazados (${failed.length})`} action="Limpiar" onAction={dismissFailed}>
             {failed
               .slice()
               .reverse()

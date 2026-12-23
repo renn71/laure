@@ -12,11 +12,11 @@ const EMPTY: SitePlan = { version: 1, width: 120, height: 80, items: [] };
 export type PenOwner = { pen: FarmPen; barn: FarmBarn; envType: EnvironmentType; mother: AnimalRow | null; batch: BatchRow | null };
 
 /** Todo lo que se ve en la granja 3D: plano (o uno armado solo), galpones, jaulas y quién vive en cada una. */
-export function useFarmData() {
+export function useFarmData(enabled = true) {
   const { token, farmId, ready } = useFarm();
   const qc = useQueryClient();
   const key = useMemo(() => ['monitor', farmId ?? '', 'farm-3d'], [farmId]);
-  const q = useQuery({ queryKey: key, queryFn: () => getFarmMap(token!, farmId!), enabled: ready, staleTime: 30_000 });
+  const q = useQuery({ queryKey: key, queryFn: () => getFarmMap(token!, farmId!), enabled: ready && enabled, staleTime: 30_000 });
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
 
   const model = useMemo(() => {

@@ -4,19 +4,21 @@ import BottomSheet, {
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/common/components/icon';
+import { ChipGroup } from '@/components/ui/chip';
+import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { useBackToClose } from '@/common/hooks/use-back-to-close';
-import { AlertSeverityColors, Spacing } from '@/common/constants/theme';
+import { Fonts, C, AlertSeverityColors, Spacing } from '@/common/constants/theme';
 import type { AlertRow, AlertSeverity, AlertType } from '../types';
 import { ALERT_SEVERITY_ORDER, ALERT_TYPE_LABELS, ALERT_TYPES, alertPenLocation } from '../types';
 
 const SEVERITY_LABELS: Record<AlertSeverity, string> = {
-  HIGH: 'URGENTE',
-  MEDIUM: 'ATENCIÓN',
-  LOW: 'INFORMATIVO',
+  HIGH: 'Urgente',
+  MEDIUM: 'Atención',
+  LOW: 'Informativo',
 };
 
 function formatDate(iso: string): string {
@@ -55,8 +57,7 @@ export function AlertsSheet({
     [],
   );
 
-  const scheme = useColorScheme();
-  const severityColors = AlertSeverityColors[scheme === 'unspecified' ? 'light' : scheme ?? 'light'];
+  const severityColors = AlertSeverityColors.light;
 
   const [typeFilter, setTypeFilter] = useState<AlertType | 'ALL'>('ALL');
   const filteredAlerts = useMemo(
@@ -98,34 +99,20 @@ export function AlertsSheet({
         </View>
 
         {alerts.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.typePillsScroll}>
-            <View style={s.typePillsRow}>
-              <Pressable
-                onPress={() => setTypeFilter('ALL')}
-                style={[s.typePill, typeFilter === 'ALL' && s.typePillSelected]}>
-                <Text style={[s.typePillText, typeFilter === 'ALL' && s.typePillTextSelected]}>
-                  Todas
-                </Text>
-              </Pressable>
-              {ALERT_TYPES.map((type) => {
-                const isSelected = typeFilter === type;
-                return (
-                  <Pressable
-                    key={type}
-                    onPress={() => setTypeFilter(type)}
-                    style={[s.typePill, isSelected && s.typePillSelected]}>
-                    <Text style={[s.typePillText, isSelected && s.typePillTextSelected]}>
-                      {ALERT_TYPE_LABELS[type]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
+          <ChipGroup<AlertType | 'ALL'>
+            scroll
+            value={typeFilter}
+            onChange={(v) => setTypeFilter(v ?? 'ALL')}
+            options={[
+              { value: 'ALL', label: 'Todas' },
+              ...ALERT_TYPES.filter((t) => alerts.some((a) => a.type === t)).map((t) => ({ value: t, label: ALERT_TYPE_LABELS[t], count: alerts.filter((a) => a.type === t && !a.isRead).length })),
+            ]}
+            style={{ marginBottom: Spacing.three }}
+          />
         )}
 
         {loading ? (
-          <ActivityIndicator size="large" color="#94a3b8" style={{ marginVertical: Spacing.five }} />
+          <ActivityIndicator size="large" color={C.textSubtle} style={{ marginVertical: Spacing.five }} />
         ) : filteredAlerts.length === 0 ? (
           <View style={s.emptyContainer}>
             <Text style={s.emptyText}>
@@ -139,29 +126,31 @@ export function AlertsSheet({
                 <Text style={[s.sectionLabel, { color: severityColors[severity].text }]}>
                   {SEVERITY_LABELS[severity]} · {items.length}
                 </Text>
-                {items.map((a) => (
-                  <AlertCard
+                <View style={s.group}>{items.map((a, i) => (
+                  <AlertItem
                     key={a.id}
                     alert={a}
                     colors={severityColors[a.severity]}
                     onMarkRead={onMarkRead}
                     onNavigate={onNavigate}
+                    first={i === 0}
                   />
-                ))}
+                ))}</View>
               </View>
             ))}
             {read.length > 0 && (
               <>
-                <Text style={[s.sectionLabel, { marginTop: Spacing.three }]}>LEÍDAS</Text>
-                {read.map((a) => (
-                  <AlertCard
+                <Text style={[s.sectionLabel, { marginTop: Spacing.three }]}>Leídas</Text>
+                <View style={s.group}>{read.map((a, i) => (
+                  <AlertItem
                     key={a.id}
                     alert={a}
                     colors={severityColors[a.severity]}
                     onMarkRead={onMarkRead}
                     onNavigate={onNavigate}
+                    first={i === 0}
                   />
-                ))}
+                ))}</View>
               </>
             )}
           </>
@@ -173,13 +162,15 @@ export function AlertsSheet({
   );
 }
 
-function AlertCard({
+function AlertItem({
   alert,
+  first,
   colors,
   onMarkRead,
   onNavigate,
 }: {
   alert: AlertRow;
+  first: boolean;
   colors: { bg: string; border: string; text: string };
   onMarkRead: (id: string) => void;
   onNavigate: (alert: AlertRow) => void;
@@ -188,84 +179,54 @@ function AlertCard({
 
   return (
     <Pressable
+      accessibilityRole={navigable ? 'button' : undefined}
+      accessibilityHint={navigable ? 'Abre la jaula' : undefined}
       disabled={!navigable}
       onPress={() => onNavigate(alert)}
-      style={[s.card, { backgroundColor: colors.bg, borderColor: colors.border }, alert.isRead && s.cardRead]}>
-      <View style={s.cardTop}>
-        <View style={[s.severityDot, { backgroundColor: colors.text }]} />
-        <Text style={[s.cardType, { color: colors.text }]}>{ALERT_TYPE_LABELS[alert.type]}</Text>
-        {alert.animal && (
-          <View style={s.animalBadge}>
-            <Text style={s.animalBadgeText}>{alert.animal.earTag}</Text>
-          </View>
-        )}
-        {!alert.isRead && (
-          <Pressable style={s.readBtn} onPress={() => onMarkRead(alert.id)}>
-            <Text style={s.readBtnText}>Marcar leída</Text>
-          </Pressable>
-        )}
+      style={({ pressed }) => [s.row, !first && s.rowBorder, alert.isRead && { opacity: 0.6 }, pressed && { backgroundColor: C.surfaceMuted }]}>
+      <View style={[s.stripe, { backgroundColor: colors.text }]} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={s.rowTitle}>
+          {ALERT_TYPE_LABELS[alert.type]}
+          {alert.animal ? ` · ${alert.animal.earTag}` : ''}
+        </Text>
+        <Text style={s.rowText}>{alert.message}</Text>
+        <View style={s.rowFoot}>
+          <Text style={s.rowDate}>{formatDate(alert.createdAt)}</Text>
+          {!alert.isRead ? (
+            <Text accessibilityRole="button" suppressHighlighting onPress={() => onMarkRead(alert.id)} style={s.rowRead}>
+              Marcar leída
+            </Text>
+          ) : null}
+        </View>
       </View>
-      <Text style={[s.cardMessage, alert.isRead && { color: '#94a3b8' }]}>{alert.message}</Text>
-      <View style={s.cardBottom}>
-        <Text style={s.cardDate}>{formatDate(alert.createdAt)}</Text>
-        {navigable && (
-          <View style={s.cardNavigateHint}>
-            <Text style={s.cardNavigateText}>Ver jaula</Text>
-            <Icon name="chevron-right" size={14} color="#64748b" />
-          </View>
-        )}
-      </View>
+      {navigable ? <Icon name="chevron-right" size={16} color={C.textSubtle} /> : null}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  sheetBg: { borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: '#ffffff' },
-  handle: { backgroundColor: '#cbd5e1', width: 36 },
+  sheetBg: { borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: C.surface },
+  handle: { backgroundColor: C.borderStrong, width: 36 },
   scroll: { paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingBottom: Spacing.three },
-  title: { fontSize: 26, fontFamily: 'GeistMono_700Bold', color: '#0f172a', letterSpacing: 1 },
-  badge: { backgroundColor: '#fff1f2', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: '#fda4af' },
-  badgeText: { fontSize: 11, fontFamily: 'GeistMono_600SemiBold', color: '#dc2626' },
+  title: { fontSize: 20, fontFamily: Fonts.black, color: C.text, letterSpacing: 0 },
+  badge: { backgroundColor: C.dangerSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  badgeText: { fontSize: 11, fontFamily: Fonts.semibold, color: C.danger },
 
-  sectionLabel: { fontSize: 10, fontFamily: 'GeistMono_600SemiBold', color: '#94a3b8', letterSpacing: 1.2, marginBottom: Spacing.two },
-
-  typePillsScroll: { marginHorizontal: -Spacing.four, marginBottom: Spacing.two },
-  typePillsRow: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.four },
-  typePill: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + 2,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#f8fafc',
-  },
-  typePillSelected: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
-  typePillText: { fontSize: 13, fontFamily: 'GeistMono_500Medium', color: '#475569' },
-  typePillTextSelected: { color: '#ffffff' },
+  sectionLabel: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text, marginBottom: Spacing.two },
 
   emptyContainer: { paddingVertical: Spacing.five, alignItems: 'center' },
-  emptyText: { fontSize: 14, fontFamily: 'GeistMono_400Regular', color: '#94a3b8' },
+  emptyText: { fontSize: 14, fontFamily: Fonts.sans, color: C.textSubtle },
 
-  card: {
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: Spacing.three,
-    marginBottom: Spacing.two,
-    gap: 6,
-  },
-  cardRead: { opacity: 0.6 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  severityDot: { width: 8, height: 8, borderRadius: 4 },
-  cardType: { fontSize: 12, fontFamily: 'GeistMono_700Bold', flex: 1 },
-  animalBadge: { backgroundColor: '#f1f5f9', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  animalBadgeText: { fontSize: 11, fontFamily: 'GeistMono_600SemiBold', color: '#475569' },
-  readBtn: { backgroundColor: '#f8fafc', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: '#e2e8f0' },
-  readBtnText: { fontSize: 11, fontFamily: 'GeistMono_500Medium', color: '#64748b' },
-  cardMessage: { fontSize: 13, fontFamily: 'GeistMono_500Medium', color: '#0f172a', lineHeight: 20 },
-  cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardDate: { fontSize: 11, fontFamily: 'GeistMono_400Regular', color: '#94a3b8' },
-  cardNavigateHint: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  cardNavigateText: { fontSize: 11, fontFamily: 'GeistMono_500Medium', color: '#64748b' },
+  group: { borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginBottom: Spacing.four },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: C.surface },
+  rowBorder: { borderTopWidth: 1, borderTopColor: C.border },
+  stripe: { width: 3, alignSelf: 'stretch', borderRadius: 2 },
+  rowTitle: { fontFamily: Fonts.bold, fontSize: 13.5, lineHeight: 18, color: C.text },
+  rowText: { fontFamily: Fonts.sans, fontSize: 12.5, lineHeight: 17, color: C.text },
+  rowFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowDate: { fontFamily: Fonts.medium, fontSize: 11.5, lineHeight: 16, color: C.textMuted },
+  rowRead: { fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16, color: C.primary, paddingVertical: 6, paddingLeft: 12 },
 });

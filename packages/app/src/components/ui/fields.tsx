@@ -22,27 +22,25 @@ import {
 const useStyles = makeStyles((c) => ({
   field: { gap: 6 },
   labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  label: { fontFamily: Fonts.semibold, fontSize: 15, color: c.text },
-  optional: { fontFamily: Fonts.sans, fontSize: 13, color: c.textSubtle },
-  hint: { fontFamily: Fonts.sans, fontSize: 13, color: c.textMuted, lineHeight: 18 },
-  error: { fontFamily: Fonts.medium, fontSize: 13, color: c.danger, lineHeight: 18 },
+  label: { fontFamily: Fonts.semibold, fontSize: 13, color: c.text },
+  optional: { fontFamily: Fonts.sans, fontSize: 11, color: c.textSubtle },
+  hint: { fontFamily: Fonts.sans, fontSize: 12, color: c.textMuted, lineHeight: 16 },
+  error: { fontFamily: Fonts.medium, fontSize: 12, color: c.danger, lineHeight: 18 },
   numberRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
   stepBtn: {
-    width: 56,
-    minHeight: 56,
+    width: 46,
+    minHeight: 46,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surfaceMuted,
-    borderWidth: 1,
-    borderColor: c.border,
   },
   numberBox: { flex: 1, justifyContent: 'center' },
   numberInput: {
-    minHeight: 56,
+    minHeight: 46,
     textAlign: 'center',
-    fontSize: 24,
-    fontFamily: Fonts.monoSemibold,
+    fontSize: 20,
+    fontFamily: Fonts.bold,
     paddingRight: 44,
     paddingLeft: 44,
   },
@@ -50,32 +48,32 @@ const useStyles = makeStyles((c) => ({
     position: 'absolute',
     right: 14,
     fontFamily: Fonts.medium,
-    fontSize: 15,
+    fontSize: 13,
     color: c.textMuted,
   },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quick: {
-    minHeight: 40,
-    paddingHorizontal: 14,
+    minHeight: 32,
+    paddingHorizontal: 12,
     borderRadius: Radius.pill,
     backgroundColor: c.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quickText: { fontFamily: Fonts.monoMedium, fontSize: 14, color: c.text },
+  quickText: { fontFamily: Fonts.semibold, fontSize: 12.5, color: c.text },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dateBox: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 46,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderWidth: 1.5,
+    borderColor: c.border,
     backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dateMain: { fontFamily: Fonts.semibold, fontSize: 17, color: c.text },
-  dateSub: { fontFamily: Fonts.sans, fontSize: 13, color: c.textMuted },
+  dateMain: { fontFamily: Fonts.semibold, fontSize: 14, color: c.text },
+  dateSub: { fontFamily: Fonts.sans, fontSize: 11, color: c.textMuted },
 }));
 
 function tick() {
@@ -123,7 +121,7 @@ export const TextField = forwardRef<
 });
 
 /**
- * Campo numérico grande para el campo: botones − / + de 56 px, teclado decimal,
+ * Campo numérico grande para el campo: botones − / + de 46 px, teclado decimal,
  * acepta coma o punto, muestra la unidad y ofrece atajos (+1, +5, +10 o valores sugeridos).
  * El valor se maneja como texto (lo que el usuario escribe) para no pelear con la coma.
  */
@@ -188,7 +186,7 @@ export function NumberField({
           accessibilityLabel={`Restar ${step}`}
           style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.surfacePressed }]}
           onPress={() => bump(-step)}>
-          <Icon name="minus" size={24} color={c.text} />
+          <Icon name="minus" size={18} color={c.text} />
         </Pressable>
         <View style={s.numberBox}>
           <Input
@@ -210,7 +208,7 @@ export function NumberField({
           accessibilityLabel={`Sumar ${step}`}
           style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.surfacePressed }]}
           onPress={() => bump(step)}>
-          <Icon name="plus" size={24} color={c.text} />
+          <Icon name="plus" size={18} color={c.text} />
         </Pressable>
       </View>
       {quick?.length || suggestions?.length ? (
@@ -243,8 +241,11 @@ export function NumberField({
   );
 }
 
+const PAST_DAYS: [string, number][] = [['Hoy', 0], ['Ayer', -1], ['Hace 2 días', -2]];
+const FUTURE_DAYS: [string, number][] = [['Hoy', 0], ['Mañana', 1], ['En una semana', 7]];
+
 /**
- * Fecha sin calendario: atajos Hoy / Ayer / Hace 2 días y flechas de ±1 día.
+ * Fecha sin calendario: atajos (hacia atrás, o hacia adelante con `allowFuture`) y flechas de ±1 día.
  * Valor "AAAA-MM-DD" (fecha local). No permite fechas futuras salvo `allowFuture`.
  */
 export function DateField({
@@ -278,7 +279,7 @@ export function DateField({
             tick();
             onChange(addDays(value, -1));
           }}>
-          <Icon name="chevron-left" size={24} color={c.text} />
+          <Icon name="chevron-left" size={18} color={c.text} />
         </Pressable>
         <View style={s.dateBox} accessible accessibilityLabel={`${label}: ${describeDateKey(value)}, ${full}`}>
           <Text style={s.dateMain}>{describeDateKey(value)}</Text>
@@ -293,13 +294,14 @@ export function DateField({
             tick();
             onChange(addDays(value, 1));
           }}>
-          <Icon name="chevron-right" size={24} color={c.text} />
+          <Icon name="chevron-right" size={18} color={c.text} />
         </Pressable>
       </View>
       <View style={s.quickRow}>
-        <Chip label="Hoy" selected={value === today} onPress={() => onChange(today)} />
-        <Chip label="Ayer" selected={value === addDays(today, -1)} onPress={() => onChange(addDays(today, -1))} />
-        <Chip label="Hace 2 días" selected={value === addDays(today, -2)} onPress={() => onChange(addDays(today, -2))} />
+        {(allowFuture ? FUTURE_DAYS : PAST_DAYS).map(([label, n]) => {
+          const key = addDays(today, n);
+          return <Chip key={label} label={label} selected={value === key} onPress={() => onChange(key)} />;
+        })}
       </View>
     </FormField>
   );

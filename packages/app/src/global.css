@@ -4,55 +4,33 @@
 
 @layer base {
   :root {
-    /* Dehesa — claro (mismos valores que common/constants/theme.ts) */
-    --background: 228 33% 97%;
-    --foreground: 223 43% 16%;
+    /* Dehesa (mismos valores que common/constants/theme.ts) */
+    --background: 227 53% 97%;
+    --foreground: 228 67% 13%;
     --card: 0 0% 100%;
-    --primary: 223 67% 35%;
+    --primary: 228 100% 56%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 222 36% 95%;
-    --secondary-foreground: 223 43% 16%;
-    --muted: 222 36% 95%;
-    --muted-foreground: 224 16% 41%;
-    --accent: 221 35% 91%;
-    --accent-foreground: 223 43% 16%;
-    --destructive: 4 63% 46%;
+    --secondary: 226 52% 95%;
+    --secondary-foreground: 228 67% 13%;
+    --muted: 226 52% 95%;
+    --muted-foreground: 228 24% 44%;
+    --accent: 225 57% 92%;
+    --accent-foreground: 228 67% 13%;
+    --destructive: 355 71% 51%;
     --destructive-foreground: 0 0% 100%;
-    --success: 144 45% 34%;
-    --warning: 35 81% 37%;
-    --info: 206 51% 37%;
-    --border: 223 28% 90%;
-    --input: 222 25% 82%;
-    --ring: 223 67% 35%;
+    --success: 154 86% 30%;
+    --warning: 32 100% 35%;
+    --info: 204 89% 41%;
+    --border: 223 47% 93%;
+    --input: 224 41% 85%;
+    --ring: 228 100% 56%;
 
     /* Web font stacks */
     --font-display: Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Geist_400Regular', system-ui, sans-serif;
-    --font-mono: 'GeistMono_400Regular', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    --font-sans: 'Montserrat_500Medium', system-ui, sans-serif;
+    --font-mono: 'Montserrat_500Medium', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
       Liberation Mono, Courier New, monospace;
     --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
     --font-serif: Georgia, 'Times New Roman', serif;
-  }
-
-  .dark {
-    --background: 227 39% 9%;
-    --foreground: 222 42% 95%;
-    --card: 226 31% 13%;
-    --primary: 222 70% 59%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 226 29% 18%;
-    --secondary-foreground: 222 42% 95%;
-    --muted: 226 29% 18%;
-    --muted-foreground: 223 19% 70%;
-    --accent: 226 26% 22%;
-    --accent-foreground: 222 42% 95%;
-    --destructive: 5 84% 68%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 145 45% 57%;
-    --warning: 38 77% 60%;
-    --info: 206 62% 66%;
-    --border: 225 25% 22%;
-    --input: 225 22% 32%;
-    --ring: 222 70% 59%;
   }
 }

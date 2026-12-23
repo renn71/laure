@@ -32,7 +32,7 @@ export default function AvisosScreen() {
         {rows.length === 0 && !notices.isLoading ? (
           <EmptyState icon="bell" title="Sin avisos" message="Acá aparecen las tareas que te asignan, el resumen de la mañana y las alertas de la granja." />
         ) : (
-          <Section title="Últimos avisos">
+          <Section title="Últimos avisos" list>
             {rows.map((n, i) => {
               const target = noticeTarget(n.data);
               return (

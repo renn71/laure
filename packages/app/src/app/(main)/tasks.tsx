@@ -15,7 +15,7 @@ import { toast } from '@/components/ui/toast';
 import { canPerform, useActiveRole } from '@/features/auth';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
 import { SyncIndicator } from '@/features/offline/components/sync-indicator';
-import { dueInfo, TaskCard, TASK_TYPE_ICON } from '@/features/tasks/components/task-card';
+import { dueInfo, TaskCard } from '@/features/tasks/components/task-card';
 import {
   TASK_PRIORITY_LABELS,
   TASK_TYPE_LABELS,
@@ -42,15 +42,17 @@ function sortTasks(a: FarmTask, b: FarmTask) {
 export default function TasksScreen() {
   const role = useActiveRole();
   const layout = useLayout();
-  const [scope, setScope] = useState<Scope>('me');
+  const [pickedScope, setScope] = useState<Scope | null>(null);
   const [filter, setFilter] = useState<Filter>('today');
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [treatTask, setTreatTask] = useState<FarmTask | null>(null);
   const [treatQty, setTreatQty] = useState('');
 
-  const list = useTasks(scope);
   const summary = useTaskSummary();
+  // Quien no tiene tareas propias (p. ej. el administrador) entra viendo las de la granja.
+  const scope: Scope = pickedScope ?? (summary.data && summary.data.mine === 0 ? 'all' : 'me');
+  const list = useTasks(scope);
   const complete = useCompleteTask();
   const start = useStartTask();
 
@@ -117,29 +119,17 @@ export default function TasksScreen() {
         <ScreenHeader
           title="Tareas"
           subtitle={summary.data ? `${summary.data.mine} asignadas a ti` : undefined}
-          right={<SyncIndicator compact />}
+          right={canManage ? <Button size="sm" icon="plus" label="Nueva" onPress={() => setCreating(true)} /> : <SyncIndicator compact />}
         />
       }>
       <View style={{ gap: Spacing.three }}>
         <OfflineBanner />
-        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-          <StatTile label="Para hoy" value={summary.data?.today ?? '—'} icon="clock" tone="warning" onPress={() => setFilter('today')} />
-          <StatTile
-            label="Vencidas"
-            value={summary.data?.overdue ?? '—'}
-            icon="alert-circle"
-            tone={summary.data?.overdue ? 'danger' : 'neutral'}
-            onPress={() => setFilter('overdue')}
-          />
-          <StatTile label="Hechas hoy" value={groups.done.length} icon="check-circle" tone="success" onPress={() => setFilter('done')} />
-        </View>
-
         <SegmentedControl<Scope>
           value={scope}
           onChange={setScope}
           options={[
-            { value: 'me', label: 'Mías', icon: 'user' },
-            { value: 'all', label: 'De la granja', icon: 'users' },
+            { value: 'me', label: 'Mías' },
+            { value: 'all', label: 'De la granja' },
           ]}
         />
         <ChipGroup<Filter>
@@ -154,8 +144,6 @@ export default function TasksScreen() {
           ]}
         />
 
-        {canManage ? <Button variant="soft" icon="plus" label="Nueva tarea" onPress={() => setCreating(true)} block /> : null}
-
         {list.isLoading ? (
           <LoadingState label="Cargando tareas…" />
         ) : list.isError && !list.data ? (
@@ -168,7 +156,7 @@ export default function TasksScreen() {
           />
         ) : (
           <Section title={filter === 'done' ? 'Completadas hoy' : `${shown.length} ${shown.length === 1 ? 'tarea' : 'tareas'}`}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {shown.map((t) => (
                 <View key={t.id} style={{ width: cols === 1 ? '100%' : `${100 / Math.min(cols, 2) - 2}%` }}>
                   <TaskCard
@@ -285,7 +273,7 @@ function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => void })
       <ChipGroup<TaskType>
         value={type}
         onChange={(v) => v && setType(v)}
-        options={TYPES.map((t) => ({ value: t, label: TASK_TYPE_LABELS[t], icon: TASK_TYPE_ICON[t] }))}
+        options={TYPES.map((t) => ({ value: t, label: TASK_TYPE_LABELS[t] }))}
       />
       <SegmentedControl<TaskPriority>
         value={priority}

@@ -3,31 +3,42 @@ import BottomSheet, {
   BottomSheetScrollView,
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
-import { useCallback, useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { useBackToClose } from '@/common/hooks/use-back-to-close';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import type { AnimalRow, BatchRow, PenRow } from '../types';
+import { listBoars } from '../lib/api';
+import { Badge, DetailHeader } from './detail-kit';
 import { BatchDetail } from './batch-detail';
 import { MotherDetail } from './mother-detail';
 
 // ── Empty pen content ─────────────────────────────────────────────────────────
 
-function EmptyContent({ pen }: { pen: PenRow }) {
+function EmptyContent({ pen, farmId, token }: { pen: PenRow; farmId: string; token: string }) {
+  const occupied = pen.status === 'occupied';
+  const boars = useQuery({ queryKey: ['monitor', farmId, 'boars'], queryFn: () => listBoars(token, farmId), enabled: occupied, staleTime: 60_000 });
+  const boar = boars.data?.find((b) => b.penId === pen.id);
+  const label = pen.status === 'maintenance' ? 'En mantenimiento' : boar ? 'Verraco' : occupied ? 'Ocupada' : 'Vacía';
   return (
     <BottomSheetScrollView contentContainerStyle={s.scroll}>
-      <View style={s.header}>
-        <View style={[s.badge, { backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }]}>
-          <Text style={[s.badgeText, { color: '#64748b' }]}>
-            {pen.status === 'maintenance' ? 'Mantenimiento' : 'Vacía'}
-          </Text>
-        </View>
-        <Text style={s.title}>{pen.code}</Text>
-        <Text style={s.subtitle}>Fila {pen.row} · Columna {pen.col}</Text>
-      </View>
-      <View style={{ height: Spacing.five }} />
+      <DetailHeader
+        title={boar ? boar.earTag : `Jaula ${pen.code}`}
+        subtitle={`${boar ? `Jaula ${pen.code} · fila` : 'Fila'} ${pen.row}, columna ${pen.col}`}
+        badge={<Badge label={label} bg={C.surfaceMuted} text={C.textMuted} />}
+      />
+      <Text style={s.note}>
+        {pen.status === 'maintenance'
+          ? 'No se puede usar hasta que termine el mantenimiento.'
+          : boar
+            ? 'Su historial y sus servicios se ven en la web.'
+            : occupied
+              ? boars.isLoading ? 'Buscando quién vive aquí…' : 'Está marcada como ocupada, pero no tiene un animal registrado.'
+              : 'Está libre para alojar animales.'}
+      </Text>
     </BottomSheetScrollView>
   );
 }
@@ -53,7 +64,9 @@ export function PenDetailSheet({
   onDataChanged?: () => void;
 }) {
   const ref = useRef<BottomSheet>(null);
-  const snapPoints = useMemo(() => ['50%', '90%'], []);
+  // Con un formulario abierto la hoja tiene una sola altura: si no, al salir el teclado se encoge y tapa el campo.
+  const [filling, setFilling] = useState(false);
+  const snapPoints = useMemo(() => (target.type === 'empty' ? ['32%'] : filling ? ['92%'] : ['62%', '92%']), [target.type, filling]);
   const pen = target.pen;
   // MotherDetail y BatchDetail manejan su propio "atrás" (cierran primero la acción abierta)
   useBackToClose(onClose, target.type !== 'mother' && target.type !== 'batch');
@@ -71,8 +84,8 @@ export function PenDetailSheet({
     [],
   );
 
-  const handleActionStart = useCallback(() => ref.current?.snapToIndex(1), []);
-  const handleActionEnd   = useCallback(() => ref.current?.snapToIndex(0), []);
+  const handleActionStart = useCallback(() => setFilling(true), []);
+  const handleActionEnd   = useCallback(() => setFilling(false), []);
 
   return (
     <BottomSheet
@@ -109,7 +122,7 @@ export function PenDetailSheet({
           onActionEnd={handleActionEnd}
         />
       ) : (
-        <EmptyContent pen={pen} />
+        <EmptyContent pen={pen} farmId={farmId} token={token} />
       )}
     </BottomSheet>
   );
@@ -121,10 +134,10 @@ const s = StyleSheet.create({
   sheetBg: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    backgroundColor: '#ffffff',
+    backgroundColor: C.surface,
   },
   handle: {
-    backgroundColor: '#cbd5e1',
+    backgroundColor: C.borderStrong,
     width: 36,
   },
   scroll: {
@@ -132,16 +145,5 @@ const s = StyleSheet.create({
     paddingTop: Spacing.two,
   },
 
-  // Header (empty pen)
-  header: { gap: 6, paddingBottom: Spacing.three },
-  title:  { fontSize: 26, fontFamily: 'GeistMono_700Bold', color: '#0f172a', letterSpacing: 1 },
-  subtitle: { fontSize: 13, fontFamily: 'GeistMono_400Regular', color: '#64748b' },
-  badge: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  badgeText: { fontSize: 11, fontFamily: 'GeistMono_600SemiBold', letterSpacing: 0.5 },
+  note: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.sans, color: C.textMuted, paddingBottom: Spacing.five },
 });

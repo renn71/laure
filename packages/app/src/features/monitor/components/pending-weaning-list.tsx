@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import {
   daysSince,
   fmtKg,
@@ -106,7 +106,7 @@ export function PendingWeaningsBanner({ items }: { items: PendingWeaning[] }) {
         <View style={s.bannerBody}>
           <PendingWeaningList items={items} />
           <Text style={s.hint}>
-            Tapeá una jaula vacía para clasificar y crear el lote.
+            Toca una jaula vacía para clasificar y crear el lote.
           </Text>
         </View>
       )}
@@ -118,8 +118,8 @@ const s = StyleSheet.create({
   banner: {
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#86efac',
-    backgroundColor: '#f0fdf4',
+    borderColor: '#9CE3C1',
+    backgroundColor: C.successSoft,
     overflow: 'hidden',
   },
   bannerHeader: {
@@ -139,46 +139,46 @@ const s = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#16a34a',
+    backgroundColor: C.success,
   },
   bannerTitle: {
     fontSize: 13,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#15803d',
+    fontFamily: Fonts.semibold,
+    color: C.success,
   },
   bannerSubtitle: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
     paddingLeft: 8 + Spacing.one + 2,
   },
   bannerChevron: {
     fontSize: 18,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#16a34a',
+    fontFamily: Fonts.sans,
+    color: C.success,
     lineHeight: 20,
   },
   bannerBody: {
     borderTopWidth: 1,
-    borderTopColor: '#bbf7d0',
-    backgroundColor: '#ffffff',
+    borderTopColor: C.successSoft,
+    backgroundColor: C.surface,
   },
   hint: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#15803d',
+    fontFamily: Fonts.sans,
+    color: C.success,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-    backgroundColor: '#ecfdf5',
+    backgroundColor: C.successSoft,
     borderTopWidth: 1,
-    borderTopColor: '#bbf7d0',
+    borderTopColor: C.successSoft,
   },
 
   row: {
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     borderBottomWidth: 1,
-    borderBottomColor: '#dcfce7',
+    borderBottomColor: C.successSoft,
     gap: 4,
   },
   rowLast: { borderBottomWidth: 0 },
@@ -190,31 +190,31 @@ const s = StyleSheet.create({
   },
   earTag: {
     fontSize: 13,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#166534',
+    fontFamily: Fonts.bold,
+    color: C.success,
   },
   cycle: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#4ade80',
+    fontFamily: Fonts.sans,
+    color: C.success,
   },
   rowBadge: {
     fontSize: 11,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#15803d',
+    fontFamily: Fonts.semibold,
+    color: C.success,
     marginLeft: 'auto',
   },
   itemDetail: {
     marginTop: 4,
     paddingTop: Spacing.two,
     borderTopWidth: 1,
-    borderTopColor: '#ecfdf5',
+    borderTopColor: C.successSoft,
     gap: 6,
   },
   itemSummary: {
     fontSize: 12,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#15803d',
+    fontFamily: Fonts.medium,
+    color: C.success,
   },
   detailGrid: { gap: 4 },
   detailRow: {
@@ -225,15 +225,15 @@ const s = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
   detailValue: {
     fontSize: 12,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#0f172a',
+    fontFamily: Fonts.semibold,
+    color: C.text,
   },
-  detailValueHighlight: { color: '#15803d' },
+  detailValueHighlight: { color: C.success },
   weightsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -241,18 +241,18 @@ const s = StyleSheet.create({
   },
   weightRef: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
   },
   weightKey: {
     fontSize: 12,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#15803d',
+    fontFamily: Fonts.bold,
+    color: C.success,
   },
   notes: {
     fontSize: 11,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#64748b',
+    fontFamily: Fonts.sans,
+    color: C.textMuted,
     fontStyle: 'italic',
   },
 });

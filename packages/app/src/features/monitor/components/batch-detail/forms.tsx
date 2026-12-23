@@ -2,15 +2,16 @@ import { formatNumber } from '@/lib/format';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { C, Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from '@/features/observations/types';
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
 import { PhotoCapture } from '@/features/observations/components/photo-capture';
 import { isFeatureOn } from '@/features/auth';
 import { useTreatmentPlan, type PlanInput } from '../treatment-plan-fields';
-import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
+import { noMedicineText, useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
 import { getRation, listFoodBags, listMedicineInventory, type RationRow } from '../../lib/api';
 import type { FoodBag, MedicineItem, MortalityCause, PenRow } from '../../types';
 import { BATCH_SECTION_TYPES, MORTALITY_CAUSE_LABELS } from '../../types';
@@ -33,11 +34,11 @@ export function BatchWeightForm({
       <Text style={s.formTitle}>Registrar peso del lote</Text>
       <Text style={s.fieldHint}>Se pesan algunos animales y se registra el promedio del grupo.</Text>
       <Text style={s.fieldLabel}>Peso promedio (kg) *</Text>
-      <Input keyboardType="decimal-pad" value={avgKg} onChangeText={setAvgKg} placeholder="Ej: 28.5" editable={!submitting} className="font-mono" />
+      <Input keyboardType="decimal-pad" value={avgKg} onChangeText={setAvgKg} placeholder="Ej: 28.5" editable={!submitting} />
       <Text style={s.fieldLabel}>Cantidad pesada (opcional)</Text>
-      <Input keyboardType="number-pad" value={sampleCount} onChangeText={setSampleCount} placeholder="Ej: 15" editable={!submitting} className="font-mono" />
+      <Input keyboardType="number-pad" value={sampleCount} onChangeText={setSampleCount} placeholder="Ej: 15" editable={!submitting} />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => onSave(avgKg, sampleCount, notes)}
@@ -68,7 +69,7 @@ export function MortalityForm({
       <Text style={s.formTitle}>Registrar baja</Text>
       <Text style={s.fieldHint}>Animales muertos. Lote actual: {currentQuantity} animales.</Text>
       <Text style={s.fieldLabel}>Cantidad de bajas *</Text>
-      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="Ej: 2" editable={!submitting} className="font-mono" />
+      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="Ej: 2" editable={!submitting} />
       {remaining != null && remaining >= 0 && (
         <View style={s.mortalityPreview}>
           <Text style={s.mortalityPreviewText}>Quedarán: {remaining} animales</Text>
@@ -83,7 +84,7 @@ export function MortalityForm({
         ))}
       </View>
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Condición, detalles…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Condición, detalles…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => onSave(count, notes, cause)}
@@ -154,13 +155,11 @@ export function FoodForm({
         </Text>
       ) : null}
       {loading ? (
-        <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+        <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
       ) : foodTypes.length === 0 ? (
         <>
           <Text style={s.emptyText}>Sin alimento disponible. Ingresa stock desde la consola web.</Text>
-          <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
-            <Text style={s.cancelBtnText}>Volver</Text>
-          </Pressable>
+          <Button variant="secondary" label="Volver" onPress={onCancel} style={{ marginTop: Spacing.two }} />
         </>
       ) : (
         <>
@@ -173,9 +172,9 @@ export function FoodForm({
             ))}
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad (kg){selectedType ? ` — ${selectedType.unit}` : ''}</Text>
-          <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 25.0" editable={!submitting} className="font-mono" />
+          <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 25.0" editable={!submitting} />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
-          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           <FormActions
             onCancel={onCancel}
             onSave={() => selectedType && onSave(selectedType.bag.id, kg, notes)}
@@ -241,13 +240,11 @@ export function TreatmentForm({
       {wh.context && !wh.canChoose && <WarehouseHint context={wh.context} warehouseId={wh.warehouseId} />}
       {wh.noWarehouse && <Text style={s.emptyText}>No tienes almacenes asignados. Pide a un administrador que te asigne uno.</Text>}
       {loading ? (
-        <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+        <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
       ) : medicines.length === 0 ? (
         <>
-          <Text style={s.emptyText}>Sin medicamentos en inventario.</Text>
-          <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
-            <Text style={s.cancelBtnText}>Volver</Text>
-          </Pressable>
+          <Text style={s.emptyText}>{noMedicineText(wh)}</Text>
+          <Button variant="secondary" label="Volver" onPress={onCancel} style={{ marginTop: Spacing.two }} />
         </>
       ) : (
         <>
@@ -261,17 +258,17 @@ export function TreatmentForm({
             ))}
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad total ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
-          <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} className="font-mono" />
+          <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} />
           {tp.fields(submitting, selected?.unit ?? 'unidades')}
           {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
-            <Text style={[s.fieldHint, { color: '#b45309' }]}>
+            <Text style={[s.fieldHint, { color: C.warning }]}>
               Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
             </Text>
           ) : null}
           <Text style={s.fieldLabel}>Diagnóstico (opcional)</Text>
-          <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Vitaminas, vacuna Mycoplasma…" editable={!submitting} className="font-mono" />
+          <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Vitaminas, vacuna Mycoplasma…" editable={!submitting} />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
-          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           {isFeatureOn('photos') && !tp.multi ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
           <FormActions
             onCancel={onCancel}
@@ -312,7 +309,6 @@ export function ObservationForm({
         editable={!submitting}
         multiline
         numberOfLines={3}
-        className="font-mono"
         style={{ minHeight: 72, textAlignVertical: 'top' }}
       />
       <FormActions onCancel={onCancel} onSave={() => onSave(type, notes)} submitting={submitting} disabled={!notes.trim()} />
@@ -358,7 +354,7 @@ export function MoveBatchForm({
       {selectedEnvId && (
         <>
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
-          <Input value={notes} onChangeText={setNotes} placeholder="Motivo del traslado…" editable={!submitting} className="font-mono" />
+          <Input value={notes} onChangeText={setNotes} placeholder="Motivo del traslado…" editable={!submitting} />
           <FormActions
             onCancel={onCancel}
             onSave={() => onSave(selectedEnvId, selectedPenId ?? undefined, notes)}
@@ -394,12 +390,12 @@ export function SplitBatchForm({
         Separa una parte del lote (por ejemplo los más livianos o un grupo para venta). El lote actual tiene {currentQuantity} animales.
       </Text>
       <Text style={s.fieldLabel}>Cantidad a separar *</Text>
-      <Input keyboardType="number-pad" value={quantity} onChangeText={setQuantity} placeholder="Ej: 20" editable={!submitting} className="font-mono" />
+      <Input keyboardType="number-pad" value={quantity} onChangeText={setQuantity} placeholder="Ej: 20" editable={!submitting} />
       {valid && <Text style={s.fieldHint}>Quedan {currentQuantity - qty} en el lote actual y {qty} en el nuevo.</Text>}
       <Text style={s.fieldLabel}>Peso promedio del nuevo lote (kg, opcional)</Text>
-      <Input keyboardType="decimal-pad" value={avgKg} onChangeText={setAvgKg} placeholder="Ej: 45" editable={!submitting} className="font-mono" />
+      <Input keyboardType="decimal-pad" value={avgKg} onChangeText={setAvgKg} placeholder="Ej: 45" editable={!submitting} />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Motivo de la división…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Motivo de la división…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => onSave(quantity, avgKg, notes)}
@@ -429,7 +425,7 @@ export function CloseBatchForm({
         Cierra el lote sin venta (queda {currentQuantity} animales sin salida registrada). Las ventas se registran desde la web con su guía y liquidación.
       </Text>
       <Text style={s.fieldLabel}>Motivo *</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Ej: lote duplicado, error de registro…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Ej: lote duplicado, error de registro…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => onSave(notes)}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { C, Spacing } from '@/common/constants/theme';
 import { listCycles } from '../../lib/api';
 import type { ReproductiveCycle } from '../../types';
 import { CYCLE_STATUS_LABELS, SERVICE_TYPE_LABELS } from '../../types';
@@ -23,7 +23,7 @@ export function CyclesTab({
   }, [token, farmId, animalId]);
 
   if (loading) {
-    return <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start', marginTop: Spacing.two }} />;
+    return <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start', marginTop: Spacing.two }} />;
   }
 
   if (cycles.length === 0) {
@@ -59,13 +59,13 @@ export function CyclesTab({
             onPress={() => setExpanded(isOpen ? null : c.id)}>
             <View style={[s.infoRow, { borderBottomWidth: isOpen ? 1 : 0 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1 }}>
-                <View style={[s.badge, { backgroundColor: cc.bg, borderColor: cc.border }]}>
+                <View style={[s.badge, { backgroundColor: cc.bg }]}>
                   <Text style={[s.badgeText, { color: cc.text }]}>{CYCLE_STATUS_LABELS[c.status]}</Text>
                 </View>
-                <Text style={[s.infoLabel, { color: '#0f172a' }]}>Ciclo #{c.cycleNumber}</Text>
+                <Text style={[s.infoLabel, { color: C.text }]}>Ciclo #{c.cycleNumber}</Text>
               </View>
-              <Text style={[s.infoValue, { flex: 0, fontSize: 10, color: '#94a3b8' }]}>
-                {isOpen ? '▲' : '▼'}
+              <Text style={[s.infoValue, { flex: 0, fontSize: 11, color: C.textSubtle }]}>
+                {isOpen ? 'Cerrar' : 'Ver'}
               </Text>
             </View>
             {isOpen && (
@@ -105,7 +105,7 @@ export function CyclesTab({
                 {c.bornDead != null && c.bornDead > 0 && (
                   <View style={s.infoRow}>
                     <Text style={s.infoLabel}>Nacidos muertos</Text>
-                    <Text style={[s.infoValue, { color: '#dc2626' }]}>{c.bornDead}</Text>
+                    <Text style={[s.infoValue, { color: C.danger }]}>{c.bornDead}</Text>
                   </View>
                 )}
                 {c.weaningDate && (

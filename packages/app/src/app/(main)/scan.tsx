@@ -1,12 +1,12 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { C, Fonts, Radius, Spacing } from '@/common/constants/theme';
 import { useAuth } from '@/features/auth';
 import { getAnimalById, getPenByCode } from '@/features/observations/lib/api';
 
@@ -65,12 +65,9 @@ export default function ScanScreen() {
   if (!permission.granted) {
     return (
       <View style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <Text variant="p" className="text-center mb-4">
-          Se necesita permiso de cámara para escanear QR.
-        </Text>
-        <Button onPress={requestPermission}>
-          <Text>Permitir cámara</Text>
-        </Button>
+        <Text style={styles.title}>Escanea una jaula o un animal</Text>
+        <Text style={styles.sub}>Apunta al código QR y registra lo que viste. Para eso la app necesita la cámara.</Text>
+        <Button label="Permitir cámara" onPress={() => void requestPermission()} />
       </View>
     );
   }
@@ -84,10 +81,10 @@ export default function ScanScreen() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
       />
       <View style={styles.overlay}>
-        <View style={styles.frame} />
-        <Text className="text-white text-sm text-center mt-4">
-          Apunta al código QR del animal o jaula
-        </Text>
+        <View style={styles.frame}>
+          {CORNERS.map((c, i) => <View key={i} style={[styles.corner, c]} />)}
+        </View>
+        <Text style={styles.hint}>Apunta al QR de la jaula o del animal</Text>
       </View>
       {loading && (
         <View style={styles.loadingOverlay}>
@@ -98,7 +95,13 @@ export default function ScanScreen() {
   );
 }
 
-const FRAME = 220;
+const FRAME = 230;
+const CORNERS: ViewStyle[] = [
+  { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 18 },
+  { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 18 },
+  { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 18 },
+  { bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5, borderBottomRightRadius: 18 },
+];
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
@@ -117,10 +120,11 @@ const styles = StyleSheet.create({
   frame: {
     width: FRAME,
     height: FRAME,
-    borderWidth: 2,
-    borderColor: '#fff',
-    borderRadius: 12,
   },
+  corner: { position: 'absolute', width: 44, height: 44, borderColor: '#fff' },
+  hint: { marginTop: 28, paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: C.primary, color: '#fff', fontFamily: Fonts.semibold, fontSize: 13, lineHeight: 17 },
+  title: { fontFamily: Fonts.black, fontSize: 20, lineHeight: 26, textAlign: 'center', color: C.text },
+  sub: { fontFamily: Fonts.sans, fontSize: 13.5, lineHeight: 19, textAlign: 'center', color: C.textMuted, maxWidth: 300 },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.5)',

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/ui/text';
-import { ErrorBanner } from '@/common/components/error-banner';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/common/constants/theme';
-import { canPerform, isFeatureOn, useActiveRole, useAuth } from '@/features/auth';
+import { C, Fonts, Radius, Spacing } from '@/common/constants/theme';
 import { Button } from '@/components/ui/button';
+import { ListItem, Section } from '@/components/ui/card';
+import { ErrorState, LoadingState } from '@/components/ui/feedback';
+import { Screen, ScreenHeader } from '@/components/ui/screen';
+import { Text } from '@/components/ui/text';
+import { canPerform, isFeatureOn, useActiveRole, useAuth } from '@/features/auth';
 import { QuickSaleSheet } from '@/features/sales/components/quick-sale-sheet';
 import {
   listReceivables,
@@ -18,13 +19,19 @@ import {
 
 const OPEN_STATUSES = ['CONFIRMED', 'PARTIALLY_DISPATCHED', 'DISPATCHED'] as const;
 
-const bob = (n: number) => `${n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs`;
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short' });
+const bob = (n: number) => n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const owed = (r: ReceivableRow) => r.amountBob - r.paidAmountBob;
+const total = (rows: ReceivableRow[]) => rows.reduce((s, r) => s + owed(r), 0);
+
+/** Día y mes; el año solo cuando no es el actual. */
+function shortDate(iso: string) {
+  const d = new Date(iso);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('es-BO', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+}
 
 export default function SalesScreen() {
   const { token, user } = useAuth();
-  const insets = useSafeAreaInsets();
   const farmId = user?.activeFarmId ?? user?.memberships?.[0]?.farmId ?? '';
 
   const [orders, setOrders] = useState<SalesOrderRow[]>([]);
@@ -37,11 +44,11 @@ export default function SalesScreen() {
 
   const load = useCallback(async () => {
     if (!token || !farmId) return;
-    setError(null);
     try {
       const [o, r] = await Promise.all([listSalesOrders(token, farmId), listReceivables(token, farmId)]);
       setOrders(o);
       setReceivables(r);
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar las ventas');
     } finally {
@@ -54,136 +61,83 @@ export default function SalesScreen() {
     void load();
   }, [load]);
 
-  const openOrders = useMemo(
-    () => orders.filter((o) => (OPEN_STATUSES as readonly string[]).includes(o.status)),
-    [orders],
-  );
-  const pending = receivables.reduce((s, r) => s + (r.amountBob - r.paidAmountBob), 0);
+  const openOrders = useMemo(() => orders.filter((o) => (OPEN_STATUSES as readonly string[]).includes(o.status)), [orders]);
   const overdue = receivables.filter((r) => r.status === 'OVERDUE');
+  const upcoming = receivables.filter((r) => r.status !== 'OVERDUE');
+
+  const due = (r: ReceivableRow, i: number) => (
+    <ListItem
+      key={r.id}
+      first={i === 0}
+      title={r.saleExecution.customer.name}
+      subtitle={`Cuota ${r.installmentNumber}, ${r.status === 'OVERDUE' ? 'venció' : 'vence'} el ${shortDate(r.dueDate)}`}
+      right={<Text style={s.amount}>{bob(owed(r))}</Text>}
+    />
+  );
 
   return (
-    <View style={[styles.safe, { paddingTop: Spacing.three }]}>
-      <View style={[styles.inner, { paddingBottom: insets.bottom }]}>
-        <Text variant="muted">
-          {canSell
-            ? 'Registra una venta en un paso o revisa pedidos y cobros. Los despachos con guía GMA y la liquidación se hacen desde la web.'
-            : 'Estado de pedidos y cobros. Los despachos con guía GMA, la liquidación y el registro de cobros se hacen desde la web.'}
-        </Text>
-        {canSell ? <Button label="Nueva venta" onPress={() => setSelling(true)} style={{ marginTop: Spacing.three }} /> : null}
-        {selling && token ? <QuickSaleSheet token={token} farmId={farmId} onClose={() => setSelling(false)} onSaved={() => void load()} /> : null}
-
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{openOrders.length}</Text>
-            <Text style={styles.statLabel}>Pedidos abiertos</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{receivables.length}</Text>
-            <Text style={styles.statLabel}>Cuotas por cobrar</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={[styles.statValue, overdue.length > 0 && styles.alert]}>{overdue.length}</Text>
-            <Text style={styles.statLabel}>Vencidas</Text>
-          </View>
-        </View>
-        <Text style={styles.totalLine}>Saldo por cobrar: {bob(pending)}</Text>
-
-        {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
-
-        {loading ? (
-          <View style={styles.center}>
-            <ActivityIndicator accessibilityLabel="Cargando ventas" color="#1D3F94" />
-          </View>
+    <Screen
+      tabs={false}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        void load();
+      }}
+      header={<ScreenHeader title="Ventas" back right={canSell ? <Button size="sm" icon="plus" label="Nueva venta" onPress={() => setSelling(true)} /> : undefined} />}>
+      <View style={{ gap: Spacing.four }}>
+        {error ? (
+          <ErrorState message={error} onRetry={() => void load()} />
+        ) : loading ? (
+          <LoadingState />
         ) : (
-          <ScrollView
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => {
-                  setRefreshing(true);
-                  void load();
-                }}
-              />
-            }>
-            <Text style={styles.sectionLabel}>PEDIDOS ABIERTOS</Text>
-            {openOrders.length === 0 ? (
-              <Text style={styles.emptyText}>No hay pedidos abiertos.</Text>
-            ) : (
-              openOrders.map((o) => {
-                const dispatched = o.executions.reduce((s, e) => s + e.farmHeadCount, 0);
-                return (
-                  <View key={o.id} style={styles.card}>
-                    <View style={styles.cardRow}>
-                      <Text style={styles.cardTitle}>{o.customer.name}</Text>
-                      <Text style={styles.badge}>{ORDER_STATUS_LABELS[o.status]}</Text>
-                    </View>
-                    <Text style={styles.cardMeta}>
-                      {o.environment.name ?? o.environment.code} · {dispatched}/{o.plannedHeadCount} cabezas
-                      {o.plannedDate ? ` · ${shortDate(o.plannedDate)}` : ''}
-                    </Text>
-                  </View>
-                );
-              })
-            )}
+          <>
+            <View style={s.hero}>
+              <Text style={s.heroLabel}>Por cobrar</Text>
+              <Text style={s.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+                {bob(total(receivables))} <Text style={s.heroUnit}>Bs</Text>
+              </Text>
+              {overdue.length > 0 ? (
+                <Text style={s.heroNote}>
+                  {upcoming.length ? `${bob(total(overdue))} Bs ya vencidos` : 'Todo ya venció'}, {overdue.length} {overdue.length === 1 ? 'cuota' : 'cuotas'}
+                </Text>
+              ) : null}
+            </View>
 
-            <Text style={[styles.sectionLabel, { marginTop: Spacing.three }]}>COBROS PENDIENTES</Text>
-            {receivables.length === 0 ? (
-              <Text style={styles.emptyText}>No hay cobros pendientes.</Text>
-            ) : (
-              receivables.map((r) => (
-                <View key={r.id} style={[styles.card, r.status === 'OVERDUE' && styles.cardAlert]}>
-                  <View style={styles.cardRow}>
-                    <Text style={styles.cardTitle}>{r.saleExecution.customer.name}</Text>
-                    <Text style={styles.cardTitle}>{bob(r.amountBob - r.paidAmountBob)}</Text>
-                  </View>
-                  <Text style={styles.cardMeta}>
-                    Cuota #{r.installmentNumber} · vence {shortDate(r.dueDate)}
-                    {r.status === 'OVERDUE' ? ' · VENCIDA' : ''}
-                  </Text>
-                </View>
-              ))
-            )}
-          </ScrollView>
+            {openOrders.length > 0 ? (
+              <Section title="Pedidos abiertos" list>
+                {openOrders.map((o, i) => (
+                  <ListItem
+                    key={o.id}
+                    first={i === 0}
+                    title={o.customer.name}
+                    subtitle={[
+                      o.environment.name ?? o.environment.code,
+                      `${o.executions.reduce((n, e) => n + e.farmHeadCount, 0)} de ${o.plannedHeadCount} cabezas`,
+                      o.plannedDate ? shortDate(o.plannedDate) : null,
+                    ].filter(Boolean).join(' · ')}
+                    right={<Text style={s.status}>{ORDER_STATUS_LABELS[o.status]}</Text>}
+                  />
+                ))}
+              </Section>
+            ) : null}
+            {overdue.length > 0 ? <Section title="Cobros vencidos" list>{overdue.map(due)}</Section> : null}
+            {upcoming.length > 0 ? <Section title="Próximos cobros" list>{upcoming.map(due)}</Section> : null}
+            <Text style={s.note}>Los despachos con guía GMA, la liquidación y los cobros se registran en la web.</Text>
+          </>
         )}
       </View>
-    </View>
+      {selling && token ? <QuickSaleSheet token={token} farmId={farmId} onClose={() => setSelling(false)} onSaved={() => void load()} /> : null}
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, paddingHorizontal: Spacing.four, paddingBottom: BottomTabInset },
-  inner: { flex: 1, maxWidth: MaxContentWidth, alignSelf: 'center', width: '100%' },
-  statsRow: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.three },
-  statCard: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
-    paddingVertical: Spacing.two,
-    alignItems: 'center',
-  },
-  statValue: { fontSize: 20, fontFamily: 'GeistMono_600SemiBold', color: '#0f172a' },
-  alert: { color: '#dc2626' },
-  statLabel: { fontSize: 11, color: '#64748b', textAlign: 'center' },
-  totalLine: { marginTop: Spacing.two, fontSize: 13, fontFamily: 'GeistMono_600SemiBold', color: '#0f172a' },
-  list: { gap: Spacing.two, paddingTop: Spacing.three, paddingBottom: Spacing.four },
-  sectionLabel: { fontSize: 10, fontFamily: 'GeistMono_600SemiBold', color: '#94a3b8', letterSpacing: 1.2 },
-  card: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
-    padding: Spacing.three,
-    gap: 4,
-  },
-  cardAlert: { borderColor: '#fecaca', backgroundColor: '#fef2f2' },
-  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
-  cardTitle: { flexShrink: 1, fontSize: 14, fontFamily: 'GeistMono_600SemiBold', color: '#0f172a' },
-  cardMeta: { fontSize: 12, color: '#64748b' },
-  badge: { fontSize: 11, fontFamily: 'GeistMono_600SemiBold', color: '#2563eb' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontSize: 13, color: '#64748b' },
+const s = StyleSheet.create({
+  hero: { backgroundColor: C.primary, borderRadius: Radius.xl, padding: 16, gap: 2 },
+  heroLabel: { fontFamily: Fonts.semibold, fontSize: 12.5, lineHeight: 17, color: '#fff' },
+  heroValue: { fontFamily: Fonts.black, fontSize: 30, lineHeight: 36, letterSpacing: -1, color: '#fff' },
+  heroUnit: { fontFamily: Fonts.bold, fontSize: 15, letterSpacing: 0, color: '#fff' },
+  heroNote: { fontFamily: Fonts.semibold, fontSize: 12.5, lineHeight: 17, color: '#FFD9CF' },
+  amount: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text },
+  status: { fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16, color: C.primary },
+  note: { fontFamily: Fonts.sans, fontSize: 12, lineHeight: 17, color: C.textMuted },
 });

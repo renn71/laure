@@ -2,19 +2,20 @@ import { formatNumber } from '@/lib/format';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { C, Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/features/observations/types';
 import { EnvBarnPenPicker } from '../env-barn-pen-picker';
 import { PhotoCapture } from '@/features/observations/components/photo-capture';
 import { isFeatureOn } from '@/features/auth';
 import { useTreatmentPlan, type PlanInput } from '../treatment-plan-fields';
-import { useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
+import { noMedicineText, useTreatmentWarehouse, WarehouseChips, WarehouseHint } from '../treatment-warehouse';
 import { getRationPerHead, listBoars, listFoodBags, listMedicineInventory, listMothers } from '../../lib/api';
 import type { AnimalRow, BajaReason, MortalityCause, BoarRow, FoodBag, MedicineItem, PenRow, PregnancyCheckMethod, ReproLossType, ServiceType } from '../../types';
 import { BAJA_REASON_LABELS, MORTALITY_CAUSE_LABELS, PREGNANCY_CHECK_LABELS, MOTHER_SECTION_TYPES, MOTHER_SERVICE_SECTION_TYPES, REPRO_LOSS_LABELS, REPRO_LOSS_TYPES, SERVICE_TYPE_LABELS } from '../../types';
-import { daysSince, Divider, FormActions, s, todayDisplay } from './shared';
+import { daysSince, SectionTitle, FormActions, s, todayDisplay } from './shared';
 
 // ── Weight form ───────────────────────────────────────────────────────────────
 
@@ -27,9 +28,9 @@ export function WeightForm({
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar peso</Text>
       <Text style={s.fieldLabel}>Peso (kg)</Text>
-      <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 145.5" editable={!submitting} className="font-mono" />
+      <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 145.5" editable={!submitting} />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => onSave(kg, notes)} submitting={submitting} disabled={!kg.trim() || isNaN(parseFloat(kg))} />
     </View>
   );
@@ -74,7 +75,7 @@ export function BajaForm({
       )}
       <Text style={s.fieldHint}>¿La vendiste? Regístralo desde la web para que quede el ingreso.</Text>
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Detalles…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Detalles…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => reason && onSave(reason, notes, reason === 'DEAD' ? cause : undefined)} submitting={submitting} disabled={!reason} saveLabel="Confirmar baja" />
     </View>
   );
@@ -111,7 +112,7 @@ export function MoveForm({
         currentBarnId={currentBarnId}
       />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Motivo del traslado…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Motivo del traslado…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => selectedPenId && onSave(selectedPenId, notes)} submitting={submitting} disabled={!selectedPenId} />
     </View>
   );
@@ -169,9 +170,9 @@ export function TreatmentForm({
       {wh.context && !wh.canChoose && <WarehouseHint context={wh.context} warehouseId={wh.warehouseId} />}
       {wh.noWarehouse && <Text style={s.emptyText}>No tienes almacenes asignados. Pide a un administrador que te asigne uno.</Text>}
       {loading ? (
-        <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+        <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
       ) : medicines.length === 0 ? (
-        <Text style={s.emptyText}>Sin medicamentos en inventario. Ingresa uno desde la consola web.</Text>
+        <Text style={s.emptyText}>{noMedicineText(wh)}</Text>
       ) : (
         <>
           <Text style={s.fieldLabel}>Medicamento</Text>
@@ -184,25 +185,23 @@ export function TreatmentForm({
             ))}
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
-          <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} className="font-mono" />
+          <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} />
           {tp.fields(submitting, selected?.unit ?? 'unidades')}
           {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
-            <Text style={[s.fieldHint, { color: '#b45309' }]}>
+            <Text style={[s.fieldHint, { color: C.warning }]}>
               Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
             </Text>
           ) : null}
           <Text style={s.fieldLabel}>Diagnóstico (opcional)</Text>
-          <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Parvovirus, vitaminas…" editable={!submitting} className="font-mono" />
+          <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Parvovirus, vitaminas…" editable={!submitting} />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
-          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           {isFeatureOn('photos') && !tp.multi ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
           <FormActions onCancel={onCancel} onSave={() => selectedId && (tp.multi && onPlan ? onPlan(selectedId, qty, diagnosis, notes, tp.plan()) : onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo))} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty)) || !tp.valid} />
         </>
       )}
       {medicines.length === 0 && !loading && (
-        <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
-          <Text style={s.cancelBtnText}>Volver</Text>
-        </Pressable>
+        <Button variant="secondary" label="Volver" onPress={onCancel} style={{ marginTop: Spacing.two }} />
       )}
     </View>
   );
@@ -228,7 +227,7 @@ export function ObservationForm({
         ))}
       </View>
       <Text style={s.fieldLabel}>Notas</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Describe lo observado…" editable={!submitting} multiline numberOfLines={3} className="font-mono" style={{ minHeight: 72, textAlignVertical: 'top' }} />
+      <Input value={notes} onChangeText={setNotes} placeholder="Describe lo observado…" editable={!submitting} multiline numberOfLines={3} style={{ minHeight: 72, textAlignVertical: 'top' }} />
       <FormActions onCancel={onCancel} onSave={() => onSave(type, notes)} submitting={submitting} disabled={!notes.trim()} />
     </View>
   );
@@ -288,13 +287,11 @@ export function FoodForm({
       <Text style={s.formTitle}>Registrar alimento</Text>
       {rationKg ? <Text style={s.fieldHint}>Le tocan {rationKg} kg por día ({lactating ? 'en lactancia' : 'vacía o en gestación'}).</Text> : null}
       {loading ? (
-        <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+        <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
       ) : foodTypes.length === 0 ? (
         <>
           <Text style={s.emptyText}>Sin alimento disponible. Ingresa stock desde la consola web.</Text>
-          <Pressable style={[s.cancelBtn, { marginTop: Spacing.two }]} onPress={onCancel}>
-            <Text style={s.cancelBtnText}>Volver</Text>
-          </Pressable>
+          <Button variant="secondary" label="Volver" onPress={onCancel} style={{ marginTop: Spacing.two }} />
         </>
       ) : (
         <>
@@ -307,9 +304,9 @@ export function FoodForm({
             ))}
           </ScrollView>
           <Text style={s.fieldLabel}>Cantidad (kg){selectedType ? ` — ${selectedType.unit}` : ''}</Text>
-          <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 2.5" editable={!submitting} className="font-mono" />
+          <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 2.5" editable={!submitting} />
           <Text style={s.fieldLabel}>Notas (opcional)</Text>
-          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+          <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           <FormActions onCancel={onCancel} onSave={() => selectedType && onSave(selectedType.bag.id, kg, notes)} submitting={submitting} disabled={!selectedItemId || !kg.trim() || isNaN(parseFloat(kg))} saveLabel="Registrar" />
         </>
       )}
@@ -330,7 +327,7 @@ export function NewCycleForm({
         Se abrirá un nuevo ciclo para esta cerda. El ciclo comienza en estado "Abierto" hasta que se registre un servicio.
       </Text>
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones iniciales…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones iniciales…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => onSave(notes)} submitting={submitting} saveLabel="Iniciar ciclo" />
     </View>
   );
@@ -414,7 +411,7 @@ export function ServiceForm({
         <>
           <Text style={s.fieldLabel}>Verraco (opcional)</Text>
           {boarsLoading ? (
-            <ActivityIndicator size="small" color="#94a3b8" style={{ alignSelf: 'flex-start' }} />
+            <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
           ) : boars.length === 0 ? (
             <Text style={s.fieldHint}>Sin verracos registrados.</Text>
           ) : (
@@ -430,9 +427,9 @@ export function ServiceForm({
         </>
       )}
       <Text style={s.fieldLabel}>Fecha de servicio (DD/MM/AAAA)</Text>
-      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => (repeat ? onSave(serviceType, date, selectedBoarId ?? undefined, notes, undefined) : setStep('pen'))}
@@ -469,35 +466,35 @@ export function PartoForm({
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar nacimiento</Text>
 
-      <Divider title="FECHA Y HORA" />
+      <SectionTitle title="Fecha y hora" />
       <View style={s.partoRow}>
         <View style={{ flex: 2 }}>
           <Text style={s.fieldLabel}>Fecha (DD/MM/AAAA)</Text>
-          <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+          <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.fieldLabel}>Hora (HH:MM)</Text>
-          <Input value={time} onChangeText={setTime} placeholder="06:30" keyboardType="numeric" editable={!submitting} className="font-mono" />
+          <Input value={time} onChangeText={setTime} placeholder="06:30" keyboardType="numeric" editable={!submitting} />
         </View>
       </View>
 
-      <Divider title="LECHONES" />
+      <SectionTitle title="Lechones" />
       <View style={s.partoRow}>
         <View style={{ flex: 1 }}>
           <Text style={s.fieldLabel}>Nacidos vivos *</Text>
-          <Input keyboardType="number-pad" value={alive} onChangeText={setAlive} placeholder="0" editable={!submitting} className="font-mono" />
+          <Input keyboardType="number-pad" value={alive} onChangeText={setAlive} placeholder="0" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.fieldLabel}>Nacidos muertos</Text>
-          <Input keyboardType="number-pad" value={dead} onChangeText={setDead} placeholder="0" editable={!submitting} className="font-mono" />
+          <Input keyboardType="number-pad" value={dead} onChangeText={setDead} placeholder="0" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.fieldLabel}>Momificados</Text>
-          <Input keyboardType="number-pad" value={mummified} onChangeText={setMummified} placeholder="0" editable={!submitting} className="font-mono" />
+          <Input keyboardType="number-pad" value={mummified} onChangeText={setMummified} placeholder="0" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.fieldLabel}>Peso prom. (kg)</Text>
-          <Input keyboardType="decimal-pad" value={avgWeightKg} onChangeText={setAvgWeightKg} placeholder="1.3" editable={!submitting} className="font-mono" />
+          <Input keyboardType="decimal-pad" value={avgWeightKg} onChangeText={setAvgWeightKg} placeholder="1.3" editable={!submitting} />
         </View>
       </View>
 
@@ -511,7 +508,7 @@ export function PartoForm({
         </View>
       ) : null}
 
-      <Divider title="OBSERVACIONES" />
+      <SectionTitle title="Observaciones" />
       <Input
         value={notes}
         onChangeText={setNotes}
@@ -519,7 +516,6 @@ export function PartoForm({
         editable={!submitting}
         multiline
         numberOfLines={3}
-        className="font-mono"
         style={{ minHeight: 72, textAlignVertical: 'top' }}
       />
 
@@ -568,21 +564,21 @@ export function DesteteForm({
         {avgBirthWeightKg != null ? ` Peso al nacer: ${avgBirthWeightKg.toFixed(2)} kg.` : ''}
       </Text>
       <Text style={s.fieldLabel}>Fecha de destete (DD/MM/AAAA)</Text>
-      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
       <Text style={s.fieldLabel}>Muertos durante la lactancia</Text>
-      <Input keyboardType="number-pad" value={deaths} onChangeText={setDeaths} placeholder="0" editable={!submitting} className="font-mono" />
+      <Input keyboardType="number-pad" value={deaths} onChangeText={setDeaths} placeholder="0" editable={!submitting} />
       {(fosteredInCount || fosteredOutCount) ? (
         <Text style={s.fieldHint}>
           Camada: {bornAlive ?? 0} nacidos vivos{fosteredInCount ? ` + ${fosteredInCount} recibidos` : ''}{fosteredOutCount ? ` − ${fosteredOutCount} cedidos` : ''}.
         </Text>
       ) : null}
       {actualFarrowDate && daysSince(actualFarrowDate) < 21 ? (
-        <Text style={[s.fieldHint, { color: '#b45309' }]}>
+        <Text style={[s.fieldHint, { color: C.warning }]}>
           Destete temprano: la lactancia lleva {daysSince(actualFarrowDate)} días (lo normal es 21 a 28).
         </Text>
       ) : null}
       <Text style={s.fieldLabel}>Cantidad destetada *</Text>
-      <Input keyboardType="number-pad" value={qty} onChangeText={setQty} placeholder="Ej: 10" editable={!submitting} className="font-mono" />
+      <Input keyboardType="number-pad" value={qty} onChangeText={setQty} placeholder="Ej: 10" editable={!submitting} />
       <Text style={s.fieldLabel}>Peso promedio al destete (kg)</Text>
       <Input
         keyboardType="decimal-pad"
@@ -590,10 +586,9 @@ export function DesteteForm({
         onChangeText={setAvgWeightKg}
         placeholder="Ej: 7.2"
         editable={!submitting}
-        className="font-mono"
       />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones del destete…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones del destete…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => onSave({ date, qty, avgWeightKg, deaths, notes })}
@@ -631,7 +626,7 @@ export function LossForm({
         ))}
       </View>
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => type && onSave(type, notes)}
@@ -676,8 +671,8 @@ export function PigletDeathForm({
           </Pressable>
         ))}
       </View>
-      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="1" editable={!submitting} className="font-mono" />
-      {!isNaN(qty) && qty > available ? <Text style={[s.fieldHint, { color: '#dc2626' }]}>La camada tiene {available} lechones.</Text> : null}
+      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="1" editable={!submitting} />
+      {!isNaN(qty) && qty > available ? <Text style={[s.fieldHint, { color: C.danger }]}>La camada tiene {available} lechones.</Text> : null}
       <Text style={s.fieldLabel}>Causa</Text>
       <View style={s.chipRow}>
         {PIGLET_CAUSES.map((c) => (
@@ -687,7 +682,7 @@ export function PigletDeathForm({
         ))}
       </View>
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Ej: diarrea amarilla, nació débil…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Ej: diarrea amarilla, nació débil…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => onSave(count, cause, notes)}
@@ -741,7 +736,7 @@ export function FosterForm({
       <Text style={s.fieldHint}>La camada tiene {available} lechones. La madre que los recibe debe estar en lactancia.</Text>
       <Text style={s.fieldLabel}>Madre que los recibe *</Text>
       {nurses == null ? (
-        <ActivityIndicator color="#94a3b8" />
+        <ActivityIndicator color={C.textSubtle} />
       ) : nurses.length === 0 ? (
         <Text style={s.fieldHint}>No hay otra madre en lactancia.</Text>
       ) : (
@@ -754,7 +749,7 @@ export function FosterForm({
         </View>
       )}
       <Text style={s.fieldLabel}>Cantidad de lechones *</Text>
-      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="Ej: 3" editable={!submitting} className="font-mono" />
+      <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="Ej: 3" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => nurseId && onSave(nurseId, count)}
@@ -801,9 +796,9 @@ export function PregnancyCheckForm({
       </View>
       {confirmed === false && <Text style={s.fieldHint}>El ciclo se cierra como fallido (no preñada) y la madre queda lista para un nuevo servicio.</Text>}
       <Text style={s.fieldLabel}>Fecha (DD/MM/AAAA)</Text>
-      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} className="font-mono" />
+      <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
       <Text style={s.fieldLabel}>Notas (opcional)</Text>
-      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} className="font-mono" />
+      <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
         onSave={() => confirmed !== null && onSave({ date, method, confirmed, notes })}

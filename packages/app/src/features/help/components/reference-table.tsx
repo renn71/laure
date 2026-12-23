@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/common/constants/theme';
+import { Fonts, C, Spacing } from '@/common/constants/theme';
 import type { PhaseReferenceRow } from '../content/reference-data';
 
 export function PhaseReferenceCard({ phase }: { phase: PhaseReferenceRow }) {
@@ -40,7 +40,7 @@ export function PhaseReferenceCard({ phase }: { phase: PhaseReferenceRow }) {
 
 export function ReferenceTable({ rows }: { rows: { label: string; value: string }[] }) {
   return (
-    <View style={s.table}>
+    <View style={s.phaseCard}>
       {rows.map((row) => (
         <View key={row.label} style={s.row}>
           <Text style={s.label} numberOfLines={2}>{row.label}</Text>
@@ -53,7 +53,7 @@ export function ReferenceTable({ rows }: { rows: { label: string; value: string 
 
 export function ReferenceList({ items }: { items: string[] }) {
   return (
-    <View style={s.list}>
+    <View style={[s.phaseCard, s.list]}>
       {items.map((item) => (
         <View key={item} style={s.listRow}>
           <View style={s.bullet} />
@@ -67,36 +67,37 @@ export function ReferenceList({ items }: { items: string[] }) {
 const s = StyleSheet.create({
   phaseCard: {
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 10,
+    borderColor: C.border,
+    borderRadius: 14,
+    backgroundColor: C.surface,
     padding: Spacing.three,
-    gap: Spacing.two,
+    gap: 4,
   },
   phaseTitle: {
     fontSize: 13,
-    fontFamily: 'GeistMono_700Bold',
-    color: '#0f172a',
+    fontFamily: Fonts.bold,
+    color: C.text,
   },
   table: {
-    gap: Spacing.one,
+    gap: 2,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: Spacing.three,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   label: {
     flex: 1.2,
     fontSize: 12,
-    fontFamily: 'GeistMono_500Medium',
-    color: '#64748b',
+    fontFamily: Fonts.medium,
+    color: C.textMuted,
   },
   value: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#0f172a',
+    fontFamily: Fonts.semibold,
+    color: C.text,
     textAlign: 'right',
   },
   list: {
@@ -111,14 +112,14 @@ const s = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#94a3b8',
+    backgroundColor: C.primary,
     marginTop: 6,
   },
   listText: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#334155',
+    fontFamily: Fonts.sans,
+    color: C.text,
     lineHeight: 18,
   },
 });

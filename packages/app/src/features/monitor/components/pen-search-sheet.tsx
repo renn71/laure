@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/common/components/icon';
-import { Spacing, StatusColors } from '@/common/constants/theme';
+import { Fonts, C, Spacing, StatusColors } from '@/common/constants/theme';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useBackToClose } from '@/common/hooks/use-back-to-close';
@@ -133,7 +133,7 @@ export function PenSearchSheet({
       backgroundStyle={s.sheetBg}>
       <View style={s.searchRow}>
         <View style={s.inputWrap}>
-          <Icon name="search" size={16} color="#94a3b8" />
+          <Icon name="search" size={16} color={C.textSubtle} />
           <Input
             placeholder="Buscar por arete o código de lote..."
             value={query}
@@ -143,13 +143,13 @@ export function PenSearchSheet({
           />
         </View>
         <Pressable style={s.closeBtn} onPress={onClose}>
-          <Icon name="x" size={18} color="#475569" />
+          <Icon name="x" size={18} color={C.textMuted} />
         </Pressable>
       </View>
 
       <BottomSheetScrollView contentContainerStyle={s.scroll}>
         {loading ? (
-          <ActivityIndicator size="large" color="#94a3b8" style={{ marginVertical: Spacing.five }} />
+          <ActivityIndicator size="large" color={C.textSubtle} style={{ marginVertical: Spacing.five }} />
         ) : searchError ? (
           <Text style={s.emptyText}>No se pudo buscar. Intenta de nuevo.</Text>
         ) : !hasQuery ? (
@@ -160,7 +160,7 @@ export function PenSearchSheet({
           <>
             {mothers.length > 0 && (
               <View style={s.group}>
-                <Text style={s.groupLabel}>MADRES · {mothers.length}</Text>
+                <Text style={s.groupLabel}>Madres · {mothers.length}</Text>
                 {mothers.map((m) => (
                   <MotherResultRow key={m.id} animal={m} onPress={() => handlePress(motherJumpTarget(m))} />
                 ))}
@@ -168,7 +168,7 @@ export function PenSearchSheet({
             )}
             {batches.length > 0 && (
               <View style={s.group}>
-                <Text style={s.groupLabel}>LOTES · {batches.length}</Text>
+                <Text style={s.groupLabel}>Lotes · {batches.length}</Text>
                 {batches.map((b) => (
                   <BatchResultRow key={b.id} batch={b} onPress={() => handlePress(batchJumpTarget(b))} />
                 ))}
@@ -213,7 +213,7 @@ function BatchResultRow({ batch, onPress }: { batch: BatchRow; onPress: () => vo
 
   return (
     <Pressable style={[s.row, !jumpable && s.rowDisabled]} onPress={onPress} disabled={!jumpable}>
-      <View style={[s.dot, { backgroundColor: '#2563eb' }]} />
+      <View style={[s.dot, { backgroundColor: C.primary }]} />
       <View style={s.rowBody}>
         <Text style={s.rowTitle}>{batch.code}</Text>
         <Text style={s.rowSubtitle}>
@@ -226,8 +226,8 @@ function BatchResultRow({ batch, onPress }: { batch: BatchRow; onPress: () => vo
 }
 
 const s = StyleSheet.create({
-  sheetBg: { borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: '#ffffff' },
-  handle: { backgroundColor: '#cbd5e1', width: 36 },
+  sheetBg: { borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: C.surface },
+  handle: { backgroundColor: C.borderStrong, width: 36 },
 
   searchRow: {
     flexDirection: 'row',
@@ -241,9 +241,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    backgroundColor: '#f8fafc',
+    backgroundColor: C.background,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: C.border,
     borderRadius: 10,
     paddingHorizontal: Spacing.three,
   },
@@ -252,9 +252,9 @@ const s = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#f8fafc',
+    backgroundColor: C.background,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: C.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -263,20 +263,14 @@ const s = StyleSheet.create({
 
   emptyText: {
     fontSize: 13,
-    fontFamily: 'GeistMono_400Regular',
-    color: '#94a3b8',
+    fontFamily: Fonts.sans,
+    color: C.textSubtle,
     textAlign: 'center',
     marginVertical: Spacing.five,
   },
 
   group: { marginBottom: Spacing.three },
-  groupLabel: {
-    fontSize: 10,
-    fontFamily: 'GeistMono_600SemiBold',
-    color: '#94a3b8',
-    letterSpacing: 1.2,
-    marginBottom: Spacing.two,
-  },
+  groupLabel: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text, marginBottom: Spacing.two },
 
   row: {
     flexDirection: 'row',
@@ -286,16 +280,16 @@ const s = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
-    backgroundColor: '#ffffff',
+    borderColor: C.surfaceMuted,
+    backgroundColor: C.surface,
     marginBottom: Spacing.two,
   },
   rowDisabled: { opacity: 0.5 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   rowBody: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 14, fontFamily: 'GeistMono_600SemiBold', color: '#0f172a' },
-  rowSubtitle: { fontSize: 12, fontFamily: 'GeistMono_400Regular', color: '#64748b' },
-  rowQty: { fontSize: 14, fontFamily: 'GeistMono_700Bold', color: '#0f172a' },
+  rowTitle: { fontSize: 14, fontFamily: Fonts.semibold, color: C.text },
+  rowSubtitle: { fontSize: 12, fontFamily: Fonts.sans, color: C.textMuted },
+  rowQty: { fontSize: 14, fontFamily: Fonts.bold, color: C.text },
   tag: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  tagText: { fontSize: 11, fontFamily: 'GeistMono_600SemiBold' },
+  tagText: { fontSize: 11, fontFamily: Fonts.semibold },
 });

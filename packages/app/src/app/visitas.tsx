@@ -79,7 +79,7 @@ function Activities({ token, farmId, ready }: { token: string; farmId: string; r
           <Text>Guardar actividad</Text>
         </Button>
       </View>
-      <Section title="Últimas actividades">
+      <Section title="Últimas actividades" list={recent.length > 0}>
         {recent.length === 0 ? <Text variant="muted">Sin actividades registradas.</Text> : null}
         {recent.map((l, i) => (
           <ListItem
@@ -192,7 +192,7 @@ export default function VisitasScreen() {
           </Button>
         </View>
 
-        <Section title={`Dentro de la granja (${inside.length})`}>
+        <Section title={`Dentro de la granja (${inside.length})`} list={inside.length > 0}>
           {inside.length === 0 ? <Text variant="muted">Nadie pendiente de salida.</Text> : null}
           {inside.map((v, i) => (
             <ListItem
