@@ -30,7 +30,7 @@ function ResetForm() {
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="password">Nueva contraseña (mínimo 8)</Label>
+        <Label htmlFor="password">Nueva contraseña (mínimo 8, no solo números)</Label>
         <Input id="password" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       <div className="space-y-1.5">

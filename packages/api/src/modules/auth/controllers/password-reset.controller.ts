@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { newPasswordSchema } from "../../../core/password.js";
 import { AppError } from "../../../core/errors.js";
 import { clientIp, RateLimiter } from "../../../plugins/security.js";
 import { requestPasswordReset, resetPassword } from "../services/password-reset.service.js";
@@ -21,7 +22,7 @@ export async function forgotPasswordHandler(request: FastifyRequest, reply: Fast
 
 export async function resetPasswordHandler(request: FastifyRequest, reply: FastifyReply) {
   limit(byIp.hit(clientIp(request)));
-  const data = z.object({ token: z.string().min(32).max(128), password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(128) }).parse(request.body);
+  const data = z.object({ token: z.string().min(32).max(128), password: newPasswordSchema }).parse(request.body);
   await resetPassword(data.token, data.password);
   return reply.send({ ok: true });
 }

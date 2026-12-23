@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { newPasswordSchema } from "../../../core/password.js";
 import { FarmRole } from "@greeet/database";
 
 export const roleSchema = z.nativeEnum(FarmRole);
@@ -7,7 +8,7 @@ export const roleSchema = z.nativeEnum(FarmRole);
 export const createUserSchema = z
   .object({
     email: z.string().email(),
-    password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(128),
+    password: newPasswordSchema,
     firstName: z.string().min(1),
     lastName: z.string().min(1),
     roleIds: z.array(z.string()).optional(),

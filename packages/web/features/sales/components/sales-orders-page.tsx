@@ -1,7 +1,10 @@
 ﻿"use client";
 
+import { fold } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader, RowActions } from "@/components/ds";
+import {
+  ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
+} from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -9,16 +12,12 @@ import {
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Ban, Eye, LayoutGrid, List, Plus, Search, ShoppingCart, SlidersHorizontal, Truck, X } from "lucide-react";
+import { Ban, Eye, Plus, ShoppingCart, Truck } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
@@ -44,8 +43,6 @@ const STATUS_VARIANT: Record<SalesOrderStatus, "default" | "secondary" | "destru
   SETTLED: "success",
   CANCELLED: "destructive",
 };
-
-type ViewMode = "table" | "grid";
 
 function canDispatch(status: SalesOrderStatus) {
   return status === "CONFIRMED" || status === "PARTIALLY_DISPATCHED";
@@ -147,10 +144,10 @@ export function SalesOrdersPage() {
   const filtered = useMemo(() => {
     let rows = orders;
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = fold(search.trim());
       rows = rows.filter((o) =>
-        o.customer.name.toLowerCase().includes(q)
-        || (o.environment.name ?? o.environment.code).toLowerCase().includes(q));
+        fold(o.customer.name).includes(q)
+        || fold(o.environment.name ?? o.environment.code).includes(q));
     }
     if (filterStatuses.length > 0) rows = rows.filter((o) => filterStatuses.includes(o.status));
     if (filterTriggers.length > 0) rows = rows.filter((o) => filterTriggers.includes(o.paymentTrigger));
@@ -218,7 +215,8 @@ export function SalesOrdersPage() {
 
   const activeFilterCount = filterStatuses.length + filterTriggers.length;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
-  function clearAll() { setSearch(""); setFilterStatuses([]); setFilterTriggers([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
+  function clearAll() { setSearch(""); setFilterStatuses([]); setFilterTriggers([]); resetPage(); }
 
   const sortedRows = table.getRowModel().rows;
 
@@ -234,36 +232,13 @@ export function SalesOrdersPage() {
       />
 
       {/* Toolbar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder="Buscar por cliente, ambiente…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
-            className="pl-8"
-          />
-          {search && (
-            <button type="button" onClick={() => { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">
-          <SlidersHorizontal className="mr-1.5 size-4" />Filtros
-          {activeFilterCount > 0 && <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{activeFilterCount}</span>}
-        </Button>
-        {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground shrink-0"><X className="mr-1 size-3.5" /> Limpiar</Button>}
+      <Toolbar>
+        <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por cliente, ambiente…" />
+        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
         <div className="flex-1" />
-        <div className="flex items-center rounded-md border p-0.5 gap-0.5">
-          <Button type="button" variant={viewMode === "table" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => setViewMode("table")} title="Vista tabla">
-            <List className="size-4" />
-          </Button>
-          <Button type="button" variant={viewMode === "grid" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => setViewMode("grid")} title="Vista grilla">
-            <LayoutGrid className="size-4" />
-          </Button>
-        </div>
-      </div>
+        <ViewToggle value={viewMode} onChange={setViewMode} />
+      </Toolbar>
 
       {/* Content */}
       {isLoading ? (
@@ -307,41 +282,10 @@ export function SalesOrdersPage() {
       )}
 
       {/* Filter drawer */}
-      <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">
-        <DrawerContent className="flex flex-col gap-0 p-0">
-          <DrawerHeader className="border-b px-4 py-3"><DrawerTitle>Filtros</DrawerTitle></DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Estado</Label>
-              <div className="space-y-1">
-                {ORDER_STATUSES.map((status) => (
-                  <div key={status} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => { setFilterStatuses((p) => p.includes(status) ? p.filter((s) => s !== status) : [...p, status]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-                    <Checkbox id={`os-${status}`} checked={filterStatuses.includes(status)} onCheckedChange={() => { setFilterStatuses((p) => p.includes(status) ? p.filter((s) => s !== status) : [...p, status]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} />
-                    <Label htmlFor={`os-${status}`} className="cursor-pointer"><Badge variant={STATUS_VARIANT[status]}>{ORDER_STATUS_LABELS[status]}</Badge></Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Forma de pago</Label>
-              <div className="space-y-1">
-                {PAYMENT_TRIGGERS.map((trigger) => (
-                  <div key={trigger} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => { setFilterTriggers((p) => p.includes(trigger) ? p.filter((t) => t !== trigger) : [...p, trigger]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-                    <Checkbox id={`pt-${trigger}`} checked={filterTriggers.includes(trigger)} onCheckedChange={() => { setFilterTriggers((p) => p.includes(trigger) ? p.filter((t) => t !== trigger) : [...p, trigger]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} />
-                    <Label htmlFor={`pt-${trigger}`} className="cursor-pointer">{PAYMENT_TRIGGER_LABELS[trigger]}</Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <DrawerFooter className="border-t">
-            <Button variant="outline" onClick={() => { setFilterStatuses([]); setFilterTriggers([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="w-full">Limpiar filtros</Button>
-            <DrawerClose asChild><Button className="w-full" onClick={() => setDrawerOpen(false)}>Aplicar</Button></DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterStatuses([]); setFilterTriggers([]); resetPage(); }}>
+        <FilterGroup title="Estado" options={ORDER_STATUSES} selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} renderLabel={(status) => <Badge variant={STATUS_VARIANT[status]}>{ORDER_STATUS_LABELS[status]}</Badge>} />
+        <FilterGroup title="Forma de pago" options={PAYMENT_TRIGGERS} selected={filterTriggers} onChange={(v) => { setFilterTriggers(v); resetPage(); }} renderLabel={(trigger) => PAYMENT_TRIGGER_LABELS[trigger]} />
+      </FilterDrawer>
 
       <NewOrderWizard open={wizardOpen} onOpenChange={setWizardOpen} farmId={farmId} />
       {detailOrder && <OrderDetailDialog order={detailOrder} farmId={farmId} onClose={() => setDetailOrder(null)} />}

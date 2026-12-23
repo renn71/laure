@@ -1,15 +1,14 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader, RowActions } from "@/components/ds";
+import { ClearFiltersButton, FilterSelect, PageHeader, RowActions, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Eye, Package, PackagePlus, Search, X } from "lucide-react";
+import { ArrowLeftRight, Eye, Package, PackagePlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, TableSkeleton } from "@/components/ui/data-table-helpers";
 import { cn } from "@/lib/utils";
@@ -26,7 +25,6 @@ import { bob } from "../types";
 import { ALL_WAREHOUSES, WarehouseSelect } from "./warehouse-select";
 import { TransferDialog } from "./transfer-dialog";
 
-const ALL = "__all__";
 
 type Level = "ok" | "low" | "out" | "none";
 
@@ -66,7 +64,7 @@ export function StockPage() {
   });
 
   const [warehouseId, setWarehouseId] = useState(ALL_WAREHOUSES);
-  const [category, setCategory] = useState<string>(ALL);
+  const [category, setCategory] = useState<InventoryCategory | "">("");
   const [search, setSearch] = useState("");
   const [onlyAlerts, setOnlyAlerts] = useState(false);
   const [movementItem, setMovementItem] = useState<InventoryItem | null>(null);
@@ -81,7 +79,6 @@ export function StockPage() {
   });
 
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return items
       .map((item) => {
         const row = whFilter ? item.stocks?.find((s) => s.warehouseId === whFilter) : undefined;
@@ -92,8 +89,8 @@ export function StockPage() {
         return { item, qty, min, level: levelOf(qty, min), present: whFilter ? !!row : true, value };
       })
       .filter((r) => r.present || r.qty !== 0)
-      .filter((r) => category === ALL || r.item.category === category)
-      .filter((r) => !q || r.item.name.toLowerCase().includes(q))
+      .filter((r) => !category || r.item.category === category)
+      .filter((r) => matchesSearch(search, r.item.name))
       .filter((r) => !onlyAlerts || r.level === "low" || r.level === "out");
   }, [items, whFilter, category, search, onlyAlerts, valuation]);
 
@@ -104,8 +101,8 @@ export function StockPage() {
     [items],
   );
 
-  const hasFilters = !!(whFilter || category !== ALL || search.trim() || onlyAlerts);
-  function clearAll() { setWarehouseId(ALL_WAREHOUSES); setCategory(ALL); setSearch(""); setOnlyAlerts(false); }
+  const hasFilters = !!(whFilter || category || search.trim() || onlyAlerts);
+  function clearAll() { setWarehouseId(ALL_WAREHOUSES); setCategory(""); setSearch(""); setOnlyAlerts(false); }
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -174,31 +171,18 @@ export function StockPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 sm:max-w-xs sm:flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Buscar insumo…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          {multi && <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} allowAll className="sm:w-52" />}
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="sm:w-40"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Todas las categorías</SelectItem>
-              {INVENTORY_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{INVENTORY_CATEGORY_LABELS[c as InventoryCategory]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setOnlyAlerts((v) => !v)}
-          className={cn("shrink-0", onlyAlerts && "border-foreground/20 bg-accent text-foreground")}
-        >
-          Alertas{alertCount > 0 && <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums">{alertCount}</span>}
-        </Button>
-        {hasFilters && <Button type="button" variant="ghost" onClick={clearAll} className="shrink-0"><X className="size-3.5" />Limpiar</Button>}
-      </div>
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar insumo…" />
+        {multi && <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} allowAll className="w-auto min-w-40 shrink-0" />}
+        <FilterSelect allLabel="Todas las categorías" value={category} onChange={setCategory} options={INVENTORY_CATEGORIES.map((c) => ({ value: c, label: INVENTORY_CATEGORY_LABELS[c] }))} />
+        <SegmentedFilter
+          label="Nivel de stock"
+          value={onlyAlerts ? "low" : "all"}
+          onChange={(v) => setOnlyAlerts(v === "low")}
+          options={[{ value: "all", label: "Todo" }, { value: "low", label: "Por reponer", count: alertCount }]}
+        />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+      </Toolbar>
 
       {isLoading ? (
         <TableSkeleton cols={6} />

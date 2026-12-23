@@ -1,7 +1,8 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader, RowActions } from "@/components/ds";
+import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Plus, Trash2 } from "lucide-react";
@@ -39,7 +40,9 @@ export function ExpensesPage() {
 
   const [from, setFrom] = useState(monthStartInput());
   const [to, setTo] = useState(todayInput());
-  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<ExpenseType | "">("");
+  const [paidFilter, setPaidFilter] = useState<"paid" | "pending" | "">("");
+  const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
 
   const [type, setType] = useState<ExpenseType>("PAYROLL");
@@ -64,7 +67,7 @@ export function ExpensesPage() {
   const { data: expenses = [], isLoading } = useQuery({
     queryKey: ["finance", "expenses", farmId, fromIso, toIso, typeFilter],
     queryFn: () =>
-      listExpenses(farmId, { from: fromIso, to: toIso, type: typeFilter === "all" ? undefined : typeFilter }),
+      listExpenses(farmId, { from: fromIso, to: toIso, type: typeFilter || undefined }),
     enabled: Boolean(farmId),
   });
 
@@ -139,32 +142,21 @@ export function ExpensesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const total = expenses.reduce((a, e) => a + e.amountBob, 0);
+  const filtered = expenses.filter(
+    (e) => matchesSearch(search, e.concept, e.supplier?.name) && (!paidFilter || e.isPaid === (paidFilter === "paid")),
+  );
+  const { pageRows, pager } = usePagedRows(filtered);
+  const hasFilters = !!(search.trim() || typeFilter || paidFilter);
+  const clearAll = () => { setSearch(""); setTypeFilter(""); setPaidFilter(""); };
+
+  const total = filtered.reduce((a, e) => a + e.amountBob, 0);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Gastos"
         description="Sueldos, servicios, transporte y demás egresos que no son insumos."
-        actions={<><div className="space-y-1">
-            <Label className="text-xs">Desde</Label>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Hasta</Label>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Rubro</Label>
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {TYPES.map((t) => <SelectItem key={t} value={t}>{EXPENSE_TYPE_LABELS[t]}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button
+        actions={<><Button
             variant="outline"
             onClick={() => downloadCsv(farmId, "expenses", { from: fromIso, to: toIso }).catch((e: Error) => toast.error(e.message))}
           >
@@ -177,10 +169,18 @@ export function ExpensesPage() {
           </Button></Can></>}
       />
 
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por concepto o proveedor…" />
+        <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+        <FilterSelect allLabel="Todos los rubros" value={typeFilter} onChange={setTypeFilter} options={TYPES.map((t) => ({ value: t, label: EXPENSE_TYPE_LABELS[t] }))} />
+        <FilterSelect allLabel="Pagados y pendientes" value={paidFilter} onChange={setPaidFilter} options={[{ value: "paid", label: "Pagados" }, { value: "pending", label: "Pendientes" }]} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+      </Toolbar>
+
       {isLoading ? (
         <LoadingTable />
-      ) : expenses.length === 0 ? (
-        <SimpleEmpty title="Sin gastos" description="No hay gastos registrados en el periodo." />
+      ) : filtered.length === 0 ? (
+        <SimpleEmpty title="Sin gastos" description="No hay gastos con esos filtros en el periodo." />
       ) : (
         <>
           <Table>
@@ -196,7 +196,7 @@ export function ExpensesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {expenses.map((e) => (
+              {pageRows.map((e) => (
                 <TableRow key={e.id}>
                   <TableCell>{shortDate(e.incurredAt)}</TableCell>
                   <TableCell>{EXPENSE_TYPE_LABELS[e.type]}</TableCell>
@@ -233,6 +233,7 @@ export function ExpensesPage() {
               ))}
             </TableBody>
           </Table>
+          {pager}
           <div className="flex justify-end text-sm">
             <span className="text-muted-foreground">Total del periodo:&nbsp;</span>
             <span className="font-semibold tabular-nums">{bob(total)}</span>

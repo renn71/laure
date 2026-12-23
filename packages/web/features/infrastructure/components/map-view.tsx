@@ -1,7 +1,8 @@
 ﻿"use client";
 
+import { fold } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField, Toolbar } from "@/components/ds";
 import { useMemo, useState, useEffect } from "react";
 import {
   useReactTable,
@@ -14,17 +15,11 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
-import { Grid3X3, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { Grid3X3, Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import {
-  Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle,
-} from "@/components/ui/drawer";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -33,7 +28,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
-import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
+import { EmptyState, PaginationControls } from "@/components/ui/data-table-helpers";
 
 import { getBarn, listBarns } from "@/features/infrastructure/lib/api";
 import { useInfraData } from "@/features/infrastructure/hooks/use-infra-data";
@@ -82,9 +77,9 @@ export function MapView() {
   const filteredPens = useMemo(() => {
     let rows = pens;
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = fold(search.trim());
       rows = rows.filter(
-        (p) => p.code.toLowerCase().includes(q) || (p.notes ?? "").toLowerCase().includes(q)
+        (p) => fold(p.code).includes(q) || fold(p.notes ?? "").includes(q)
       );
     }
     if (filterStatuses.length > 0) rows = rows.filter((p) => filterStatuses.includes(p.status));
@@ -139,6 +134,9 @@ export function MapView() {
   });
 
   const activeFilterCount = filterStatuses.length;
+  const hasFilters = !!search.trim() || activeFilterCount > 0;
+  const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
+  function clearAll() { setSearch(""); setFilterStatuses([]); resetPage(); }
 
   if (loadingMe) return <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-5 animate-spin" /> Cargando…</div>;
   if (!me) return <LoginRedirect />;
@@ -196,36 +194,11 @@ export function MapView() {
             <p className="text-sm font-medium">Jaulas</p>
 
             {/* Toolbar */}
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-                <Input
-                  placeholder="Buscar jaula…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-8 w-48"
-                />
-                {search && (
-                  <button type="button" onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">
-                <SlidersHorizontal className="mr-1.5 size-4" />
-                Filtros
-                {activeFilterCount > 0 && (
-                  <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </Button>
-              {(search || activeFilterCount > 0) && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => { setSearch(""); setFilterStatuses([]); }} className="text-muted-foreground shrink-0">
-                  <X className="mr-1 size-3.5" /> Limpiar
-                </Button>
-              )}
-            </div>
+            <Toolbar>
+              <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar jaula…" />
+              <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
+              {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+            </Toolbar>
           </div>
 
           {/* Pen table */}
@@ -234,8 +207,8 @@ export function MapView() {
               icon={Grid3X3}
               title={pens.length === 0 ? "Sin jaulas" : "Sin resultados"}
               description={pens.length === 0 ? "Este galpón no tiene jaulas configuradas." : "Prueba ajustando los filtros o la búsqueda."}
-              hasFilters={!!search.trim() || filterStatuses.length > 0}
-              onClear={() => { setSearch(""); setFilterStatuses([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
+              hasFilters={hasFilters}
+              onClear={clearAll}
             />
           ) : (
             <Table>
@@ -271,35 +244,10 @@ export function MapView() {
         </>
       )}
 
-      {/* Filter Drawer */}
-      <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">
-        <DrawerContent className="flex flex-col gap-0 p-0">
-          <DrawerHeader className="border-b px-4 py-3"><DrawerTitle>Filtros</DrawerTitle></DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Estado de jaula</Label>
-              <div className="space-y-1">
-                {PEN_STATUSES.map((status) => (
-                  <div key={status} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => setFilterStatuses((p) => p.includes(status) ? p.filter((s) => s !== status) : [...p, status])}>
-                    <Checkbox id={`ps-${status}`} checked={filterStatuses.includes(status)}
-                      onCheckedChange={() => setFilterStatuses((p) => p.includes(status) ? p.filter((s) => s !== status) : [...p, status])} />
-                    <Label htmlFor={`ps-${status}`} className="cursor-pointer">
-                      <Badge variant={PEN_STATUS_VARIANT[status]}>{PEN_STATUS_LABELS[status]}</Badge>
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <DrawerFooter className="border-t">
-            <Button variant="outline" onClick={() => setFilterStatuses([])} className="w-full">Limpiar filtros</Button>
-            <DrawerClose asChild>
-              <Button className="w-full" onClick={() => setDrawerOpen(false)}>Aplicar</Button>
-            </DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+      {/* Filtros */}
+      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterStatuses([]); resetPage(); }}>
+        <FilterGroup title="Estado de jaula" options={PEN_STATUSES} selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} renderLabel={(status) => <Badge variant={PEN_STATUS_VARIANT[status]}>{PEN_STATUS_LABELS[status]}</Badge>} />
+      </FilterDrawer>
     </div>
   );
 }

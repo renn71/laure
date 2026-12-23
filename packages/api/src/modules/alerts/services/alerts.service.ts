@@ -331,10 +331,10 @@ export async function generateAlerts(farmId: string): Promise<NewAlert[]> {
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
-export async function listAlerts(farmId: string, isRead?: boolean) {
+export async function listAlerts(farmId: string, types: AlertType[], isRead?: boolean) {
   await generateAlerts(farmId).catch(() => {/* non-fatal */});
 
-  const where: Record<string, unknown> = { farmId };
+  const where: Record<string, unknown> = { farmId, type: { in: types } };
   if (isRead !== undefined) where.isRead = isRead;
 
   return prisma.alert.findMany({
@@ -345,8 +345,8 @@ export async function listAlerts(farmId: string, isRead?: boolean) {
   });
 }
 
-export async function markAlertRead(farmId: string, id: string) {
-  const existing = await prisma.alert.findFirst({ where: { id, farmId } });
+export async function markAlertRead(farmId: string, id: string, types: AlertType[]) {
+  const existing = await prisma.alert.findFirst({ where: { id, farmId, type: { in: types } } });
   if (!existing) return null;
   return prisma.alert.update({ where: { id }, data: { isRead: true, resolvedAt: new Date() } });
 }

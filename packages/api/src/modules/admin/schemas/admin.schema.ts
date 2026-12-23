@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { newPasswordSchema } from "../../../core/password.js";
 import { MODULE_KEYS } from "../../../core/modules.js";
 import { createUserSchema, patchUserSchema } from "../../farms/schemas/farms.schema.js";
 
@@ -12,7 +13,7 @@ export const createFarmSchema = z.object({
   startTrial: z.boolean().optional(),
   admin: z.object({
     email: z.string().email(),
-    password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(128),
+    password: newPasswordSchema,
     firstName: z.string().min(1),
     lastName: z.string().min(1),
   }),

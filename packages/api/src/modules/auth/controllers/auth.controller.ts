@@ -2,13 +2,10 @@ import type { FastifyRequest, FastifyReply } from "fastify";
 import { loginSchema, patchProfileSchema, activeFarmSchema, changePasswordSchema } from "../schemas/auth.schema.js";
 import * as authService from "../services/auth.service.js";
 import { AppError } from "../../../core/errors.js";
-import { assertLoginAllowed, recordLoginFailure, recordLoginSuccess } from "../../../plugins/security.js";
+import { assertLoginAllowed, passwordChecks, recordLoginFailure, recordLoginSuccess } from "../../../plugins/security.js";
 
 export async function loginHandler(request: FastifyRequest, reply: FastifyReply) {
-  const parsed = loginSchema.safeParse(request.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  }
+  const parsed = { data: loginSchema.parse(request.body) };
   const { email, password } = parsed.data;
   assertLoginAllowed(request, email);
   try {
@@ -22,12 +19,18 @@ export async function loginHandler(request: FastifyRequest, reply: FastifyReply)
 }
 
 export async function changePasswordHandler(request: FastifyRequest, reply: FastifyReply) {
-  const parsed = changePasswordSchema.safeParse(request.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
+  const parsed = { data: changePasswordSchema.parse(request.body) };
+  // Con una sesión abierta ajena (celular prestado) no se puede ir probando la contraseña actual.
+  const userId = request.claims!.sub;
+  passwordChecks.assertAllowed(userId);
+  try {
+    const session = await authService.changePassword(userId, parsed.data.currentPassword, parsed.data.newPassword);
+    passwordChecks.clear(userId);
+    return reply.send(session);
+  } catch (e) {
+    if (e instanceof AppError && e.code === "WRONG_PASSWORD") passwordChecks.fail(userId);
+    throw e;
   }
-  const session = await authService.changePassword(request.claims!.sub, parsed.data.currentPassword, parsed.data.newPassword);
-  return reply.send(session);
 }
 
 /** El token vive en el cliente; cerrar sesión en un dispositivo es borrarlo allí. */
@@ -50,19 +53,13 @@ export async function getMeHandler(request: FastifyRequest, reply: FastifyReply)
 }
 
 export async function patchProfileHandler(request: FastifyRequest, reply: FastifyReply) {
-  const parsed = patchProfileSchema.safeParse(request.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  }
+  const parsed = { data: patchProfileSchema.parse(request.body) };
   const result = await authService.patchProfile(request.claims!.sub, parsed.data);
   return reply.send(result);
 }
 
 export async function setActiveFarmHandler(request: FastifyRequest, reply: FastifyReply) {
-  const parsed = activeFarmSchema.safeParse(request.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  }
+  const parsed = { data: activeFarmSchema.parse(request.body) };
   const result = await authService.setActiveFarm(request.claims!.sub, parsed.data.farmId);
   return reply.send(result);
 }

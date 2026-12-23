@@ -172,6 +172,7 @@ const allNav: NavItem[] = [
   { title: "Cuentas por cobrar", url: "/finanzas/cobranzas", icon: Banknote, key: "aging", group: "finanzas" },
   { title: "Contabilidad", url: "/finanzas/contabilidad", icon: BookOpenCheck, key: "accounting", group: "finanzas" },
 
+  { title: "Ayuda", url: "/ayuda", icon: HelpCircle, key: "help", group: "config" },
   { title: "Configuración", url: "/configuracion", icon: Settings, key: "configuracion", group: "config" },
   {
     title: "Plataforma",
@@ -339,20 +340,6 @@ export function AppSidebar() {
 
       <SidebarFooter className="pb-3">
         <SidebarMenu>
-          {/* <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Soporte">
-              <HelpCircle className="h-4 w-4" />
-              <span>Soporte</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Feedback">
-              <Send className="h-4 w-4" />
-              <span>Feedback</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarSeparator className="my-1" /> */}
-
           <SidebarUserMenu />
         </SidebarMenu>
       </SidebarFooter>

@@ -29,6 +29,7 @@ import { billingModule, farmSubscriptionModule } from "./modules/billing/index.j
 import { registerAuthContext } from "./plugins/auth-context.js";
 import { registerCors } from "./plugins/cors.js";
 import { registerAccessGuard } from "./plugins/access-guard.js";
+import { registerFarmRefs } from "./plugins/farm-refs.js";
 import { registerSecurity } from "./plugins/security.js";
 import { env } from "./config/env.js";
 import { farmAccessModule, adminAccessModule } from "./modules/access/index.js";
@@ -41,20 +42,26 @@ import { reportError } from "./lib/report-error.js";
 import { AppError } from "./core/errors.js";
 
 /** Fastify instance for `server.ts` or tests. */
-export async function buildApp() {
+export async function buildApp(options: { onRoute?: (route: { method: string | string[]; url: string }) => void } = {}) {
   const fastify = Fastify({
     logger: false,
     disableRequestLogging: true,
     // Detrás de un proxy/balanceador la IP real viene en X-Forwarded-For; sin esto el límite de peticiones sería global.
-    trustProxy: env.TRUST_PROXY,
+    // Solo se cree la última dirección, la que agrega el proxy propio: las anteriores las puede inventar el cliente
+    // para esquivar los límites de intentos.
+    trustProxy: env.TRUST_PROXY ? (_address: string, hop: number) => hop < 1 : false,
     bodyLimit: 1_048_576,
   });
+
+  // Solo para pruebas que recorren todas las rutas (scripts/check-isolation.ts).
+  if (options.onRoute) fastify.addHook("onRoute", options.onRoute);
 
   await registerSecurity(fastify);
   await registerCors(fastify);
   await registerAuthContext(fastify);
   await registerIdempotency(fastify);
   await registerAccessGuard(fastify);
+  await registerFarmRefs(fastify);
 
   // Antes de registrar los módulos: Fastify copia el manejador a cada plugin al cargarlo.
   fastify.setErrorHandler((err, request, reply) => {
@@ -62,7 +69,12 @@ export async function buildApp() {
       return reply.code(err.status).send({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     }
     if (err instanceof ZodError) {
-      return reply.code(400).send({ error: "Datos inválidos", code: "INVALID_INPUT", details: err.flatten() });
+      return reply.code(400).send({
+        // Los mensajes propios (p. ej. la regla de contraseña) se muestran tal cual; los de Zod vienen en inglés.
+        error: err.issues.find((i) => i.code === "custom")?.message ?? "Datos inválidos",
+        code: "INVALID_INPUT",
+        details: err.flatten(),
+      });
     }
     const prismaCode = (err as { code?: unknown }).code;
     if (prismaCode === "P2002") {

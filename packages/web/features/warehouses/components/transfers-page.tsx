@@ -1,8 +1,9 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowRight, Check, Truck, X } from "lucide-react";
@@ -26,12 +27,12 @@ const STATUS_STYLE: Record<TransferStatus, string> = {
   CANCELLED: "bg-muted text-muted-foreground",
 };
 
-const TABS: { key: "all" | TransferStatus; label: string }[] = [
-  { key: "IN_TRANSIT", label: "En tránsito" },
-  { key: "all", label: "Todas" },
-  { key: "RECEIVED", label: "Recibidas" },
-  { key: "CANCELLED", label: "Anuladas" },
-];
+const TABS = [
+  { value: "IN_TRANSIT", label: "En tránsito" },
+  { value: "all", label: "Todas" },
+  { value: "RECEIVED", label: "Recibidas" },
+  { value: "CANCELLED", label: "Anuladas" },
+] as const;
 
 function formatDateTime(iso: string) {
   return new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
@@ -47,6 +48,7 @@ export function TransfersPage() {
   const { context } = useInventoryContext(farmId);
 
   const [tab, setTab] = useState<"all" | TransferStatus>("IN_TRANSIT");
+  const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: "receive" | "cancel"; transfer: InventoryTransfer } | null>(null);
 
@@ -60,6 +62,10 @@ export function TransfersPage() {
     queryKey: ["transfers", farmId, "IN_TRANSIT"],
     queryFn: () => listTransfers(farmId!, { status: "IN_TRANSIT" }),
   });
+
+  const filtered = transfers.filter((t) =>
+    matchesSearch(search, `T-${t.number}`, t.fromWarehouse.name, t.toWarehouse.name, t.notes, ...t.lines.map((l) => l.item.name)),
+  );
 
   const act = useMutation({
     mutationFn: ({ kind, transfer }: { kind: "receive" | "cancel"; transfer: InventoryTransfer }) =>
@@ -94,38 +100,29 @@ export function TransfersPage() {
         )}</>}
       />
 
-      <div className="flex gap-1 overflow-x-auto border-b">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition-colors",
-              tab === t.key ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-            {t.key === "IN_TRANSIT" && inTransit.length > 0 && (
-              <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums">{inTransit.length}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por insumo, almacén o número…" />
+        <SegmentedFilter
+          label="Estado de la transferencia"
+          value={tab}
+          onChange={setTab}
+          options={TABS.map((t) => (t.value === "IN_TRANSIT" ? { ...t, count: inTransit.length } : t))}
+        />
+      </Toolbar>
 
       {isLoading ? (
         <div className="space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-lg" />)}</div>
-      ) : transfers.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={Truck}
           title={tab === "IN_TRANSIT" ? "Nada en tránsito" : "Sin transferencias"}
           description={tab === "IN_TRANSIT" ? "Las transferencias pendientes de recibir aparecerán aquí." : "Aún no se registraron traslados entre almacenes."}
-          hasFilters={false}
-          onClear={() => {}}
+          hasFilters={!!search.trim()}
+          onClear={() => setSearch("")}
         />
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
-          {transfers.map((t) => (
+          {filtered.map((t) => (
             <li key={t.id} className="flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">

@@ -1,7 +1,8 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -113,12 +114,17 @@ export function CountsPage() {
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
   const canManage = canMe(me, "warehouse.manage");
   const [newOpen, setNewOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<CountStatus | "all">("all");
 
   const { data: counts = [], isLoading } = useQuery({
     enabled: !!farmId,
     queryKey: ["counts", farmId],
     queryFn: () => listCounts(farmId!),
   });
+
+  const filtered = counts.filter((c) => (status === "all" || c.status === status) && matchesSearch(search, `C-${c.number}`, c.warehouse.name, c.notes));
+  const hasFilters = !!search.trim() || status !== "all";
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -132,20 +138,32 @@ export function CountsPage() {
         actions={<>{canManage && <Button type="button" onClick={() => setNewOpen(true)}><Plus className="size-3.5" />Nuevo<span className="hidden sm:inline"> conteo</span></Button>}</>}
       />
 
+      {counts.length > 0 && (
+        <Toolbar>
+          <SearchField value={search} onChange={setSearch} placeholder="Buscar por número o almacén…" />
+          <SegmentedFilter
+            label="Estado del conteo"
+            value={status}
+            onChange={setStatus}
+            options={[{ value: "all", label: "Todos" }, ...(Object.keys(COUNT_STATUS_LABELS) as CountStatus[]).map((s) => ({ value: s, label: COUNT_STATUS_LABELS[s] }))]}
+          />
+        </Toolbar>
+      )}
+
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-lg" />)}</div>
-      ) : counts.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={ClipboardCheck}
           title="Sin conteos"
           description="Haz un conteo físico para cuadrar el stock del sistema con lo que realmente hay en el almacén."
-          hasFilters={false}
-          onClear={() => {}}
+          hasFilters={hasFilters}
+          onClear={() => { setSearch(""); setStatus("all"); }}
           action={canManage && <Button type="button" variant="outline" size="sm" onClick={() => setNewOpen(true)}><Plus className="size-3.5" />Nuevo conteo</Button>}
         />
       ) : (
         <ul className="divide-y rounded-lg border">
-          {counts.map((c) => (
+          {filtered.map((c) => (
             <li key={c.id}>
               <Link href={`/almacen/conteos/${c.id}`} className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/40">
                 <div className="min-w-0 flex-1">

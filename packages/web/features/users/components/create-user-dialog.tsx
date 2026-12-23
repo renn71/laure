@@ -78,7 +78,7 @@ export function CreateUserDialog({
             <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" className="text-base md:text-sm" />
           </div>
           <div className="space-y-2">
-            <Label>Contraseña (mínimo 8 caracteres)</Label>
+            <Label>Contraseña (mínimo 8, no solo números)</Label>
             <Input value={password} type="password" onChange={(e) => setPassword(e.target.value)} className="text-base md:text-sm" />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

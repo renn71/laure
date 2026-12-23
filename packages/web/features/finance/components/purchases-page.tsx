@@ -1,8 +1,9 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Can } from "@/components/can";
-import { PageHeader, RowActions } from "@/components/ds";
+import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
 import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
 import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import { useMemo, useState } from "react";
@@ -50,6 +51,15 @@ type LineDraft = {
 
 const EMPTY_LINE: LineDraft = { itemId: "", description: "", quantity: "1", unit: "u", unitCostBob: "0", bagWeightKg: "", lotNumber: "", expiresAt: "" };
 
+type PurchaseState = "order" | "due" | "paid" | "cancelled";
+const STATE_LABELS: Record<PurchaseState, string> = { order: "Pedidos por recibir", due: "Con saldo", paid: "Pagadas", cancelled: "Anuladas" };
+
+function purchaseState(p: Purchase): PurchaseState {
+  if (p.status === "CANCELLED") return "cancelled";
+  if (p.status === "DRAFT") return "order";
+  return p.totalBob - p.paidBob > 0.01 ? "due" : "paid";
+}
+
 export function PurchasesPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
@@ -57,6 +67,9 @@ export function PurchasesPage() {
 
   const [from, setFrom] = useState(monthStartInput());
   const [to, setTo] = useState(todayInput());
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<PurchaseCategory | "">("");
+  const [stateFilter, setStateFilter] = useState<PurchaseState | "">("");
   const [open, setOpen] = useState(false);
   const [isOrder, setIsOrder] = useState(false);
   const { isOn } = useAccess();
@@ -204,6 +217,16 @@ export function PurchasesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const filtered = purchases.filter(
+    (p) =>
+      matchesSearch(search, p.supplier.name, p.invoiceNumber, p.documentNumber) &&
+      (!categoryFilter || p.category === categoryFilter) &&
+      (!stateFilter || purchaseState(p) === stateFilter),
+  );
+  const { pageRows, pager } = usePagedRows(filtered);
+  const hasFilters = !!(search.trim() || categoryFilter || stateFilter);
+  const clearAll = () => { setSearch(""); setCategoryFilter(""); setStateFilter(""); };
+
   const canSave =
     Boolean(supplierId) &&
     lines.length > 0 &&
@@ -215,15 +238,7 @@ export function PurchasesPage() {
       <PageHeader
         title="Compras"
         description="Al contado descuenta caja; a crédito genera cuotas por pagar. El stock se actualiza solo."
-        actions={<><div className="space-y-1">
-            <Label className="text-xs">Desde</Label>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Hasta</Label>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
-          </div>
-          <Button
+        actions={<><Button
             variant="outline"
             onClick={() => downloadCsv(farmId, "purchases", { from: fromIso, to: toIso }).catch((e: Error) => toast.error(e.message))}
           >
@@ -236,10 +251,28 @@ export function PurchasesPage() {
           </Button></Can></>}
       />
 
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por proveedor o factura…" />
+        <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+        <FilterSelect
+          allLabel="Todas las categorías"
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          options={(Object.keys(PURCHASE_CATEGORY_LABELS) as PurchaseCategory[]).map((v) => ({ value: v, label: PURCHASE_CATEGORY_LABELS[v] }))}
+        />
+        <FilterSelect
+          allLabel="Todos los estados"
+          value={stateFilter}
+          onChange={setStateFilter}
+          options={(Object.keys(STATE_LABELS) as PurchaseState[]).map((v) => ({ value: v, label: STATE_LABELS[v] }))}
+        />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+      </Toolbar>
+
       {isLoading ? (
         <LoadingTable />
-      ) : purchases.length === 0 ? (
-        <SimpleEmpty title="Sin compras" description="No hay compras registradas en el periodo." />
+      ) : filtered.length === 0 ? (
+        <SimpleEmpty title="Sin compras" description="No hay compras con esos filtros en el periodo." />
       ) : (
         <Table>
           <TableHeader>
@@ -255,7 +288,7 @@ export function PurchasesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {purchases.map((p) => {
+            {pageRows.map((p) => {
               const saldo = p.totalBob - p.paidBob;
               return (
                 <TableRow key={p.id} className={p.status === "CANCELLED" ? "opacity-50" : ""}>
@@ -293,6 +326,7 @@ export function PurchasesPage() {
           </TableBody>
         </Table>
       )}
+      {!isLoading && pager}
 
       {receiveTarget && (
         <ReceiveOrderDialog

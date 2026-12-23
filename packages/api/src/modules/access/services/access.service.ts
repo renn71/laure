@@ -253,9 +253,15 @@ export async function patchMember(
   membershipId: string,
   actor: Actor,
   data: { roleIds?: string[]; role?: FarmRole; isActive?: boolean },
+  actorUserId?: string,
 ) {
   const membership = await prisma.farmMembership.findFirst({ where: { id: membershipId, farmId }, include: { roleAssignments: { include: { role: true } } } });
   if (!membership) throw new AppError(404, "Membership not found");
+
+  // Nadie se quita el acceso ni se cambia los roles a sí mismo: evita quedarse fuera por error y subirse permisos.
+  if (actorUserId && membership.userId === actorUserId) {
+    throw new AppError(409, "No puedes cambiar tu propio acceso; pídeselo a otro administrador", "SELF_ACCESS");
+  }
 
   // Un no-administrador no puede tocar a un administrador.
   if (actor && !actor.isAdmin && membership.roleAssignments.some((a) => a.role.isAdmin)) {

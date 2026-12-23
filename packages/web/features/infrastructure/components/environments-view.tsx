@@ -1,7 +1,10 @@
 ﻿"use client";
 
+import { fold } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader, RowActions } from "@/components/ds";
+import {
+  ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
+} from "@/components/ds";
 import { useState, useMemo } from "react";
 import {
   useReactTable,
@@ -14,20 +17,15 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LayoutGrid, Layers, List, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import {
   EmptyState, PaginationControls, TableSkeleton,
@@ -59,8 +57,6 @@ const TYPE_VARIANT: Record<EnvironmentType, "default" | "secondary" | "destructi
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat("es", { dateStyle: "medium" }).format(new Date(iso));
 }
-
-type ViewMode = "table" | "grid";
 
 const PAGE_SIZES = [5, 10, 20, 50];
 
@@ -266,11 +262,11 @@ export function EnvironmentsView() {
   const filtered = useMemo(() => {
     let rows = environments;
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = fold(search.trim());
       rows = rows.filter((e) =>
-        (e.name ?? "").toLowerCase().includes(q) ||
-        ENV_TYPE_LABELS[e.type].toLowerCase().includes(q) ||
-        (e.notes ?? "").toLowerCase().includes(q)
+        fold(e.name ?? "").includes(q) ||
+        fold(ENV_TYPE_LABELS[e.type]).includes(q) ||
+        fold(e.notes ?? "").includes(q)
       );
     }
     if (filterTypes.length > 0) rows = rows.filter((e) => filterTypes.includes(e.type));
@@ -297,7 +293,8 @@ export function EnvironmentsView() {
   const activeFilterCount = filterTypes.length;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
 
-  function clearAll() { setSearch(""); setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
+  function clearAll() { setSearch(""); setFilterTypes([]); resetPage(); }
 
   if (loadingMe) return null;
   if (!me) return <LoginRedirect />;
@@ -319,53 +316,13 @@ export function EnvironmentsView() {
       />
 
       {/* Toolbar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder="Buscar ambientes…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
-            className="pl-8"
-          />
-          {search && (
-            <button type="button" onClick={() => { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-
-        <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">
-          <SlidersHorizontal className="mr-1.5 size-4" />
-          Filtros
-          {activeFilterCount > 0 && (
-            <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
-              {activeFilterCount}
-            </span>
-          )}
-        </Button>
-
-        {hasFilters && (
-          <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground shrink-0">
-            <X className="mr-1 size-3.5" /> Limpiar
-          </Button>
-        )}
-
+      <Toolbar>
+        <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar ambientes…" />
+        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
         <div className="flex-1" />
-
-        {/* View toggle */}
-        <div className="flex items-center rounded-md border p-0.5 gap-0.5">
-          <Button type="button" variant={viewMode === "table" ? "secondary" : "ghost"} size="icon" className="h-7 w-7"
-            onClick={() => setViewMode("table")} title="Vista tabla">
-            <List className="size-4" />
-          </Button>
-          <Button type="button" variant={viewMode === "grid" ? "secondary" : "ghost"} size="icon" className="h-7 w-7"
-            onClick={() => setViewMode("grid")} title="Vista grilla">
-            <LayoutGrid className="size-4" />
-          </Button>
-        </div>
-      </div>
+        <ViewToggle value={viewMode} onChange={setViewMode} />
+      </Toolbar>
 
       {/* Content */}
       {isLoading ? (
@@ -435,47 +392,9 @@ export function EnvironmentsView() {
       )}
 
       {/* Filter drawer */}
-      <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">
-        <DrawerContent className="flex flex-col gap-0 p-0">
-          <DrawerHeader className="border-b px-4 py-3">
-            <DrawerTitle>Filtros</DrawerTitle>
-          </DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Tipo de ambiente</Label>
-              <div className="space-y-1">
-                {envTypes.map((type) => (
-                  <div key={type}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => {
-                      setFilterTypes((p) => p.includes(type) ? p.filter((t) => t !== type) : [...p, type]);
-                      setPagination((p) => ({ ...p, pageIndex: 0 }));
-                    }}>
-                    <Checkbox id={`filter-type-${type}`} checked={filterTypes.includes(type)}
-                      onCheckedChange={() => {
-                        setFilterTypes((p) => p.includes(type) ? p.filter((t) => t !== type) : [...p, type]);
-                        setPagination((p) => ({ ...p, pageIndex: 0 }));
-                      }} />
-                    <Label htmlFor={`filter-type-${type}`} className="cursor-pointer flex items-center gap-2">
-                      <Badge variant={TYPE_VARIANT[type]} className="pointer-events-none">
-                        {ENV_TYPE_LABELS[type]}
-                      </Badge>
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <DrawerFooter className="border-t">
-            <Button variant="outline" onClick={() => { setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="w-full">
-              Limpiar filtros
-            </Button>
-            <DrawerClose asChild>
-              <Button className="w-full" onClick={() => setDrawerOpen(false)}>Aplicar</Button>
-            </DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterTypes([]); resetPage(); }}>
+        <FilterGroup title="Tipo de ambiente" options={envTypes} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(type) => <Badge variant={TYPE_VARIANT[type]}>{ENV_TYPE_LABELS[type]}</Badge>} />
+      </FilterDrawer>
 
       {/* Confirm delete */}
       {editing && (

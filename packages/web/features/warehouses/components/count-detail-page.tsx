@@ -1,11 +1,13 @@
 "use client";
 
+import { SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
+import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Save, Search, X } from "lucide-react";
+import { ArrowLeft, Check, Save, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -52,7 +54,6 @@ export function CountDetailPage({ id }: { id: string }) {
 
   const rows = useMemo(() => {
     if (!count) return [];
-    const q = search.trim().toLowerCase();
     return count.lines
       .map((l) => {
         const raw = draft[l.itemId] ?? "";
@@ -60,7 +61,7 @@ export function CountDetailPage({ id }: { id: string }) {
         const diff = counted == null || Number.isNaN(counted) ? null : round(counted - l.systemQuantity);
         return { ...l, raw, counted, diff };
       })
-      .filter((r) => !q || r.item.name.toLowerCase().includes(q))
+      .filter((r) => matchesSearch(search, r.item.name))
       .filter((r) => filter === "all" || (filter === "pending" ? r.counted == null : r.diff != null && r.diff !== 0));
   }, [count, draft, search, filter]);
 
@@ -175,24 +176,15 @@ export function CountDetailPage({ id }: { id: string }) {
             <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Con diferencia</p><p className="mt-1 text-lg font-semibold tabular-nums">{totals.diffs}</p></div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative min-w-0 sm:max-w-xs sm:flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="Buscar insumo…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
-            </div>
-            <div className="flex gap-0.5 rounded-md border p-0.5">
-              {([["all", "Todos"], ["pending", "Pendientes"], ["diff", "Con diferencia"]] as const).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setFilter(k)}
-                  className={cn("rounded px-2.5 py-1 text-xs font-medium transition-colors", filter === k ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Toolbar>
+            <SearchField value={search} onChange={setSearch} placeholder="Buscar insumo…" />
+            <SegmentedFilter
+              label="Avance del conteo"
+              value={filter}
+              onChange={setFilter}
+              options={[{ value: "all", label: "Todos" }, { value: "pending", label: "Pendientes" }, { value: "diff", label: "Con diferencia", count: totals.diffs }]}
+            />
+          </Toolbar>
 
           {/* Móvil */}
           <ul className="divide-y rounded-lg border md:hidden">

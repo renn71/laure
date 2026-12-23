@@ -1,22 +1,23 @@
 ﻿"use client";
 
+import { fold } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader, RowActions } from "@/components/ds";
+import {
+  ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
+} from "@/components/ds";
 import { useEffect, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Building2, LayoutGrid, List, Pencil, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Ban, Building2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -35,8 +36,6 @@ const CUSTOMER_TYPES = Object.keys(CUSTOMER_TYPE_LABELS) as CustomerType[];
 const TYPE_VARIANT: Record<CustomerType, "default" | "secondary" | "destructive" | "outline" | "success"> = {
   FRIGORIFICO: "destructive", TRADER: "secondary", DIRECT: "success", EXPORT: "default", OTHER: "outline",
 };
-
-type ViewMode = "table" | "grid";
 
 // ── Grid components ───────────────────────────────────────────────────────────
 
@@ -176,13 +175,13 @@ export function CustomersPage() {
   const filtered = useMemo(() => {
     let rows = customers;
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = fold(search.trim());
       rows = rows.filter((c) =>
-        c.name.toLowerCase().includes(q)
-        || (c.nit ?? "").toLowerCase().includes(q)
-        || (c.contactName ?? "").toLowerCase().includes(q)
-        || (c.phone ?? "").toLowerCase().includes(q)
-        || (c.senasagCode ?? "").toLowerCase().includes(q));
+        fold(c.name).includes(q)
+        || fold(c.nit ?? "").includes(q)
+        || fold(c.contactName ?? "").includes(q)
+        || fold(c.phone ?? "").includes(q)
+        || fold(c.senasagCode ?? "").includes(q));
     }
     if (filterTypes.length > 0) rows = rows.filter((c) => filterTypes.includes(c.customerType));
     return rows;
@@ -237,7 +236,8 @@ export function CustomersPage() {
 
   const activeFilterCount = filterTypes.length;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
-  function clearAll() { setSearch(""); setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
+  function clearAll() { setSearch(""); setFilterTypes([]); resetPage(); }
 
   const sortedRows = table.getRowModel().rows;
 
@@ -253,36 +253,13 @@ export function CustomersPage() {
       />
 
       {/* Toolbar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder="Buscar por nombre, NIT, contacto…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
-            className="pl-8"
-          />
-          {search && (
-            <button type="button" onClick={() => { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">
-          <SlidersHorizontal className="mr-1.5 size-4" />Filtros
-          {activeFilterCount > 0 && <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{activeFilterCount}</span>}
-        </Button>
-        {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground shrink-0"><X className="mr-1 size-3.5" /> Limpiar</Button>}
+      <Toolbar>
+        <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por nombre, NIT, contacto…" />
+        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
         <div className="flex-1" />
-        <div className="flex items-center rounded-md border p-0.5 gap-0.5">
-          <Button type="button" variant={viewMode === "table" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => setViewMode("table")} title="Vista tabla">
-            <List className="size-4" />
-          </Button>
-          <Button type="button" variant={viewMode === "grid" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => setViewMode("grid")} title="Vista grilla">
-            <LayoutGrid className="size-4" />
-          </Button>
-        </div>
-      </div>
+        <ViewToggle value={viewMode} onChange={setViewMode} />
+      </Toolbar>
 
       {/* Content */}
       {isLoading ? (
@@ -333,29 +310,9 @@ export function CustomersPage() {
       )}
 
       {/* Filter drawer */}
-      <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">
-        <DrawerContent className="flex flex-col gap-0 p-0">
-          <DrawerHeader className="border-b px-4 py-3"><DrawerTitle>Filtros</DrawerTitle></DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Tipo de cliente</Label>
-              <div className="space-y-1">
-                {CUSTOMER_TYPES.map((type) => (
-                  <div key={type} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => { setFilterTypes((p) => p.includes(type) ? p.filter((t) => t !== type) : [...p, type]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-                    <Checkbox id={`ct-${type}`} checked={filterTypes.includes(type)} onCheckedChange={() => { setFilterTypes((p) => p.includes(type) ? p.filter((t) => t !== type) : [...p, type]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} />
-                    <Label htmlFor={`ct-${type}`} className="cursor-pointer"><Badge variant={TYPE_VARIANT[type]}>{CUSTOMER_TYPE_LABELS[type]}</Badge></Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <DrawerFooter className="border-t">
-            <Button variant="outline" onClick={() => { setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="w-full">Limpiar filtros</Button>
-            <DrawerClose asChild><Button className="w-full" onClick={() => setDrawerOpen(false)}>Aplicar</Button></DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterTypes([]); resetPage(); }}>
+        <FilterGroup title="Tipo de cliente" options={CUSTOMER_TYPES} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(type) => <Badge variant={TYPE_VARIANT[type]}>{CUSTOMER_TYPE_LABELS[type]}</Badge>} />
+      </FilterDrawer>
 
       <CustomerDialog
         open={open}

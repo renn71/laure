@@ -1,10 +1,11 @@
 ﻿"use client";
 
+import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, SearchField, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Scale, Search, X } from "lucide-react";
+import { Scale } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,9 +33,8 @@ export function SettlementsPage() {
   const pending = executions.filter((e) => e.status === "DISPATCHED" && !e.settlement);
   const awaitingConfirm = executions.filter((e) => e.settlement?.status === "PENDING");
 
-  const q = search.trim().toLowerCase();
-  const filteredPending = q ? pending.filter((e) => e.customer.name.toLowerCase().includes(q)) : pending;
-  const filteredAwaiting = q ? awaitingConfirm.filter((e) => e.customer.name.toLowerCase().includes(q)) : awaitingConfirm;
+  const filteredPending = pending.filter((e) => matchesSearch(search, e.customer.name));
+  const filteredAwaiting = awaitingConfirm.filter((e) => matchesSearch(search, e.customer.name));
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,11 +44,9 @@ export function SettlementsPage() {
       />
 
       {(pending.length > 0 || awaitingConfirm.length > 0) && (
-        <div className="relative max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <Input placeholder="Buscar por cliente…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
-          {search && <button type="button" onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
-        </div>
+        <Toolbar>
+          <SearchField value={search} onChange={setSearch} placeholder="Buscar por cliente…" />
+        </Toolbar>
       )}
 
       {isLoading ? (

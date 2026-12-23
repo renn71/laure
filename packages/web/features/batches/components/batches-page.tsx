@@ -1,9 +1,10 @@
 ﻿"use client";
 
+import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader, RowActions } from "@/components/ds";
+import { ClearFiltersButton, FilterSelect, PageHeader, RowActions, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -537,6 +538,8 @@ type DialogState =
 
 export function BatchesPage() {
   const [statusFilter, setStatusFilter] = useState<BatchStatus | "ALL">("ACTIVE");
+  const [search, setSearch] = useState("");
+  const [section, setSection] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -639,8 +642,19 @@ export function BatchesPage() {
     },
   ];
 
+  const filtered = useMemo(
+    () => batches.filter((b) => (!section || b.environment.id === section) && matchesSearch(search, b.code, b.environment.name, b.environment.code, b.pen?.code)),
+    [batches, section, search],
+  );
+  const sections = useMemo(
+    () => [...new Map(batches.map((b) => [b.environment.id, b.environment.name ?? b.environment.code]))].map(([value, label]) => ({ value, label })),
+    [batches],
+  );
+  const hasFilters = !!(search.trim() || section);
+  const clearAll = () => { setSearch(""); setSection(""); setPageIndex(0); };
+
   const table = useReactTable({
-    data: batches,
+    data: filtered,
     columns,
     state: { sorting, pagination: { pageIndex, pageSize } },
     onSortingChange: setSorting,
@@ -656,7 +670,7 @@ export function BatchesPage() {
 
   const activeBatches = batches.filter((b) => b.status === "ACTIVE");
   const totalAnimals = activeBatches.reduce((s, b) => s + b.currentQuantity, 0);
-  const pageCount = Math.ceil(batches.length / pageSize);
+  const pageCount = Math.ceil(filtered.length / pageSize);
 
   return (
     <div className="flex flex-col gap-4">
@@ -690,32 +704,31 @@ export function BatchesPage() {
         </Card>
       </div>
 
-      {/* Filter */}
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Estado:</span>
-        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v as BatchStatus | "ALL"); setPageIndex(0); }}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Todos</SelectItem>
-            {BATCH_STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>{BATCH_STATUS_LABELS[s]}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {/* Filtros */}
+      <Toolbar>
+        <SearchField value={search} onChange={(v) => { setSearch(v); setPageIndex(0); }} placeholder="Buscar por código o jaula…" />
+        <SegmentedFilter
+          label="Estado del lote"
+          value={statusFilter}
+          onChange={(v) => { setStatusFilter(v); setPageIndex(0); }}
+          options={[...BATCH_STATUSES.map((s) => ({ value: s, label: BATCH_STATUS_LABELS[s] })), { value: "ALL" as const, label: "Todos" }]}
+        />
+        <FilterSelect allLabel="Todas las secciones" value={section} onChange={(v) => { setSection(v); setPageIndex(0); }} options={sections} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+      </Toolbar>
 
       {/* Table */}
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
         </div>
-      ) : batches.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={Package}
           title="Sin lotes"
           description="Crea el primer lote con el botón de arriba."
-          hasFilters={false}
-          onClear={() => setStatusFilter("ACTIVE")}
+          hasFilters={hasFilters}
+          onClear={clearAll}
         />
       ) : (
         <>
@@ -756,7 +769,7 @@ export function BatchesPage() {
             pageIndex={pageIndex}
             pageSize={pageSize}
             pageCount={pageCount}
-            filteredCount={batches.length}
+            filteredCount={filtered.length}
             onPageChange={setPageIndex}
             onPageSizeChange={(s) => { setPageSize(s); setPageIndex(0); }}
           />

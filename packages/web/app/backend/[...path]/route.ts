@@ -7,8 +7,9 @@ import { SESSION_COOKIE } from "@/lib/session-cookie";
  */
 const apiBase = () => (process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020").replace(/\/+$/, "");
 
+const MAX_BODY = 12 * 1024 * 1024;
 const WEEK = 60 * 60 * 24 * 7;
-const FORWARD = ["content-type", "accept", "user-agent", "x-forwarded-for", "idempotency-key"];
+const FORWARD = ["content-type", "accept", "user-agent", "idempotency-key"];
 const RETURN = ["content-type", "content-disposition", "cache-control", "retry-after"];
 
 /** Con sesión en cookie, un sitio ajeno no debe poder escribir en nombre del usuario. */
@@ -17,7 +18,13 @@ function crossSite(request: NextRequest): boolean {
   if (site) return site !== "same-origin" && site !== "none";
   const origin = request.headers.get("origin");
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  return !!origin && new URL(origin).host !== host;
+  // "null" es lo que manda una página aislada o un archivo local: nunca es nuestra web.
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true;
+  }
 }
 
 function isHttps(request: NextRequest) {
@@ -42,8 +49,18 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // Solo la última dirección, que agrega nuestro túnel; las anteriores las escribe el cliente y servirían para
+  // esquivar los límites de intentos.
+  const clientIp = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  if (clientIp) headers.set("x-forwarded-for", clientIp);
+
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (token) headers.set("authorization", `Bearer ${token}`);
+
+  // El mismo tope que la API, antes de cargar el cuerpo en memoria.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) {
+    return NextResponse.json({ error: "El archivo o los datos son demasiado grandes", code: "BODY_TOO_LARGE" }, { status: 413 });
+  }
 
   let upstream: Response;
   try {

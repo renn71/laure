@@ -23,11 +23,11 @@ import { getInventorySettingsWithLocks, updateInventorySettingsAsTenant } from "
 const MANAGE = ["warehouse.manage"];
 type Params = { farmId: string; id: string; itemId: string };
 
-function parse<S extends ZodTypeAny>(schema: S, data: unknown, reply: FastifyReply): z.infer<S> | null {
+function parse<S extends ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
   const parsed = schema.safeParse(data);
   if (parsed.success) return parsed.data;
-  void reply.code(400).send({ error: "Invalid input", message: "Datos inválidos", details: parsed.error.flatten() });
-  return null;
+  // Lanzar (y no responder aquí) evita que Fastify intente enviar una segunda respuesta al volver del handler.
+  throw parsed.error;
 }
 
 async function tenant(request: FastifyRequest, reply: FastifyReply) {
@@ -54,13 +54,13 @@ export async function getWarehouseHandler(request: FastifyRequest, reply: Fastif
 
 export async function createWarehouseHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
-  const body = parse(createWarehouseSchema, request.body, reply); if (!body) return;
+  const body = parse(createWarehouseSchema, request.body);
   return reply.code(201).send(await warehouses.createWarehouse(p.farmId, body));
 }
 
 export async function updateWarehouseHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
-  const body = parse(updateWarehouseSchema, request.body, reply); if (!body) return;
+  const body = parse(updateWarehouseSchema, request.body);
   return warehouses.updateWarehouse(p.farmId, p.id, body);
 }
 
@@ -76,7 +76,7 @@ export async function setDefaultWarehouseHandler(request: FastifyRequest, reply:
 
 export async function updateWarehouseStockHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
-  const body = parse(updateWarehouseStockSchema, request.body, reply); if (!body) return;
+  const body = parse(updateWarehouseStockSchema, request.body);
   return warehouses.updateWarehouseStock(p.farmId, p.id, p.itemId, body);
 }
 
@@ -95,7 +95,7 @@ export async function getSettingsHandler(request: FastifyRequest, reply: Fastify
 export async function updateSettingsHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = request.params as Params;
   if (!(await assertCan(reply, request.claims!, p.farmId, ["settings.farm"]))) return;
-  const body = parse(tenantSettingsSchema, request.body, reply); if (!body) return;
+  const body = parse(tenantSettingsSchema, request.body);
   return updateInventorySettingsAsTenant(p.farmId, body);
 }
 
@@ -103,13 +103,13 @@ export async function updateSettingsHandler(request: FastifyRequest, reply: Fast
 
 export async function listMovementsHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await tenant(request, reply); if (!p) return;
-  const q = parse(listMovementsQuerySchema, request.query, reply); if (!q) return;
+  const q = parse(listMovementsQuerySchema, request.query);
   return movements.listMovements(p.farmId, q);
 }
 
 export async function exportMovementsHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await tenant(request, reply); if (!p) return;
-  const q = parse(listMovementsQuerySchema, request.query, reply); if (!q) return;
+  const q = parse(listMovementsQuerySchema, request.query);
   const csv = await movements.exportMovementsCsv(p.farmId, q);
   const stamp = new Date().toISOString().slice(0, 10);
   return reply
@@ -129,13 +129,13 @@ export async function valuationHandler(request: FastifyRequest, reply: FastifyRe
 
 export async function listTransfersHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await tenant(request, reply); if (!p) return;
-  const q = parse(listTransfersQuerySchema, request.query, reply); if (!q) return;
+  const q = parse(listTransfersQuerySchema, request.query);
   return transfers.listTransfers(p.farmId, q);
 }
 
 export async function createTransferHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
-  const body = parse(createTransferSchema, request.body, reply); if (!body) return;
+  const body = parse(createTransferSchema, request.body);
   return reply.code(201).send(await transfers.createTransfer(p.farmId, request.claims!.sub, body));
 }
 
@@ -164,13 +164,13 @@ export async function getCountHandler(request: FastifyRequest, reply: FastifyRep
 
 export async function createCountHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
-  const body = parse(createCountSchema, request.body, reply); if (!body) return;
+  const body = parse(createCountSchema, request.body);
   return reply.code(201).send(await counts.createCount(p.farmId, request.claims!.sub, body));
 }
 
 export async function updateCountHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
-  const body = parse(updateCountLinesSchema, request.body, reply); if (!body) return;
+  const body = parse(updateCountLinesSchema, request.body);
   return counts.updateCountLines(p.farmId, p.id, body);
 }
 

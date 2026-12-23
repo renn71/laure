@@ -24,10 +24,7 @@ async function guardSuper(reply: FastifyReply, userId: string): Promise<boolean>
 export async function createFarmHandler(request: FastifyRequest, reply: FastifyReply) {
   if (await guardSuper(reply, request.claims!.sub)) return;
 
-  const parsed = createFarmSchema.safeParse(request.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  }
+  const parsed = { data: createFarmSchema.parse(request.body) };
 
   const result = await adminService.createFarm(parsed.data);
   return reply.code(201).send(result);
@@ -48,10 +45,7 @@ export async function createFarmUserHandler(request: FastifyRequest, reply: Fast
   if (await guardSuper(reply, request.claims!.sub)) return;
   const { farmId } = request.params as { farmId: string };
 
-  const parsed = createFarmUserSchema.safeParse(request.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  }
+  const parsed = { data: createFarmUserSchema.parse(request.body) };
 
   const result = await adminService.createFarmUser(farmId, parsed.data);
   return reply.code(201).send(result);
@@ -61,10 +55,7 @@ export async function patchFarmUserHandler(request: FastifyRequest, reply: Fasti
   if (await guardSuper(reply, request.claims!.sub)) return;
   const { farmId, membershipId } = request.params as { farmId: string; membershipId: string };
 
-  const parsed = patchFarmUserSchema.safeParse(request.body);
-  if (!parsed.success) {
-    return reply.code(400).send({ error: "Invalid input", details: parsed.error.flatten() });
-  }
+  const parsed = { data: patchFarmUserSchema.parse(request.body) };
 
   return adminService.patchFarmUser(farmId, membershipId, parsed.data);
 }

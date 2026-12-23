@@ -27,8 +27,8 @@ export type RowAction = {
   /** No aplica a esta fila: se guarda su espacio para que los íconos queden alineados. */
   hidden?: boolean;
   disabled?: boolean;
-  /** Sin este permiso la acción no existe para el usuario. */
-  permission?: string;
+  /** Sin este permiso (o alguno de la lista) la acción no existe para el usuario. */
+  permission?: string | string[];
   /** Pide confirmación antes de ejecutar. */
   confirm?: { title: React.ReactNode; description?: React.ReactNode; confirmLabel?: string };
 };
@@ -47,10 +47,10 @@ const SLOT = {
  * (ojo para ver, más la acción principal) y lo demás en el menú "⋯".
  */
 export function RowActions({ actions, className }: { actions: RowAction[]; className?: string }) {
-  const { can } = useAccess();
+  const { canAny } = useAccess();
   const [confirming, setConfirming] = React.useState<RowAction | null>(null);
 
-  const allowed = actions.filter((a) => !a.permission || can(a.permission));
+  const allowed = actions.filter((a) => !a.permission || canAny([a.permission].flat()));
   const inline = allowed.filter((a) => a.primary && !a.destructive);
   const rest = allowed.filter((a) => !a.primary || a.destructive);
   const menu = [...rest.filter((a) => !a.destructive), ...rest.filter((a) => a.destructive)].filter((a) => !a.hidden);

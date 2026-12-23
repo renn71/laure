@@ -1,7 +1,8 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { PageTabs } from "@/components/page-tabs";
-import { PageHeader, StatGrid, StatTile, StatusBadge, type Tone, RowActions } from "@/components/ds";
+import { PageHeader, RowActions, SearchField, SegmentedFilter, StatGrid, StatTile, StatusBadge, type Tone, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Eye } from "lucide-react";
@@ -43,12 +44,17 @@ function overdueBadge(days: number) {
 export function PayablesPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
+  const [search, setSearch] = useState("");
+  const [due, setDue] = useState<"all" | "overdue" | "current">("all");
 
   const { data, isLoading } = useQuery({
     queryKey: ["finance", "payables", farmId],
     queryFn: () => fetchPayables(farmId),
     enabled: Boolean(farmId),
   });
+  const all = data?.rows ?? [];
+  const rows = all.filter((r) => matchesSearch(search, r.supplierName, r.documentRef) && (due === "all" || (due === "overdue" ? r.daysOverdue > 0 : r.daysOverdue <= 0)));
+  const { pageRows, pager } = usePagedRows(rows);
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,10 +72,24 @@ export function PayablesPage() {
 
       {data ? <AgingSummary totals={data.totals} /> : null}
 
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por proveedor o documento…" />
+        <SegmentedFilter
+          label="Vencimiento"
+          value={due}
+          onChange={setDue}
+          options={[
+            { value: "all", label: "Todas" },
+            { value: "overdue", label: "Vencidas", count: all.filter((r) => r.daysOverdue > 0).length },
+            { value: "current", label: "Al día" },
+          ]}
+        />
+      </Toolbar>
+
       {isLoading ? (
         <LoadingTable />
-      ) : !data || data.rows.length === 0 ? (
-        <SimpleEmpty title="Sin deudas" description="No hay cuotas pendientes con proveedores." />
+      ) : rows.length === 0 ? (
+        <SimpleEmpty title={all.length > 0 ? "Sin resultados" : "Sin deudas"} description={all.length > 0 ? "Ninguna cuota coincide con los filtros." : "No hay cuotas pendientes con proveedores."} />
       ) : (
         <Table>
           <TableHeader>
@@ -84,7 +104,7 @@ export function PayablesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.rows.map((r) => (
+            {pageRows.map((r) => (
               <TableRow key={r.installmentId}>
                 <TableCell className="font-medium">{r.supplierName}</TableCell>
                 <TableCell>{r.documentRef ?? "—"}</TableCell>
@@ -98,6 +118,7 @@ export function PayablesPage() {
           </TableBody>
         </Table>
       )}
+      {pager}
     </div>
   );
 }
@@ -105,6 +126,8 @@ export function PayablesPage() {
 export function ReceivablesAgingPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
+  const [search, setSearch] = useState("");
+  const [due, setDue] = useState<"all" | "overdue" | "current">("all");
   const [statementFor, setStatementFor] = useState<{ id: string; name: string } | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -112,6 +135,9 @@ export function ReceivablesAgingPage() {
     queryFn: () => fetchReceivablesAging(farmId),
     enabled: Boolean(farmId),
   });
+  const all = data?.rows ?? [];
+  const rows = all.filter((r) => matchesSearch(search, r.customerName) && (due === "all" || (due === "overdue" ? r.daysOverdue > 0 : r.daysOverdue <= 0)));
+  const { pageRows, pager } = usePagedRows(rows);
 
   const statement = useQuery({
     queryKey: ["finance", "statement", farmId, statementFor?.id],
@@ -141,10 +167,24 @@ export function ReceivablesAgingPage() {
         tabs={[
           {
             value: "cuotas", label: "Por cuota", count: data?.rows.length,
-            content: isLoading ? (
+            content: <>
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por cliente…" />
+        <SegmentedFilter
+          label="Vencimiento"
+          value={due}
+          onChange={setDue}
+          options={[
+            { value: "all", label: "Todas" },
+            { value: "overdue", label: "Vencidas", count: all.filter((r) => r.daysOverdue > 0).length },
+            { value: "current", label: "Al día" },
+          ]}
+        />
+      </Toolbar>
+      {isLoading ? (
         <LoadingTable />
-      ) : !data || data.rows.length === 0 ? (
-        <SimpleEmpty title="Sin cobranzas pendientes" description="Todas las cuotas de venta están cobradas." />
+      ) : rows.length === 0 ? (
+        <SimpleEmpty title={all.length > 0 ? "Sin resultados" : "Sin cobranzas pendientes"} description={all.length > 0 ? "Ninguna cuota coincide con los filtros." : "Todas las cuotas de venta están cobradas."} />
       ) : (
         <Table>
           <TableHeader>
@@ -158,7 +198,7 @@ export function ReceivablesAgingPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.rows.map((r) => (
+            {pageRows.map((r) => (
               <TableRow key={r.installmentId}>
                 <TableCell className="font-medium">{r.customerName}</TableCell>
                 <TableCell className="tabular-nums">{r.installmentNumber}</TableCell>
@@ -170,7 +210,9 @@ export function ReceivablesAgingPage() {
             ))}
           </TableBody>
         </Table>
-      ),
+      )}
+      {pager}
+            </>,
           },
           {
             value: "clientes", label: "Por cliente", count: data?.byCustomer.length, hidden: !data || data.byCustomer.length === 0,

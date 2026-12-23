@@ -1,11 +1,14 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, MailCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { RowActions, StatusBadge } from "@/components/ds";
+import {
+  ClearFiltersButton, DateRangeFilter, FilterSelect, inDateRange, RowActions, SearchField, SegmentedFilter, StatusBadge, Toolbar, usePagedRows,
+} from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,8 +28,17 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
   const qc = useQueryClient();
   const [v, setV] = useState(EMPTY_VISITOR);
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [where, setWhere] = useState<"all" | "inside">("all");
+  const [range, setRange] = useState({ from: "", to: "" });
   const refresh = () => qc.invalidateQueries({ queryKey: ["visitors", farmId] });
   const { data = [] } = useQuery({ queryKey: ["visitors", farmId], queryFn: () => listVisitors(farmId), enabled: !!farmId });
+  const rows = data.filter(
+    (x) => matchesSearch(search, x.visitorName, x.company, x.purpose, x.vehiclePlate) && (where === "all" || !x.exitedAt) && inDateRange(x.enteredAt, range.from, range.to),
+  );
+  const { pageRows, pager } = usePagedRows(rows);
+  const hasFilters = !!(search.trim() || range.from || range.to || where !== "all");
+  const clearAll = () => { setSearch(""); setWhere("all"); setRange({ from: "", to: "" }); };
 
   const add = useMutation({
     mutationFn: () => createVisitor(farmId, { ...v, lastPigContact: v.lastPigContact ? new Date(v.lastPigContact).toISOString() : null }),
@@ -50,11 +62,18 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
 
   return (
     <div className="space-y-4">
-      {canRecord && (
-        <div className="flex justify-end">
-          <Button onClick={() => setOpen(true)}>Registrar ingreso</Button>
-        </div>
-      )}
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por nombre, empresa o placa…" />
+        <SegmentedFilter
+          label="Visitas"
+          value={where}
+          onChange={setWhere}
+          options={[{ value: "all", label: "Todas" }, { value: "inside", label: "Dentro ahora", count: data.filter((x) => !x.exitedAt).length }]}
+        />
+        <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}>Registrar ingreso</Button>}
+      </Toolbar>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -97,7 +116,7 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.map((x) => (
+          {pageRows.map((x) => (
             <TableRow key={x.id}>
               <TableCell>{when(x.enteredAt)}</TableCell>
               <TableCell>{x.visitorName}{x.company ? ` (${x.company})` : ""}</TableCell>
@@ -114,11 +133,12 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
               </TableCell>
             </TableRow>
           ))}
-          {data.length === 0 && (
-            <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Sin ingresos registrados</TableCell></TableRow>
+          {rows.length === 0 && (
+            <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{hasFilters ? "Ningún ingreso coincide con los filtros" : "Sin ingresos registrados"}</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
+      {pager}
     </div>
   );
 }
@@ -129,8 +149,17 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
   const qc = useQueryClient();
   const [f, setF] = useState(EMPTY_LOG);
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState<LogType | "">("");
+  const [range, setRange] = useState({ from: "", to: "" });
   const refresh = () => qc.invalidateQueries({ queryKey: ["biosecurity-logs", farmId] });
   const { data = [] } = useQuery({ queryKey: ["biosecurity-logs", farmId], queryFn: () => listLogs(farmId), enabled: !!farmId });
+  const rows = data.filter(
+    (x) => matchesSearch(search, x.area, x.method, x.description, x.responsible) && (!type || x.type === type) && inDateRange(x.occurredAt, range.from, range.to),
+  );
+  const { pageRows, pager } = usePagedRows(rows);
+  const hasFilters = !!(search.trim() || type || range.from || range.to);
+  const clearAll = () => { setSearch(""); setType(""); setRange({ from: "", to: "" }); };
   const onError = (e: Error) => toast.error(e.message);
   const add = useMutation({
     mutationFn: () => createLog(farmId, f),
@@ -154,11 +183,13 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
 
   return (
     <div className="space-y-4">
-      {canRecord && (
-        <div className="flex justify-end">
-          <Button onClick={() => setOpen(true)}>Registrar actividad</Button>
-        </div>
-      )}
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por zona, producto o detalle…" />
+        <FilterSelect allLabel="Todas las actividades" value={type} onChange={setType} options={(Object.keys(LOG_TYPES) as LogType[]).map((t) => ({ value: t, label: LOG_TYPES[t] }))} />
+        <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}>Registrar actividad</Button>}
+      </Toolbar>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -205,7 +236,7 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.map((x) => (
+          {pageRows.map((x) => (
             <TableRow key={x.id}>
               <TableCell>{when(x.occurredAt)}</TableCell>
               <TableCell>
@@ -232,11 +263,12 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
               </TableCell>
             </TableRow>
           ))}
-          {data.length === 0 && (
-            <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Sin registros</TableCell></TableRow>
+          {rows.length === 0 && (
+            <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{hasFilters ? "Ningún registro coincide con los filtros" : "Sin registros"}</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
+      {pager}
     </div>
   );
 }

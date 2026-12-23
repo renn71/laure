@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /** Barra de herramientas sobre listados: búsqueda, filtros, vista. */
 export function Toolbar({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("flex items-center gap-2", className)}>{children}</div>;
+  return <div className={cn("flex flex-wrap items-center gap-2", className)}>{children}</div>;
 }
 
 export function SearchField({
@@ -23,7 +23,7 @@ export function SearchField({
   className?: string;
 }) {
   return (
-    <div className={cn("relative min-w-0 flex-1 sm:max-w-xs", className)}>
+    <div className={cn("relative min-w-40 flex-1 sm:max-w-xs", className)}>
       <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
       <Input placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="pl-8" />
       {value && (
@@ -57,7 +57,7 @@ export function FilterButton({ count = 0, onClick }: { count?: number; onClick: 
 
 export function ClearFiltersButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button type="button" variant="ghost" onClick={onClick} className="hidden shrink-0 sm:inline-flex">
+    <Button type="button" variant="ghost" onClick={onClick} className="shrink-0">
       <X className="size-3.5" />
       Limpiar
     </Button>

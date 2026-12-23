@@ -1,10 +1,11 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader, RowActions } from "@/components/ds";
+import { ClearFiltersButton, FilterSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,8 @@ export function SuppliersPage() {
   const qc = useQueryClient();
 
   const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<SupplierType | "">("");
+  const [termsFilter, setTermsFilter] = useState<PaymentTerms | "">("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -62,12 +65,16 @@ export function SuppliersPage() {
   });
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return suppliers;
     return suppliers.filter(
-      (s) => s.name.toLowerCase().includes(q) || (s.nit ?? "").toLowerCase().includes(q),
+      (s) =>
+        matchesSearch(search, s.name, s.nit, s.contactName, s.phone) &&
+        (!typeFilter || s.supplierType === typeFilter) &&
+        (!termsFilter || s.defaultTerms === termsFilter),
     );
-  }, [suppliers, search]);
+  }, [suppliers, search, typeFilter, termsFilter]);
+
+  const hasFilters = !!(search.trim() || typeFilter || termsFilter);
+  const clearAll = () => { setSearch(""); setTypeFilter(""); setTermsFilter(""); };
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["finance", "suppliers", farmId] });
 
@@ -143,20 +150,30 @@ export function SuppliersPage() {
         </Button></Can>}
       />
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Buscar por nombre o NIT…"
-          className="pl-8"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por nombre, NIT o contacto…" />
+        <FilterSelect
+          allLabel="Todos los rubros"
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={(Object.keys(SUPPLIER_TYPE_LABELS) as SupplierType[]).map((v) => ({ value: v, label: SUPPLIER_TYPE_LABELS[v] }))}
         />
-      </div>
+        <FilterSelect
+          allLabel="Contado y crédito"
+          value={termsFilter}
+          onChange={setTermsFilter}
+          options={(Object.keys(TERMS_LABELS) as PaymentTerms[]).map((v) => ({ value: v, label: TERMS_LABELS[v] }))}
+        />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+      </Toolbar>
 
       {isLoading ? (
         <LoadingTable />
       ) : filtered.length === 0 ? (
-        <SimpleEmpty title="Sin proveedores" description="Registre su primer proveedor para cargar compras." />
+        <SimpleEmpty
+          title={hasFilters ? "Sin resultados" : "Sin proveedores"}
+          description={hasFilters ? "Ningún proveedor coincide con los filtros." : "Registra tu primer proveedor para cargar compras."}
+        />
       ) : (
         <Table>
           <TableHeader>

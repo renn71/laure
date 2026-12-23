@@ -160,7 +160,8 @@ export const biosecurityModule: FastifyPluginAsync = async (fastify) => {
   fastify.post("/:farmId/inventory-lots/:id/close", async (request, reply) => {
     const { farmId, id } = request.params as { farmId: string; id: string };
     if (!(await assertTenant(reply, request.claims!, farmId))) return;
-    await prisma.inventoryLot.updateMany({ where: { id, farmId, closedAt: null }, data: { closedAt: new Date() } });
+    const closed = await prisma.inventoryLot.updateMany({ where: { id, farmId, closedAt: null }, data: { closedAt: new Date() } });
+    if (closed.count === 0) throw new AppError(404, "El lote no existe o ya está cerrado", "LOT_NOT_FOUND");
     return { ok: true };
   });
 };

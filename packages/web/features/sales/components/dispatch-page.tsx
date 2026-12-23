@@ -1,11 +1,12 @@
 ﻿"use client";
 
+import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader } from "@/components/ds";
+import { PageHeader, SearchField, Toolbar } from "@/components/ds";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { Search, Truck, X } from "lucide-react";
+import { Truck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -128,12 +129,7 @@ export function DispatchPage() {
   });
 
   const ready = orders.filter((o) => o.status === "CONFIRMED" || o.status === "PARTIALLY_DISPATCHED");
-  const filtered = search.trim()
-    ? ready.filter((o) => {
-        const q = search.trim().toLowerCase();
-        return o.customer.name.toLowerCase().includes(q) || (o.environment.name ?? o.environment.code).toLowerCase().includes(q);
-      })
-    : ready;
+  const filtered = ready.filter((o) => matchesSearch(search, o.customer.name, o.environment.name, o.environment.code));
 
   useEffect(() => {
     if (preselect) setDispatchOrderId(preselect);
@@ -147,11 +143,9 @@ export function DispatchPage() {
       />
 
       {ready.length > 0 && (
-        <div className="relative max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <Input placeholder="Buscar por cliente, ambiente…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
-          {search && <button type="button" onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
-        </div>
+        <Toolbar>
+          <SearchField value={search} onChange={setSearch} placeholder="Buscar por cliente, ambiente…" />
+        </Toolbar>
       )}
 
       {isLoading ? (

@@ -3,6 +3,7 @@ import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/s
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
+import { HelpButton } from "@/features/help";
 import { AccessGate } from "@/components/access-gate";
 import { PageTransition } from "@/components/page-transition";
 import { SubscriptionBanner } from "@/features/billing/components/subscription-banner";
@@ -16,6 +17,7 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
         <header className="flex h-10 shrink-0 items-center gap-2 border-b px-2 md:px-3">
           <SidebarTrigger className="-ml-1" />
           <div className="ml-auto flex items-center gap-0.5">
+            <HelpButton />
             <NotificationBell />
             <ThemeToggle />
           </div>

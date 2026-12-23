@@ -3,6 +3,8 @@ import { SESSION_COOKIE } from "@/lib/session-cookie";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+/** Páginas que se ven sin iniciar sesión. */
+const PUBLIC_PATHS = ["/recuperar", "/restablecer"];
 
 function tokenPresent(request: NextRequest): boolean {
   const raw = request.cookies.get(SESSION_COOKIE)?.value;
@@ -50,28 +52,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(d);
   }
 
-  // ── Protected routes ─────────────────────────────────────────────────────
-  const requiresAuth =
-    pathname === "/dashboard" || pathname.startsWith("/dashboard/") ||
-    pathname === "/users"     || pathname.startsWith("/users/")     ||
-    pathname === "/infraestructura" || pathname.startsWith("/infraestructura/") ||
-    pathname === "/animales"  || pathname.startsWith("/animales/")  ||
-    pathname === "/observaciones" || pathname.startsWith("/observaciones/") ||
-    pathname === "/medicina"  || pathname.startsWith("/medicina/")  ||
-    pathname === "/almacen"   || pathname.startsWith("/almacen/")   ||
-    pathname === "/clientes"  || pathname.startsWith("/clientes/")  ||
-    pathname === "/ventas"    || pathname.startsWith("/ventas/")    ||
-    pathname === "/reportes"  || pathname.startsWith("/reportes/")  ||
-    pathname === "/finanzas"  || pathname.startsWith("/finanzas/")  ||
-    pathname === "/tareas"    || pathname.startsWith("/tareas/")    ||
-    pathname === "/bioseguridad" || pathname.startsWith("/bioseguridad/") ||
-    pathname === "/lotes"     || pathname.startsWith("/lotes/")     ||
-    pathname === "/monitor"   || pathname.startsWith("/monitor/")   ||
-    pathname === "/configuracion" || pathname.startsWith("/configuracion/") ||
-    pathname === "/perfil"   ||
-    pathname === "/plataforma" || pathname.startsWith("/plataforma/");
+  // ── Todo lo demás pide sesión ────────────────────────────────────────────
+  // Se listan las páginas públicas y no las privadas: una pantalla nueva queda protegida aunque nadie se acuerde.
+  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
-  if (requiresAuth && !hasAuth) {
+  if (!isPublic && !hasAuth) {
     const d = request.nextUrl.clone();
     d.pathname = "/";
     d.searchParams.set("open", "login");
@@ -83,43 +68,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/",
-    "/login",
-    "/dashboard/:path*",
-    "/users/:path*",
-    "/users",
-    "/infraestructura/:path*",
-    "/infraestructura",
-    "/animales",
-    "/animales/:path*",
-    "/observaciones",
-    "/observaciones/:path*",
-    "/medicina",
-    "/medicina/:path*",
-    "/almacen",
-    "/almacen/:path*",
-    "/clientes",
-    "/clientes/:path*",
-    "/ventas",
-    "/ventas/:path*",
-    "/reportes",
-    "/reportes/:path*",
-    "/finanzas",
-    "/finanzas/:path*",
-    "/tareas",
-    "/tareas/:path*",
-    "/bioseguridad",
-    "/bioseguridad/:path*",
-    "/lotes",
-    "/lotes/:path*",
-    "/monitor",
-    "/monitor/:path*",
-    "/configuracion",
-    "/configuracion/:path*",
-    "/perfil",
-    "/plataforma",
-    "/plataforma/:path*",
-    "/usuarios/:path*",
-  ],
+  // Todo menos la puerta a la API (valida su propia sesión), los archivos de Next y los que llevan extensión.
+  matcher: ["/((?!backend/|_next/|.*\\.[a-zA-Z0-9]+$).*)"],
 };

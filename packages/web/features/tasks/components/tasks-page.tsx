@@ -1,8 +1,9 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
 import {
-  ConfirmDialog, MobileList, PageHeader, RowActions, StatGrid, StatTile, StatusBadge, Toolbar, type Tone,
+  ClearFiltersButton, ConfirmDialog, FilterButton, FilterDrawer, FilterGroup, FilterSelect, MobileList, PageHeader, RowActions, SearchField, SegmentedFilter, StatGrid, StatTile, StatusBadge, type Tone, Toolbar, usePagedRows,
 } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,8 +47,8 @@ function TaskMenu({ task, onComplete, onDelete }: { task: Task; onComplete: () =
   return (
     <RowActions
       actions={[
-        { label: "Completar", icon: <Check />, primary: true, onSelect: onComplete, hidden: task.status === "DONE" },
-        { label: "Eliminar", icon: <Trash2 />, onSelect: onDelete, destructive: true },
+        { label: "Completar", icon: <Check />, primary: true, permission: ["tasks.complete", "tasks.manage"], onSelect: onComplete, hidden: task.status === "DONE" },
+        { label: "Eliminar", icon: <Trash2 />, onSelect: onDelete, destructive: true, permission: "tasks.manage" },
       ]}
     />
   );
@@ -60,6 +61,11 @@ export function TasksPage() {
   const qc = useQueryClient();
 
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("PENDING");
+  const [search, setSearch] = useState("");
+  const [person, setPerson] = useState("");
+  const [types, setTypes] = useState<TaskType[]>([]);
+  const [priorities, setPriorities] = useState<TaskPriority[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -91,6 +97,18 @@ export function TasksPage() {
     },
     enabled: Boolean(farmId),
   });
+
+  const filtered = tasks.filter(
+    (t) =>
+      matchesSearch(search, t.title, t.description, t.batch?.code, t.animal?.earTag, t.pen?.code) &&
+      (!person || t.assignedTo?.id === (person === "me" ? user?.id : person)) &&
+      (types.length === 0 || types.includes(t.type)) &&
+      (priorities.length === 0 || priorities.includes(t.priority)),
+  );
+  const { pageRows, pager } = usePagedRows(filtered);
+  const drawerCount = types.length + priorities.length;
+  const hasFilters = !!(search.trim() || person || drawerCount);
+  const clearAll = () => { setSearch(""); setPerson(""); setTypes([]); setPriorities([]); };
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["tasks"] });
 
@@ -157,15 +175,21 @@ export function TasksPage() {
       />
 
       <Toolbar>
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as TaskStatus | "all")}>
-          <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas</SelectItem>
-            {(Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((s) => (
-              <SelectItem key={s} value={s}>{TASK_STATUS_LABELS[s]}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por tarea, lote o arete…" />
+        <SegmentedFilter
+          label="Estado de la tarea"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[...(Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((s) => ({ value: s, label: TASK_STATUS_LABELS[s] })), { value: "all" as const, label: "Todas" }]}
+        />
+        <FilterSelect
+          allLabel="Todo el equipo"
+          value={person}
+          onChange={setPerson}
+          options={[{ value: "me", label: "Mis tareas" }, ...members.filter((m) => m.userId !== user?.id).map((m) => ({ value: m.userId, label: `${m.firstName} ${m.lastName}` }))]}
+        />
+        <FilterButton count={drawerCount} onClick={() => setDrawerOpen(true)} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
       </Toolbar>
 
       {summary ? (
@@ -179,12 +203,12 @@ export function TasksPage() {
 
       {isLoading ? (
         <LoadingTable cols={7} />
-      ) : tasks.length === 0 ? (
-        <SimpleEmpty title="Sin tareas" description="No hay tareas con ese estado." />
+      ) : filtered.length === 0 ? (
+        <SimpleEmpty title="Sin tareas" description={hasFilters ? "Ninguna tarea coincide con los filtros." : "No hay tareas con ese estado."} />
       ) : (
         <>
           <MobileList>
-            {tasks.map((t) => {
+            {pageRows.map((t) => {
               const overdue = !!t.dueDate && t.status !== "DONE" && new Date(t.dueDate) < new Date();
               return (
                 <li key={t.id} className="flex items-center gap-3 py-3 pl-3.5 pr-1.5">
@@ -215,7 +239,7 @@ export function TasksPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {tasks.map((t) => {
+              {pageRows.map((t) => {
                 const overdue = !!t.dueDate && t.status !== "DONE" && new Date(t.dueDate) < new Date();
                 return (
                   <TableRow key={t.id}>
@@ -249,8 +273,14 @@ export function TasksPage() {
               })}
             </TableBody>
           </Table>
+          {pager}
         </>
       )}
+
+      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setTypes([]); setPriorities([]); }}>
+        <FilterGroup title="Prioridad" options={PRIORITIES} selected={priorities} onChange={setPriorities} renderLabel={(p) => <StatusBadge tone={PRIORITY_TONE[p]}>{TASK_PRIORITY_LABELS[p]}</StatusBadge>} />
+        <FilterGroup title="Tipo" options={TYPES} selected={types} onChange={setTypes} renderLabel={(t) => TASK_TYPE_LABELS[t]} />
+      </FilterDrawer>
 
       {deleteTarget && (
         <ConfirmDialog

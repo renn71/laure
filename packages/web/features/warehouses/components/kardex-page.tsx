@@ -2,16 +2,14 @@
 
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader } from "@/components/ds";
+import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowLeft, ArrowRight, Download, History, Loader2, X } from "lucide-react";
+import { ArrowLeftRight, ArrowLeft, ArrowRight, Download, History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, TableSkeleton } from "@/components/ui/data-table-helpers";
 import { cn } from "@/lib/utils";
@@ -25,7 +23,6 @@ import { isTransfer, movementDirection, type KardexMovement } from "../types";
 import { ALL_WAREHOUSES, WarehouseSelect } from "./warehouse-select";
 import { TransferDialog } from "./transfer-dialog";
 
-const ALL = "__all__";
 const PAGE_SIZE = 50;
 const FILTER_TYPES: MovementType[] = ["ENTRY", "EXIT", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "ANIMAL_TREATMENT", "BATCH_TREATMENT", "DISCARD"];
 
@@ -81,8 +78,8 @@ export function KardexPage() {
   const { warehouses, active } = useWarehouses(farmId);
 
   const [warehouseId, setWarehouseId] = useState(params.get("almacen") ?? ALL_WAREHOUSES);
-  const [itemId, setItemId] = useState(params.get("insumo") ?? ALL);
-  const [type, setType] = useState<string>(ALL);
+  const [itemId, setItemId] = useState(params.get("insumo") ?? "");
+  const [type, setType] = useState<MovementType | "">("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -90,11 +87,11 @@ export function KardexPage() {
   const [exporting, setExporting] = useState(false);
 
   const whFilter = warehouseId === ALL_WAREHOUSES ? undefined : warehouseId;
-  const itemFilter = itemId === ALL ? undefined : itemId;
+  const itemFilter = itemId || undefined;
   const filters = {
     warehouseId: whFilter,
     itemId: itemFilter,
-    type: type === ALL ? undefined : (type as MovementType),
+    type: type || undefined,
     from: from || undefined,
     to: to || undefined,
   };
@@ -116,7 +113,7 @@ export function KardexPage() {
   function setFilter<T>(setter: (v: T) => void) {
     return (v: T) => { setter(v); setPage(1); };
   }
-  function clearAll() { setWarehouseId(ALL_WAREHOUSES); setItemId(ALL); setType(ALL); setFrom(""); setTo(""); setPage(1); }
+  function clearAll() { setWarehouseId(ALL_WAREHOUSES); setItemId(""); setType(""); setFrom(""); setTo(""); setPage(1); }
 
   async function exportCsv() {
     if (!farmId) return;
@@ -151,28 +148,13 @@ export function KardexPage() {
       />
 
       {/* Filtros */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(3,minmax(0,1fr))_auto_auto_auto] md:items-center">
-        <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setFilter(setWarehouseId)} allowAll className="col-span-2 md:col-span-1" />
-        <Select value={itemId} onValueChange={setFilter(setItemId)}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Todos los insumos</SelectItem>
-            {items.map((i) => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={type} onValueChange={setFilter(setType)}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Todos los tipos</SelectItem>
-            {FILTER_TYPES.map((t) => <SelectItem key={t} value={t}>{MOVEMENT_TYPE_LABELS[t]}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Input type="date" value={from} onChange={(e) => setFilter(setFrom)(e.target.value)} aria-label="Desde" className="md:w-36" />
-        <Input type="date" value={to} onChange={(e) => setFilter(setTo)(e.target.value)} aria-label="Hasta" className="md:w-36" />
-        {hasFilters ? (
-          <Button type="button" variant="ghost" onClick={clearAll} className="col-span-2 md:col-span-1"><X className="size-3.5" />Limpiar</Button>
-        ) : <span className="hidden md:block" />}
-      </div>
+      <Toolbar>
+        <FilterSelect allLabel="Todos los insumos" value={itemId} onChange={setFilter(setItemId)} options={items.map((i) => ({ value: i.id, label: i.name }))} />
+        <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setFilter(setWarehouseId)} allowAll className="w-auto min-w-40 shrink-0" />
+        <FilterSelect allLabel="Todos los movimientos" value={type} onChange={setFilter(setType)} options={FILTER_TYPES.map((t) => ({ value: t, label: MOVEMENT_TYPE_LABELS[t] }))} />
+        <DateRangeFilter optional from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setPage(1); }} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+      </Toolbar>
 
       {isLoading ? (
         <TableSkeleton cols={7} />

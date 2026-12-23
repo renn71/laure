@@ -70,7 +70,24 @@ export function recordLoginFailure(request: FastifyRequest, email: string): void
   const ip = clientIp(request);
   const mail = email.toLowerCase();
   const wait = Math.max(loginFailsByEmailIp.hit(`${mail}|${ip}`), loginFailsByEmail.hit(mail), loginFailsByIp.hit(ip));
-  console.warn(`[security] login fallido email=${email.toLowerCase()} ip=${ip}${wait ? " (bloqueado)" : ""}`);
+  console.warn(`[security] login fallido email=${maskEmail(email)} ip=${ip}${wait ? " (bloqueado)" : ""}`);
+}
+
+/** Intentos fallidos de la contraseña actual al cambiarla: 6 por usuario cada 15 minutos. */
+const passwordFails = new RateLimiter(5, 15 * 60_000);
+export const passwordChecks = {
+  assertAllowed(userId: string): void {
+    const wait = passwordFails.blockedFor(userId);
+    if (wait > 0) throw tooMany(wait);
+  },
+  fail: (userId: string) => void passwordFails.hit(userId),
+  clear: (userId: string) => passwordFails.reset(userId),
+};
+
+/** "ana@granja.bo" → "an***@granja.bo": alcanza para investigar sin dejar correos completos en el registro. */
+export function maskEmail(email: string): string {
+  const [user, domain] = email.toLowerCase().split("@");
+  return `${user.slice(0, 2)}***@${domain ?? ""}`;
 }
 
 export function recordLoginSuccess(request: FastifyRequest, email: string): void {

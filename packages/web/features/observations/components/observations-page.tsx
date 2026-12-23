@@ -1,7 +1,10 @@
 ﻿"use client";
 
+import { fold } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader, RowActions } from "@/components/ds";
+import {
+  ClearFiltersButton, DateRangeFilter, FilterButton, FilterDrawer, FilterGroup, inDateRange, PageHeader, RowActions, SearchField, Toolbar,
+} from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
 import { useMemo, useState } from "react";
 import {
@@ -9,15 +12,10 @@ import {
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ClipboardList, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { PhotoThumbs } from "@/components/photo-thumbs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
@@ -48,6 +46,7 @@ export function ObservationsPage() {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
   const [filterTypes, setFilterTypes] = useState<ObservationType[]>([]);
+  const [range, setRange] = useState({ from: "", to: "" });
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const { data: observations = [], isLoading: obsLoading } = useQuery({
@@ -65,12 +64,12 @@ export function ObservationsPage() {
   const filtered = useMemo(() => {
     let rows = observations;
     if (search.trim()) {
-      const q = search.toLowerCase();
-      rows = rows.filter((o) => (o.animal?.earTag ?? "").toLowerCase().includes(q) || (o.pen?.code ?? "").toLowerCase().includes(q) || (o.notes ?? "").toLowerCase().includes(q));
+      const q = fold(search.trim());
+      rows = rows.filter((o) => fold(o.animal?.earTag ?? "").includes(q) || fold(o.pen?.code ?? "").includes(q) || fold(o.notes ?? "").includes(q));
     }
     if (filterTypes.length > 0) rows = rows.filter((o) => filterTypes.includes(o.type));
-    return rows;
-  }, [observations, search, filterTypes]);
+    return rows.filter((o) => inDateRange(o.recordedAt, range.from, range.to));
+  }, [observations, search, filterTypes, range]);
 
   const columns = useMemo<ColumnDef<ObservationRow>[]>(() => {
     const base: ColumnDef<ObservationRow>[] = [
@@ -132,8 +131,9 @@ export function ObservationsPage() {
   });
 
   const activeFilterCount = filterTypes.length;
-  const hasFilters = !!search.trim() || activeFilterCount > 0;
-  function clearAll() { setSearch(""); setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  const hasFilters = !!search.trim() || activeFilterCount > 0 || !!range.from || !!range.to;
+  const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
+  function clearAll() { setSearch(""); setFilterTypes([]); setRange({ from: "", to: "" }); resetPage(); }
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -147,18 +147,12 @@ export function ObservationsPage() {
         actions={<>{canCreate && <CreateObservationDialog farmId={farmId} />}</>}
       />
 
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <Input placeholder="Buscar por animal, jaula, notas…" value={search} onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="pl-8" />
-          {search && <button type="button" onClick={() => { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">
-          <SlidersHorizontal className="mr-1.5 size-4" />Filtros
-          {activeFilterCount > 0 && <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{activeFilterCount}</span>}
-        </Button>
-        {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground shrink-0"><X className="mr-1 size-3.5" /> Limpiar</Button>}
-      </div>
+      <Toolbar>
+        <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por animal, jaula, notas…" />
+        <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => { setRange({ from, to }); resetPage(); }} />
+        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+      </Toolbar>
 
       {obsLoading ? (
         <TableSkeleton cols={columns.length} />
@@ -195,29 +189,9 @@ export function ObservationsPage() {
         />
       )}
 
-      <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">
-        <DrawerContent className="flex flex-col gap-0 p-0">
-          <DrawerHeader className="border-b px-4 py-3"><DrawerTitle>Filtros</DrawerTitle></DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Tipo de observación</Label>
-              <div className="space-y-1">
-                {OBSERVATION_TYPES.map((type) => (
-                  <div key={type} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => { setFilterTypes((p) => p.includes(type) ? p.filter((t) => t !== type) : [...p, type]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-                    <Checkbox id={`ot-${type}`} checked={filterTypes.includes(type)} onCheckedChange={() => { setFilterTypes((p) => p.includes(type) ? p.filter((t) => t !== type) : [...p, type]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} />
-                    <Label htmlFor={`ot-${type}`} className="cursor-pointer"><Badge variant={TYPE_VARIANT[type]}>{OBSERVATION_TYPE_LABELS[type]}</Badge></Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <DrawerFooter className="border-t">
-            <Button variant="outline" onClick={() => { setFilterTypes([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="w-full">Limpiar filtros</Button>
-            <DrawerClose asChild><Button className="w-full" onClick={() => setDrawerOpen(false)}>Aplicar</Button></DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterTypes([]); resetPage(); }}>
+        <FilterGroup title="Tipo de observación" options={OBSERVATION_TYPES} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(type) => <Badge variant={TYPE_VARIANT[type]}>{OBSERVATION_TYPE_LABELS[type]}</Badge>} />
+      </FilterDrawer>
     </div>
   );
 }

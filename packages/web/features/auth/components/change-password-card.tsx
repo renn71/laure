@@ -49,7 +49,7 @@ export function ChangePasswordCard() {
     <Card>
       <CardHeader>
         <CardTitle>Contraseña</CardTitle>
-        <CardDescription>Usa al menos 8 caracteres y no la repitas en otros sitios.</CardDescription>
+        <CardDescription>Usa al menos 8 caracteres. No valen solo números ni palabras comunes.</CardDescription>
       </CardHeader>
       <CardContent className="grid max-w-md gap-3">
         <div className="space-y-1.5">

@@ -1,18 +1,15 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
-import { Callout, MobileList, Page, PageHeader, StatusBadge, Toolbar } from "@/components/ds";
+import { Callout, DateRangeFilter, MobileList, Page, PageHeader, SearchField, StatusBadge, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Pill } from "lucide-react";
-import { toast } from "sonner";
+import { Pill } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { EmptyState, TableSkeleton } from "@/components/ui/data-table-helpers";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api";
 import { AttachPhotoButton } from "@/components/attach-photo-button";
 import { PhotoThumbs } from "@/components/photo-thumbs";
@@ -87,33 +84,23 @@ export default function TreatmentHistoryPage() {
 
   const [dateFrom, setDateFrom] = useState(monthAgo);
   const [dateTo, setDateTo] = useState(today);
-  const [applied, setApplied] = useState({ dateFrom: monthAgo, dateTo: today });
+  const [search, setSearch] = useState("");
   const { isOn } = useAccess();
 
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? "";
 
   const { data, isLoading, error, refetch } = useQuery<TreatmentRow[], Error>({
-    queryKey: ["farm-treatments", farmId, applied.dateFrom, applied.dateTo],
-    queryFn: () => fetchTreatments(farmId, applied),
+    queryKey: ["farm-treatments", farmId, dateFrom, dateTo],
+    queryFn: () => fetchTreatments(farmId, { dateFrom, dateTo }),
     enabled: !!farmId,
   });
-
-  function applyFilters() {
-    if (!dateFrom || !dateTo) return;
-    if (dateFrom > dateTo) {
-      toast.error("La fecha de inicio debe ser anterior a la de fin");
-      return;
-    }
-    setApplied({ dateFrom, dateTo });
-  }
 
   const showPlans = isOn("treatmentPlans");
   // Misma clave que la tarjeta de programados: comparten la respuesta.
   const { data: plans = [] } = useQuery({ queryKey: ["treatment-plans", farmId], queryFn: () => listTreatmentPlans(farmId), enabled: !!farmId && showPlans });
   const activePlans = plans.filter((p) => !p.cancelledAt && p.tasks.some((t) => t.status === "PENDING" || t.status === "IN_PROGRESS")).length;
 
-  const rows = data ?? [];
   const animalLabel = (t: TreatmentRow) =>
     t.animal
       ? `${t.animal.earTag} · ${ANIMAL_TYPE_LABELS[t.animal.type as keyof typeof ANIMAL_TYPE_LABELS] ?? t.animal.type}`
@@ -121,6 +108,9 @@ export default function TreatmentHistoryPage() {
         ? `Lote ${t.batch.code}`
         : "—";
   const userLabel = (t: TreatmentRow) => (t.user ? `${t.user.firstName} ${t.user.lastName}` : "—");
+
+  const rows = (data ?? []).filter((t) => matchesSearch(search, t.item.name, t.diagnosis, t.notes, t.lotNumber, animalLabel(t), userLabel(t)));
+  const { pageRows, pager } = usePagedRows(rows);
 
   return (
     <Page>
@@ -132,19 +122,9 @@ export default function TreatmentHistoryPage() {
       <PageTabs
         tabs={[
           { value: "aplicados", label: "Aplicados", count: data ? rows.length : undefined, content: <>
-      <Toolbar className="flex-wrap">
-        <div className="flex items-center gap-2">
-          <Label className="text-xs text-muted-foreground">Desde</Label>
-          <Input type="date" className="w-40" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-        </div>
-        <div className="flex items-center gap-2">
-          <Label className="text-xs text-muted-foreground">Hasta</Label>
-          <Input type="date" className="w-40" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-        </div>
-        <Button variant="outline" onClick={applyFilters} disabled={isLoading}>
-          {isLoading && <Loader2 className="size-3.5 animate-spin" />}
-          Filtrar
-        </Button>
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por producto, arete, lote o diagnóstico…" />
+        <DateRangeFilter from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); }} />
         {data && (
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
             {rows.length} tratamiento{rows.length !== 1 ? "s" : ""}
@@ -160,14 +140,14 @@ export default function TreatmentHistoryPage() {
         <EmptyState
           icon={Pill}
           title="Sin tratamientos"
-          description="No hay tratamientos registrados en el período seleccionado."
-          hasFilters={false}
-          onClear={() => {}}
+          description="No hay tratamientos en el periodo elegido."
+          hasFilters={!!search.trim()}
+          onClear={() => setSearch("")}
         />
       ) : (
         <>
           <MobileList>
-            {rows.map((t) => (
+            {pageRows.map((t) => (
               <li key={t.id} className="px-3.5 py-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold">{t.item.name}</span>
@@ -194,7 +174,7 @@ export default function TreatmentHistoryPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((t) => (
+              {pageRows.map((t) => (
                 <TableRow key={t.id}>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(t.recordedAt)}</TableCell>
                   <TableCell>
@@ -220,6 +200,7 @@ export default function TreatmentHistoryPage() {
               ))}
             </TableBody>
           </Table>
+          {pager}
         </>
       )}
           </> },

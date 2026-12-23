@@ -1,15 +1,14 @@
 "use client";
 
+import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { PageHeader, StatGrid, StatTile } from "@/components/ds";
+import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, SearchField, StatGrid, StatTile, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Download, Landmark, Plus, SlidersHorizontal, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -33,7 +32,9 @@ export function CashPage() {
 
   const [from, setFrom] = useState(monthStartInput());
   const [to, setTo] = useState(todayInput());
-  const [accountFilter, setAccountFilter] = useState("all");
+  const [accountFilter, setAccountFilter] = useState("");
+  const [directionFilter, setDirectionFilter] = useState<CashDirection | "">("");
+  const [search, setSearch] = useState("");
 
   const [accountOpen, setAccountOpen] = useState(false);
   const [name, setName] = useState("");
@@ -69,7 +70,7 @@ export function CashPage() {
       listCashMovements(farmId, {
         from: fromIso,
         to: toIso,
-        cashAccountId: accountFilter === "all" ? undefined : accountFilter,
+        cashAccountId: accountFilter || undefined,
       }),
     enabled: Boolean(farmId),
   });
@@ -131,6 +132,11 @@ export function CashPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const filtered = movements.filter((m) => matchesSearch(search, m.concept, CASH_SOURCE_LABELS[m.source]) && (!directionFilter || m.direction === directionFilter));
+  const { pageRows, pager } = usePagedRows(filtered);
+  const hasFilters = !!(search.trim() || accountFilter || directionFilter);
+  const clearAll = () => { setSearch(""); setAccountFilter(""); setDirectionFilter(""); };
+
   const totalBalance = accounts.filter((a) => a.isActive).reduce((acc, a) => acc + a.balanceBob, 0);
 
   return (
@@ -181,38 +187,26 @@ export function CashPage() {
         </StatGrid>
       )}
 
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1">
-          <Label className="text-xs">Desde</Label>
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Hasta</Label>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Cuenta</Label>
-          <Select value={accountFilter} onValueChange={setAccountFilter}>
-            <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas</SelectItem>
-              {accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+      <Toolbar>
+        <SearchField value={search} onChange={setSearch} placeholder="Buscar por concepto…" />
+        <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+        <FilterSelect allLabel="Todas las cuentas" value={accountFilter} onChange={setAccountFilter} options={accounts.map((a) => ({ value: a.id, label: a.name }))} />
+        <FilterSelect allLabel="Ingresos y egresos" value={directionFilter} onChange={setDirectionFilter} options={[{ value: "IN", label: "Ingresos" }, { value: "OUT", label: "Egresos" }]} />
+        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
         <Button
           variant="outline"
+          className="sm:ml-auto"
           onClick={() => downloadCsv(farmId, "cash-movements", { from: fromIso, to: toIso }).catch((e: Error) => toast.error(e.message))}
         >
           <Download className="size-3.5" />
           CSV
         </Button>
-      </div>
+      </Toolbar>
 
       {isLoading ? (
         <LoadingTable />
-      ) : movements.length === 0 ? (
-        <SimpleEmpty title="Sin movimientos" description="No hay movimientos de caja en el periodo." />
+      ) : filtered.length === 0 ? (
+        <SimpleEmpty title="Sin movimientos" description="No hay movimientos de caja con esos filtros en el periodo." />
       ) : (
         <Table>
           <TableHeader>
@@ -227,7 +221,7 @@ export function CashPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {movements.map((m) => (
+            {pageRows.map((m) => (
               <TableRow key={m.id}>
                 <TableCell>{shortDate(m.occurredAt)}</TableCell>
                 <TableCell>{m.cashAccount.name}</TableCell>
@@ -245,6 +239,7 @@ export function CashPage() {
           </TableBody>
         </Table>
       )}
+      {!isLoading && pager}
 
       {/* Nueva cuenta */}
       <Dialog open={accountOpen} onOpenChange={setAccountOpen}>

@@ -1,30 +1,31 @@
 ﻿"use client";
 
+import { fold } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { PageTabs } from "@/components/page-tabs";
 import { RationCard } from "./ration-card";
 import { useAccess } from "@/features/access/hooks/use-access";
 
 import { LoginRedirect } from "@/components/login-redirect";
-import { Callout, PageHeader, RowActions } from "@/components/ds";
+import {
+  Callout, ClearFiltersButton, PageHeader, RowActions, SearchField, SegmentedFilter, Toolbar, type ViewMode, ViewToggle,
+} from "@/components/ds";
 import { Fragment, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef, type Column, type Row,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeftRight, Eye, LayoutGrid, List, Loader2, PackageMinus, PackageX, Search, SlidersHorizontal, X } from "lucide-react";
+import { Archive, ArrowLeftRight, Eye, Loader2, PackageMinus, PackageX } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
@@ -44,8 +45,6 @@ const BAG_STATUSES: FoodBagStatus[] = ["SEALED", "OPEN", "EMPTY"];
 const STATUS_VARIANT: Record<FoodBagStatus, "default" | "secondary" | "outline"> = {
   SEALED: "default", OPEN: "secondary", EMPTY: "outline",
 };
-
-type ViewMode = "table" | "grid";
 
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat("es", { dateStyle: "medium" }).format(new Date(iso));
@@ -296,8 +295,8 @@ export function FoodPage() {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
-  const [filterStatuses, setFilterStatuses] = useState<FoodBagStatus[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Las vacías se acumulan por cientos: la vista normal muestra solo lo que queda.
+  const [status, setStatus] = useState<FoodBagStatus | "stock" | "all">("stock");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [warehouseFilter, setWarehouseFilter] = useState(ALL_WAREHOUSES);
@@ -326,13 +325,14 @@ export function FoodPage() {
   const filtered = useMemo(() => {
     let rows = bags;
     if (search.trim()) {
-      const q = search.toLowerCase();
-      rows = rows.filter((b) => b.item.name.toLowerCase().includes(q) || String(b.bagNumber).includes(q));
+      const q = fold(search.trim());
+      rows = rows.filter((b) => fold(b.item.name).includes(q) || String(b.bagNumber).includes(q));
     }
-    if (filterStatuses.length > 0) rows = rows.filter((b) => filterStatuses.includes(b.status));
+    if (status === "stock") rows = rows.filter((b) => b.status !== "EMPTY");
+    else if (status !== "all") rows = rows.filter((b) => b.status === status);
     if (warehouseFilter !== ALL_WAREHOUSES) rows = rows.filter((b) => b.warehouseId === warehouseFilter);
     return rows;
-  }, [bags, search, filterStatuses, warehouseFilter]);
+  }, [bags, search, status, warehouseFilter]);
 
   const bagColumns = useMemo<ColumnDef<FoodBag>[]>(() => [
     { accessorKey: "bagNumber", header: ({ column }) => <SortableHeader column={column} title="#" />, cell: ({ row }) => <span className="font-mono font-medium">#{row.original.bagNumber}</span> },
@@ -369,10 +369,10 @@ export function FoodPage() {
   });
 
   const sortedRows = bagTable.getRowModel().rows;
-  const activeFilterCount = filterStatuses.length;
-  const hasFilters = !!search.trim() || activeFilterCount > 0 || warehouseFilter !== ALL_WAREHOUSES;
+  const hasFilters = !!search.trim() || status !== "stock" || warehouseFilter !== ALL_WAREHOUSES;
   const activeCount = bags.filter((b) => b.status !== "EMPTY").length;
-  function clearAll() { setSearch(""); setFilterStatuses([]); setWarehouseFilter(ALL_WAREHOUSES); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
+  function clearAll() { setSearch(""); setStatus("stock"); setWarehouseFilter(ALL_WAREHOUSES); resetPage(); }
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -390,38 +390,33 @@ export function FoodPage() {
         tabs={[
           { value: "bolsas", label: "Bolsas", content: <>
           {/* Toolbar */}
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-              <Input placeholder="Buscar por alimento o nº bolsa…" value={search} onChange={(e) => { setSearch(e.target.value); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="pl-8" />
-              {search && <button type="button" onClick={() => { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="shrink-0">
-              <SlidersHorizontal className="mr-1.5 size-4" />Filtros
-              {activeFilterCount > 0 && <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">{activeFilterCount}</span>}
-            </Button>
+          <Toolbar>
+            <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por alimento o nº bolsa…" />
             {multiWarehouse && (
               <WarehouseSelect
                 warehouses={warehouses}
                 value={warehouseFilter}
-                onChange={(v) => { setWarehouseFilter(v); setPagination((p) => ({ ...p, pageIndex: 0 })); }}
+                onChange={(v) => { setWarehouseFilter(v); resetPage(); }}
                 allowAll
-                className="hidden w-48 shrink-0 sm:flex"
+                className="w-auto min-w-40 shrink-0"
               />
             )}
-            {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground shrink-0"><X className="mr-1 size-3.5" /> Limpiar</Button>}
+            <SegmentedFilter
+              label="Estado de la bolsa"
+              value={status}
+              onChange={(v) => { setStatus(v); resetPage(); }}
+              options={[
+                { value: "stock", label: "Disponibles", count: activeCount },
+                { value: "OPEN", label: "Abiertas" },
+                { value: "SEALED", label: "Selladas" },
+                { value: "EMPTY", label: "Vacías" },
+                { value: "all", label: "Todas" },
+              ]}
+            />
+            {hasFilters && <ClearFiltersButton onClick={clearAll} />}
             <div className="flex-1" />
-            <div className="flex items-center rounded-md border p-0.5 gap-0.5">
-              <Button type="button" variant={viewMode === "table" ? "secondary" : "ghost"} size="icon" className="h-7 w-7"
-                onClick={() => { setViewMode("table"); setExpandedId(null); }} title="Vista tabla">
-                <List className="size-4" />
-              </Button>
-              <Button type="button" variant={viewMode === "grid" ? "secondary" : "ghost"} size="icon" className="h-7 w-7"
-                onClick={() => { setViewMode("grid"); setExpandedId(null); }} title="Vista grilla">
-                <LayoutGrid className="size-4" />
-              </Button>
-            </div>
-          </div>
+            <ViewToggle value={viewMode} onChange={(v) => { setViewMode(v); setExpandedId(null); }} />
+          </Toolbar>
 
           {/* Content */}
           {isLoading ? (
@@ -484,31 +479,6 @@ export function FoodPage() {
 
       {consumeTarget && <AddConsumptionDialog farmId={farmId} bag={consumeTarget} onClose={() => setConsumeTarget(null)} />}
       {moveTarget && <MoveBagDialog farmId={farmId} bag={moveTarget} warehouses={warehouses} onClose={() => setMoveTarget(null)} />}
-
-      {/* Filter drawer */}
-      <Drawer open={drawerOpen} onOpenChange={(v) => !v && setDrawerOpen(false)} direction="right">
-        <DrawerContent className="flex flex-col gap-0 p-0">
-          <DrawerHeader className="border-b px-4 py-3"><DrawerTitle>Filtros</DrawerTitle></DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Estado de bolsa</Label>
-              <div className="space-y-1">
-                {BAG_STATUSES.map((status) => (
-                  <div key={status} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted"
-                    onClick={() => { setFilterStatuses((p) => p.includes(status) ? p.filter((s) => s !== status) : [...p, status]); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-                    <Checkbox id={`fs-${status}`} checked={filterStatuses.includes(status)} onCheckedChange={() => { setFilterStatuses((p) => p.includes(status) ? p.filter((s) => s !== status) : [...p, status]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} />
-                    <Label htmlFor={`fs-${status}`} className="cursor-pointer"><Badge variant={STATUS_VARIANT[status]}>{BAG_STATUS_LABELS[status]}</Badge></Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <DrawerFooter className="border-t">
-            <Button variant="outline" onClick={() => { setFilterStatuses([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }} className="w-full">Limpiar filtros</Button>
-            <DrawerClose asChild><Button className="w-full" onClick={() => setDrawerOpen(false)}>Aplicar</Button></DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
     </div>
   );
 }
