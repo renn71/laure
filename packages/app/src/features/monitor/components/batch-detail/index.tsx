@@ -1,9 +1,8 @@
+import { SheetScroll } from '@/components/ui/sheet';
 import { isFeatureOn } from '@/features/auth';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { useKeyboardHeight } from '@/common/hooks/use-keyboard-open';
 import { C, Spacing } from '@/common/constants/theme';
 import { canPerform, useActiveRole } from '@/features/auth';
 import type { BatchRow, PenRow } from '../../types';
@@ -38,7 +37,6 @@ export function BatchDetail({
   onActionEnd: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
-  const keyboard = useKeyboardHeight();
   const role = useActiveRole();
   const permissions = {
     weight: canPerform(role, 'record_weight'),
@@ -60,8 +58,9 @@ export function BatchDetail({
   const currentQty = batch?.currentQuantity ?? basic.currentQuantity;
 
   return (
-    <BottomSheetScrollView contentContainerStyle={[s.scroll, keyboard > 0 && { paddingBottom: keyboard + 24 }]} keyboardShouldPersistTaps="handled">
+    <SheetScroll style={s.scroll}>
       <DetailHeader
+        onClose={onClose}
         title={basic.code}
         subtitle={`Jaula ${pen.code} · fila ${pen.row}, columna ${pen.col}`}
         badge={<Badge label="Lote activo" bg={C.primarySoft} text={C.primary} />}
@@ -116,6 +115,6 @@ export function BatchDetail({
       )}
 
       <View style={{ height: Spacing.five }} />
-    </BottomSheetScrollView>
+    </SheetScroll>
   );
 }

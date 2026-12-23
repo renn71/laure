@@ -72,7 +72,7 @@ export function QuickSaleSheet({ token, farmId, onClose, onSaved }: { token: str
       onClose={onClose}
       title="Venta simple"
       subtitle={total > 0 ? `Total ${bob(total)}` : 'Lote, cabezas, precio y cobro'}
-      footer={<Button label="Registrar venta" onPress={() => void save()} loading={saving} disabled={!valid} />}>
+      footer={<Button size="lg" block label="Registrar venta" onPress={() => void save()} loading={saving} disabled={!valid} />}>
       <FormField label="Lote">
         <ChipGroup<string>
           scroll
@@ -87,7 +87,7 @@ export function QuickSaleSheet({ token, farmId, onClose, onSaved }: { token: str
       </FormField>
       {blocked ? <Text variant="muted">{blocked} No se puede vender todavía.</Text> : null}
       <NumberField label="Cabezas" value={heads} onChangeText={setHeads} integer error={tooMany ? `El lote tiene ${batch?.currentQuantity}` : null} />
-      <FormField label="Cobro">
+      <FormField label="Se vende">
         <ChipGroup<Mode>
           value={mode}
           onChange={(v) => v && setMode(v)}

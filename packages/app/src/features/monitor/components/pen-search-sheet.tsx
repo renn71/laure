@@ -1,16 +1,11 @@
-import BottomSheet, {
-  BottomSheetBackdrop,
-  BottomSheetScrollView,
-  type BottomSheetBackdropProps,
-} from '@gorhom/bottom-sheet';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
 
-import { Icon } from '@/common/components/icon';
-import { Fonts, C, Spacing, StatusColors } from '@/common/constants/theme';
-import { Input } from '@/components/ui/input';
-import { Text } from '@/components/ui/text';
-import { useBackToClose } from '@/common/hooks/use-back-to-close';
+import { StatusColors } from '@/common/constants/theme';
+import { ListItem, Section } from '@/components/ui/card';
+import { StatusPill } from '@/components/ui/chip';
+import { EmptyState, LoadingState } from '@/components/ui/feedback';
+import { TextField } from '@/components/ui/fields';
+import { Sheet } from '@/components/ui/sheet';
 import { getMotherCycleLabel, getMotherStyleKey } from '../lib/cycle-utils';
 import { searchBatches, searchMothers } from '../lib/api';
 import type { AnimalRow, BatchRow, EnvironmentType } from '../types';
@@ -63,23 +58,6 @@ export function PenSearchSheet({
   onClose: () => void;
   onJump: (target: SearchJumpTarget) => void;
 }) {
-  const ref = useRef<BottomSheet>(null);
-  useBackToClose(onClose);
-  const snapPoints = useMemo(() => ['70%'], []);
-
-  const backdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        opacity={0.5}
-        pressBehavior="close"
-      />
-    ),
-    [],
-  );
-
   const [query, setQuery] = useState('');
   const [mothers, setMothers] = useState<AnimalRow[]>([]);
   const [batches, setBatches] = useState<BatchRow[]>([]);
@@ -121,175 +99,62 @@ export function PenSearchSheet({
   const hasResults = mothers.length > 0 || batches.length > 0;
 
   return (
-    <BottomSheet
-      ref={ref}
-      index={0}
-      snapPoints={snapPoints}
-      enableDynamicSizing={false}
-      enablePanDownToClose
-      onClose={onClose}
-      backdropComponent={backdrop}
-      handleIndicatorStyle={s.handle}
-      backgroundStyle={s.sheetBg}>
-      <View style={s.searchRow}>
-        <View style={s.inputWrap}>
-          <Icon name="search" size={16} color={C.textSubtle} />
-          <Input
-            placeholder="Buscar por arete o código de lote..."
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
-            style={s.input}
-          />
-        </View>
-        <Pressable style={s.closeBtn} onPress={onClose}>
-          <Icon name="x" size={18} color={C.textMuted} />
-        </Pressable>
-      </View>
-
-      <BottomSheetScrollView contentContainerStyle={s.scroll}>
-        {loading ? (
-          <ActivityIndicator size="large" color={C.textSubtle} style={{ marginVertical: Spacing.five }} />
-        ) : searchError ? (
-          <Text style={s.emptyText}>No se pudo buscar. Intenta de nuevo.</Text>
-        ) : !hasQuery ? (
-          <Text style={s.emptyText}>Escribe al menos 2 caracteres para buscar.</Text>
-        ) : !hasResults ? (
-          <Text style={s.emptyText}>Sin resultados para &quot;{query.trim()}&quot;.</Text>
-        ) : (
-          <>
-            {mothers.length > 0 && (
-              <View style={s.group}>
-                <Text style={s.groupLabel}>Madres · {mothers.length}</Text>
-                {mothers.map((m) => (
-                  <MotherResultRow key={m.id} animal={m} onPress={() => handlePress(motherJumpTarget(m))} />
-                ))}
-              </View>
-            )}
-            {batches.length > 0 && (
-              <View style={s.group}>
-                <Text style={s.groupLabel}>Lotes · {batches.length}</Text>
-                {batches.map((b) => (
-                  <BatchResultRow key={b.id} batch={b} onPress={() => handlePress(batchJumpTarget(b))} />
-                ))}
-              </View>
-            )}
-          </>
-        )}
-        <View style={{ height: Spacing.five }} />
-      </BottomSheetScrollView>
-    </BottomSheet>
-  );
-}
-
-function MotherResultRow({ animal, onPress }: { animal: AnimalRow; onPress: () => void }) {
-  const jumpable = !!motherJumpTarget(animal);
-  const styleKey = getMotherStyleKey(animal);
-  const colors = StatusColors.light[styleKey];
-  const cycleLabel = getMotherCycleLabel(animal);
-  const envType = animal.pen?.barn?.environment?.type;
-
-  return (
-    <Pressable style={[s.row, !jumpable && s.rowDisabled]} onPress={onPress} disabled={!jumpable}>
-      <View style={[s.dot, { backgroundColor: colors.accent }]} />
-      <View style={s.rowBody}>
-        <Text style={s.rowTitle}>Arete {animal.earTag}</Text>
-        <Text style={s.rowSubtitle}>
-          {jumpable ? `${envType ? ENV_TYPE_LABELS[envType] : ''} · Jaula ${animal.pen?.code}` : 'Sin jaula asignada'}
-        </Text>
-      </View>
-      {cycleLabel && (
-        <View style={[s.tag, { borderColor: colors.border, backgroundColor: colors.bg }]}>
-          <Text style={[s.tagText, { color: colors.accent }]}>{cycleLabel}</Text>
-        </View>
+    <Sheet open onClose={onClose} title="Buscar" snapPoints={['80%']}>
+      <TextField placeholder="Arete o código de lote" accessibilityLabel="Buscar por arete o código de lote" value={query} onChangeText={setQuery} autoFocus autoCorrect={false} />
+      {!hasQuery ? (
+        <EmptyState icon="search" title="Escribe al menos 2 letras o números" />
+      ) : loading ? (
+        <LoadingState label="Buscando…" />
+      ) : searchError ? (
+        <EmptyState icon="search" title="No se pudo buscar" message="Intenta de nuevo." />
+      ) : !hasResults ? (
+        <EmptyState icon="search" title={`Sin resultados para "${query.trim()}"`} />
+      ) : (
+        <>
+          {mothers.length > 0 ? (
+            <Section title={`Madres (${mothers.length})`} list>
+              {mothers.map((m, i) => <MotherResultRow key={m.id} first={i === 0} animal={m} onPress={() => handlePress(motherJumpTarget(m))} />)}
+            </Section>
+          ) : null}
+          {batches.length > 0 ? (
+            <Section title={`Lotes (${batches.length})`} list>
+              {batches.map((b, i) => <BatchResultRow key={b.id} first={i === 0} batch={b} onPress={() => handlePress(batchJumpTarget(b))} />)}
+            </Section>
+          ) : null}
+        </>
       )}
-    </Pressable>
+    </Sheet>
   );
 }
 
-function BatchResultRow({ batch, onPress }: { batch: BatchRow; onPress: () => void }) {
-  const jumpable = !!batchJumpTarget(batch);
-  const envType = batch.environment?.type;
+function place(jumpable: boolean, envType: EnvironmentType | undefined, penCode: string | undefined) {
+  return jumpable ? [envType ? ENV_TYPE_LABELS[envType] : null, `Jaula ${penCode}`].filter(Boolean).join(' · ') : 'Sin jaula asignada';
+}
 
+function MotherResultRow({ animal, first, onPress }: { animal: AnimalRow; first: boolean; onPress: () => void }) {
+  const jumpable = !!motherJumpTarget(animal);
+  const colors = StatusColors.light[getMotherStyleKey(animal)];
+  const cycleLabel = getMotherCycleLabel(animal);
   return (
-    <Pressable style={[s.row, !jumpable && s.rowDisabled]} onPress={onPress} disabled={!jumpable}>
-      <View style={[s.dot, { backgroundColor: C.primary }]} />
-      <View style={s.rowBody}>
-        <Text style={s.rowTitle}>{batch.code}</Text>
-        <Text style={s.rowSubtitle}>
-          {jumpable ? `${envType ? ENV_TYPE_LABELS[envType] : ''} · Jaula ${batch.pen?.code}` : 'Sin jaula asignada'}
-        </Text>
-      </View>
-      <Text style={s.rowQty}>{batch.currentQuantity}</Text>
-    </Pressable>
+    <ListItem
+      first={first}
+      title={animal.earTag}
+      subtitle={place(jumpable, animal.pen?.barn?.environment?.type, animal.pen?.code)}
+      onPress={jumpable ? onPress : undefined}
+      right={cycleLabel ? <StatusPill label={cycleLabel} color={{ fg: colors.accent, bg: colors.bg }} style={{ alignSelf: 'center' }} /> : undefined}
+    />
   );
 }
 
-const s = StyleSheet.create({
-  sheetBg: { borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: C.surface },
-  handle: { backgroundColor: C.borderStrong, width: 36 },
-
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.two,
-  },
-  inputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    backgroundColor: C.background,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 10,
-    paddingHorizontal: Spacing.three,
-  },
-  input: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0 },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: C.background,
-    borderWidth: 1,
-    borderColor: C.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  scroll: { paddingHorizontal: Spacing.four },
-
-  emptyText: {
-    fontSize: 13,
-    fontFamily: Fonts.sans,
-    color: C.textSubtle,
-    textAlign: 'center',
-    marginVertical: Spacing.five,
-  },
-
-  group: { marginBottom: Spacing.three },
-  groupLabel: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text, marginBottom: Spacing.two },
-
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: C.surfaceMuted,
-    backgroundColor: C.surface,
-    marginBottom: Spacing.two,
-  },
-  rowDisabled: { opacity: 0.5 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  rowBody: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 14, fontFamily: Fonts.semibold, color: C.text },
-  rowSubtitle: { fontSize: 12, fontFamily: Fonts.sans, color: C.textMuted },
-  rowQty: { fontSize: 14, fontFamily: Fonts.bold, color: C.text },
-  tag: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  tagText: { fontSize: 11, fontFamily: Fonts.semibold },
-});
+function BatchResultRow({ batch, first, onPress }: { batch: BatchRow; first: boolean; onPress: () => void }) {
+  const jumpable = !!batchJumpTarget(batch);
+  return (
+    <ListItem
+      first={first}
+      title={batch.code}
+      subtitle={place(jumpable, batch.environment?.type, batch.pen?.code)}
+      onPress={jumpable ? onPress : undefined}
+      right={<StatusPill label={`${batch.currentQuantity} cerdos`} style={{ alignSelf: 'center' }} />}
+    />
+  );
+}

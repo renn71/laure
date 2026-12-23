@@ -7,7 +7,7 @@ import { apiGet, apiPost, QueuedOfflineError } from '@/common/lib/api-client';
 import { Spacing } from '@/common/constants/theme';
 import { Button } from '@/components/ui/button';
 import { ListItem, Section } from '@/components/ui/card';
-import { ChipGroup } from '@/components/ui/chip';
+import { ChipGroup, SegmentedControl } from '@/components/ui/chip';
 import { FormField, TextField } from '@/components/ui/fields';
 import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
@@ -75,9 +75,7 @@ function Activities({ token, farmId, ready }: { token: string; farmId: string; r
         <TextField label="Producto o método" optional {...field('method')} />
         <TextField label="Cantidad" optional {...field('quantity')} />
         <TextField label="Detalle" optional {...field('description')} />
-        <Button disabled={saving} onPress={() => void save()}>
-          <Text>Guardar actividad</Text>
-        </Button>
+        <Button size="lg" block label="Guardar actividad" loading={saving} onPress={() => void save()} />
       </View>
       <Section title="Últimas actividades" list={recent.length > 0}>
         {recent.length === 0 ? <Text variant="muted">Sin actividades registradas.</Text> : null}
@@ -151,9 +149,9 @@ export default function VisitasScreen() {
   return (
     <Screen tabs={false} keyboard refreshing={visitors.isRefetching} onRefresh={() => void visitors.refetch()} header={<ScreenHeader title="Bioseguridad" back />}>
       <View style={{ gap: Spacing.four }}>
-        <ChipGroup<'visits' | 'logs'>
+        <SegmentedControl<'visits' | 'logs'>
           value={tab}
-          onChange={(v) => setTab(v ?? 'visits')}
+          onChange={(v) => setTab(v)}
           options={[
             { value: 'visits', label: 'Visitas y vehículos' },
             { value: 'logs', label: 'Actividades' },
@@ -187,9 +185,7 @@ export default function VisitasScreen() {
               ]}
             />
           </FormField>
-          <Button disabled={saving || form.visitorName.trim().length < 2 || form.purpose.trim().length < 2} onPress={() => void register()}>
-            <Text>Registrar ingreso</Text>
-          </Button>
+          <Button size="lg" block label="Registrar ingreso" loading={saving} disabled={form.visitorName.trim().length < 2 || form.purpose.trim().length < 2} onPress={() => void register()} />
         </View>
 
         <Section title={`Dentro de la granja (${inside.length})`} list={inside.length > 0}>
@@ -202,9 +198,7 @@ export default function VisitasScreen() {
               subtitle={`${v.purpose}${v.vehiclePlate ? ` · ${v.vehiclePlate}` : ''} · ${formatShortDate(v.enteredAt)}`}
               chevron={false}
               right={
-                <Button variant="outline" onPress={() => void exit(v.id)}>
-                  <Text>Salida</Text>
-                </Button>
+                <Button size="sm" variant="outline" label="Salida" onPress={() => void exit(v.id)} />
               }
             />
           ))}

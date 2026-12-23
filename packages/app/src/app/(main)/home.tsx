@@ -127,10 +127,11 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.background }}>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 260, backgroundColor: C.primary }} />
       <ScrollView
         contentContainerStyle={{ paddingBottom: Spacing.five }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" colors={[C.primary]} />}>
+        {/* Azul por encima del contenido al tirar para actualizar (iOS) */}
+        <View style={{ position: 'absolute', top: -600, left: 0, right: 0, height: 600, backgroundColor: C.primary }} />
         <View style={[s.hero, { paddingTop: insets.top + 10 }]}>
           <View style={inner}>
             <View style={s.top}>
@@ -160,7 +161,7 @@ export default function HomeScreen() {
           {canMonitor ? (
             <Pressable accessibilityRole="search" onPress={() => router.push({ pathname: '/monitor', params: { openSearch: '1' } })} style={s.search}>
               <Icon name="search" size={16} color={C.primary} strokeWidth={2.4} />
-              <Text style={s.searchText}>Buscar arete, lote o jaula</Text>
+              <Text style={s.searchText}>Buscar arete o lote</Text>
             </Pressable>
           ) : null}
           <OfflineBanner />
@@ -185,6 +186,8 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
+      {/* La hora y la batería siempre sobre azul, aunque se deslice */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: C.primary }} />
     </View>
   );
 }

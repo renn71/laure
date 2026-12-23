@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Chip } from '@/components/ui/chip';
+import { FieldLabel } from '@/components/ui/fields';
 import { Text } from '@/components/ui/text';
 import { C, Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/features/observations/types';
@@ -27,9 +29,9 @@ export function WeightForm({
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar peso</Text>
-      <Text style={s.fieldLabel}>Peso (kg)</Text>
+      <FieldLabel label="Peso (kg)" />
       <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 145.5" editable={!submitting} />
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => onSave(kg, notes)} submitting={submitting} disabled={!kg.trim() || isNaN(parseFloat(kg))} />
     </View>
@@ -53,28 +55,24 @@ export function BajaForm({
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar baja</Text>
-      <Text style={s.fieldLabel}>Motivo</Text>
+      <FieldLabel label="Motivo" />
       <View style={s.chipRow}>
         {reasons.map((r) => (
-          <Pressable key={r} style={[s.chip, reason === r && s.chipSelected]} onPress={() => setReason(r)}>
-            <Text style={[s.chipText, reason === r && s.chipTextSelected]}>{BAJA_REASON_LABELS[r]}</Text>
-          </Pressable>
+          <Chip key={r} label={BAJA_REASON_LABELS[r]} selected={reason === r} onPress={() => setReason(r)} />
         ))}
       </View>
       {reason === 'DEAD' && (
         <>
-          <Text style={s.fieldLabel}>Causa</Text>
+          <FieldLabel label="Causa" />
           <View style={s.chipRow}>
             {(Object.keys(MORTALITY_CAUSE_LABELS) as MortalityCause[]).map((c) => (
-              <Pressable key={c} style={[s.chip, cause === c && s.chipSelected]} onPress={() => setCause(c)}>
-                <Text style={[s.chipText, cause === c && s.chipTextSelected]}>{MORTALITY_CAUSE_LABELS[c]}</Text>
-              </Pressable>
+              <Chip key={c} label={MORTALITY_CAUSE_LABELS[c]} selected={cause === c} onPress={() => setCause(c)} />
             ))}
           </View>
         </>
       )}
       <Text style={s.fieldHint}>¿La vendiste? Regístralo desde la web para que quede el ingreso.</Text>
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Detalles…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => reason && onSave(reason, notes, reason === 'DEAD' ? cause : undefined)} submitting={submitting} disabled={!reason} saveLabel="Confirmar baja" />
     </View>
@@ -111,7 +109,7 @@ export function MoveForm({
         currentPenCol={pen?.col}
         currentBarnId={currentBarnId}
       />
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Motivo del traslado…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => selectedPenId && onSave(selectedPenId, notes)} submitting={submitting} disabled={!selectedPenId} />
     </View>
@@ -175,7 +173,7 @@ export function TreatmentForm({
         <Text style={s.emptyText}>{noMedicineText(wh)}</Text>
       ) : (
         <>
-          <Text style={s.fieldLabel}>Medicamento</Text>
+          <FieldLabel label="Medicamento" />
           <ScrollView style={s.penList} showsVerticalScrollIndicator={false}>
             {medicines.map((m) => (
               <Pressable key={m.id} style={[s.penItem, selectedId === m.id && s.penItemSelected]} onPress={() => setSelectedId(m.id)}>
@@ -184,7 +182,7 @@ export function TreatmentForm({
               </Pressable>
             ))}
           </ScrollView>
-          <Text style={s.fieldLabel}>Cantidad ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
+          <FieldLabel label={`Cantidad (${medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})`} />
           <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} />
           {tp.fields(submitting, selected?.unit ?? 'unidades')}
           {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
@@ -192,9 +190,9 @@ export function TreatmentForm({
               Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
             </Text>
           ) : null}
-          <Text style={s.fieldLabel}>Diagnóstico (opcional)</Text>
+          <FieldLabel label="Diagnóstico" optional />
           <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Parvovirus, vitaminas…" editable={!submitting} />
-          <Text style={s.fieldLabel}>Notas (opcional)</Text>
+          <FieldLabel label="Notas" optional />
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           {isFeatureOn('photos') && !tp.multi ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
           <FormActions onCancel={onCancel} onSave={() => selectedId && (tp.multi && onPlan ? onPlan(selectedId, qty, diagnosis, notes, tp.plan()) : onSave(selectedId, qty, diagnosis, notes, wh.payloadWarehouseId, photo))} submitting={submitting} disabled={!selectedId || !qty.trim() || isNaN(parseFloat(qty)) || !tp.valid} />
@@ -218,15 +216,13 @@ export function ObservationForm({
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar observación</Text>
-      <Text style={s.fieldLabel}>Tipo</Text>
+      <FieldLabel label="Tipo" />
       <View style={s.chipRow}>
         {types.map((t) => (
-          <Pressable key={t} style={[s.chip, type === t && s.chipSelected]} onPress={() => setType(t)}>
-            <Text style={[s.chipText, type === t && s.chipTextSelected]}>{OBSERVATION_TYPE_LABELS[t]}</Text>
-          </Pressable>
+          <Chip key={t} label={OBSERVATION_TYPE_LABELS[t]} selected={type === t} onPress={() => setType(t)} />
         ))}
       </View>
-      <Text style={s.fieldLabel}>Notas</Text>
+      <FieldLabel label="Notas" />
       <Input value={notes} onChangeText={setNotes} placeholder="Describe lo observado…" editable={!submitting} multiline numberOfLines={3} style={{ minHeight: 72, textAlignVertical: 'top' }} />
       <FormActions onCancel={onCancel} onSave={() => onSave(type, notes)} submitting={submitting} disabled={!notes.trim()} />
     </View>
@@ -295,7 +291,7 @@ export function FoodForm({
         </>
       ) : (
         <>
-          <Text style={s.fieldLabel}>Tipo de alimento</Text>
+          <FieldLabel label="Tipo de alimento" />
           <ScrollView style={s.penList} showsVerticalScrollIndicator={false}>
             {foodTypes.map((t) => (
               <Pressable key={t.itemId} style={[s.penItem, selectedItemId === t.itemId && s.penItemSelected]} onPress={() => setSelectedItemId(t.itemId)}>
@@ -303,9 +299,9 @@ export function FoodForm({
               </Pressable>
             ))}
           </ScrollView>
-          <Text style={s.fieldLabel}>Cantidad (kg){selectedType ? ` — ${selectedType.unit}` : ''}</Text>
+          <FieldLabel label="Cantidad (kg)" />
           <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 2.5" editable={!submitting} />
-          <Text style={s.fieldLabel}>Notas (opcional)</Text>
+          <FieldLabel label="Notas" optional />
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           <FormActions onCancel={onCancel} onSave={() => selectedType && onSave(selectedType.bag.id, kg, notes)} submitting={submitting} disabled={!selectedItemId || !kg.trim() || isNaN(parseFloat(kg))} saveLabel="Registrar" />
         </>
@@ -326,7 +322,7 @@ export function NewCycleForm({
       <Text style={s.fieldHint}>
         Se abrirá un nuevo ciclo para esta cerda. El ciclo comienza en estado "Abierto" hasta que se registre un servicio.
       </Text>
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones iniciales…" editable={!submitting} />
       <FormActions onCancel={onCancel} onSave={() => onSave(notes)} submitting={submitting} saveLabel="Iniciar ciclo" />
     </View>
@@ -373,7 +369,7 @@ export function ServiceForm({
         <Pressable onPress={() => setStep('details')}>
           <Text style={s.fieldHint}>‹ Volver a datos del servicio</Text>
         </Pressable>
-        <Text style={s.fieldLabel}>Jaula de reproducción destino</Text>
+        <FieldLabel label="Jaula de reproducción destino" />
         <EnvBarnPenPicker
           farmId={farmId}
           token={token}
@@ -383,7 +379,7 @@ export function ServiceForm({
           emptyEnvText="Sin ambientes de reproducción configurados. La cerda permanece en su jaula actual."
         />
         <Text style={s.fieldHint}>
-          Si no seleccionás jaula, la cerda permanece en su jaula actual.
+          Si no seleccionas jaula, la cerda permanece en su jaula actual.
         </Text>
         <FormActions
           onCancel={onCancel}
@@ -399,17 +395,15 @@ export function ServiceForm({
     <View style={s.formSection}>
       <Text style={s.formTitle}>{repeat ? 'Repetir servicio' : 'Registrar servicio'}</Text>
       {repeat && <Text style={s.fieldHint}>Otra inseminación del mismo celo (hasta 7 días del primer servicio).</Text>}
-      <Text style={s.fieldLabel}>Tipo de servicio</Text>
+      <FieldLabel label="Tipo de servicio" />
       <View style={s.chipRow}>
         {types.map((t) => (
-          <Pressable key={t} style={[s.chip, serviceType === t && s.chipSelected]} onPress={() => { setServiceType(t); setSelectedBoarId(null); }}>
-            <Text style={[s.chipText, serviceType === t && s.chipTextSelected]}>{SERVICE_TYPE_LABELS[t]}</Text>
-          </Pressable>
+          <Chip key={t} label={SERVICE_TYPE_LABELS[t]} selected={serviceType === t} onPress={() => { setServiceType(t); setSelectedBoarId(null); }} />
         ))}
       </View>
       {serviceType === 'NATURAL' && (
         <>
-          <Text style={s.fieldLabel}>Verraco (opcional)</Text>
+          <FieldLabel label="Verraco" optional />
           {boarsLoading ? (
             <ActivityIndicator size="small" color={C.textSubtle} style={{ alignSelf: 'flex-start' }} />
           ) : boars.length === 0 ? (
@@ -426,9 +420,9 @@ export function ServiceForm({
           )}
         </>
       )}
-      <Text style={s.fieldLabel}>Fecha de servicio (DD/MM/AAAA)</Text>
+      <FieldLabel label="Fecha de servicio (DD/MM/AAAA)" />
       <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -469,11 +463,11 @@ export function PartoForm({
       <SectionTitle title="Fecha y hora" />
       <View style={s.partoRow}>
         <View style={{ flex: 2 }}>
-          <Text style={s.fieldLabel}>Fecha (DD/MM/AAAA)</Text>
+          <FieldLabel label="Fecha (DD/MM/AAAA)" />
           <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={s.fieldLabel}>Hora (HH:MM)</Text>
+          <FieldLabel label="Hora (HH:MM)" />
           <Input value={time} onChangeText={setTime} placeholder="06:30" keyboardType="numeric" editable={!submitting} />
         </View>
       </View>
@@ -481,19 +475,19 @@ export function PartoForm({
       <SectionTitle title="Lechones" />
       <View style={s.partoRow}>
         <View style={{ flex: 1 }}>
-          <Text style={s.fieldLabel}>Nacidos vivos *</Text>
+          <FieldLabel label="Nacidos vivos" />
           <Input keyboardType="number-pad" value={alive} onChangeText={setAlive} placeholder="0" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={s.fieldLabel}>Nacidos muertos</Text>
+          <FieldLabel label="Nacidos muertos" />
           <Input keyboardType="number-pad" value={dead} onChangeText={setDead} placeholder="0" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={s.fieldLabel}>Momificados</Text>
+          <FieldLabel label="Momificados" />
           <Input keyboardType="number-pad" value={mummified} onChangeText={setMummified} placeholder="0" editable={!submitting} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={s.fieldLabel}>Peso prom. (kg)</Text>
+          <FieldLabel label="Peso prom. (kg)" />
           <Input keyboardType="decimal-pad" value={avgWeightKg} onChangeText={setAvgWeightKg} placeholder="1.3" editable={!submitting} />
         </View>
       </View>
@@ -560,12 +554,12 @@ export function DesteteForm({
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar destete</Text>
       <Text style={s.fieldHint}>
-        Pesá una muestra de lechones y registrá el promedio: orienta la clasificación en lotes de destete.
+        Pesa una muestra de lechones y registra el promedio: orienta la clasificación en lotes de destete.
         {avgBirthWeightKg != null ? ` Peso al nacer: ${avgBirthWeightKg.toFixed(2)} kg.` : ''}
       </Text>
-      <Text style={s.fieldLabel}>Fecha de destete (DD/MM/AAAA)</Text>
+      <FieldLabel label="Fecha de destete (DD/MM/AAAA)" />
       <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
-      <Text style={s.fieldLabel}>Muertos durante la lactancia</Text>
+      <FieldLabel label="Muertos durante la lactancia" />
       <Input keyboardType="number-pad" value={deaths} onChangeText={setDeaths} placeholder="0" editable={!submitting} />
       {(fosteredInCount || fosteredOutCount) ? (
         <Text style={s.fieldHint}>
@@ -577,9 +571,9 @@ export function DesteteForm({
           Destete temprano: la lactancia lleva {daysSince(actualFarrowDate)} días (lo normal es 21 a 28).
         </Text>
       ) : null}
-      <Text style={s.fieldLabel}>Cantidad destetada *</Text>
+      <FieldLabel label="Cantidad destetada" />
       <Input keyboardType="number-pad" value={qty} onChangeText={setQty} placeholder="Ej: 10" editable={!submitting} />
-      <Text style={s.fieldLabel}>Peso promedio al destete (kg)</Text>
+      <FieldLabel label="Peso promedio al destete (kg)" />
       <Input
         keyboardType="decimal-pad"
         value={avgWeightKg}
@@ -587,7 +581,7 @@ export function DesteteForm({
         placeholder="Ej: 7.2"
         editable={!submitting}
       />
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones del destete…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -617,15 +611,13 @@ export function LossForm({
       <Text style={s.fieldHint}>
         La madre queda sin ciclo y desde hoy cuenta como días vacía. Si la madre murió, usa «Baja».
       </Text>
-      <Text style={s.fieldLabel}>¿Qué pasó? *</Text>
+      <FieldLabel label="¿Qué pasó?" />
       <View style={s.chipRow}>
         {REPRO_LOSS_TYPES.map((t) => (
-          <Pressable key={t} style={[s.chip, type === t && s.chipSelected]} onPress={() => setType(t)} disabled={submitting}>
-            <Text style={[s.chipText, type === t && s.chipTextSelected]}>{REPRO_LOSS_LABELS[t]}</Text>
-          </Pressable>
+          <Chip key={t} label={REPRO_LOSS_LABELS[t]} selected={type === t} onPress={() => setType(t)} disabled={submitting} />
         ))}
       </View>
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -663,25 +655,21 @@ export function PigletDeathForm({
       <Text style={s.fieldHint}>
         La camada tiene {available} lechones vivos{alreadyDead ? ` (ya murieron ${alreadyDead} en esta lactancia)` : ''}. Se descuentan al destetar.
       </Text>
-      <Text style={s.fieldLabel}>Cantidad *</Text>
+      <FieldLabel label="Cantidad" />
       <View style={s.chipRow}>
         {[1, 2, 3].filter((n) => n <= available).map((n) => (
-          <Pressable key={n} style={[s.chip, count === String(n) && s.chipSelected]} onPress={() => setCount(String(n))} disabled={submitting}>
-            <Text style={[s.chipText, count === String(n) && s.chipTextSelected]}>{n}</Text>
-          </Pressable>
+          <Chip key={n} label={String(n)} selected={count === String(n)} onPress={() => setCount(String(n))} disabled={submitting} />
         ))}
       </View>
       <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="1" editable={!submitting} />
       {!isNaN(qty) && qty > available ? <Text style={[s.fieldHint, { color: C.danger }]}>La camada tiene {available} lechones.</Text> : null}
-      <Text style={s.fieldLabel}>Causa</Text>
+      <FieldLabel label="Causa" />
       <View style={s.chipRow}>
         {PIGLET_CAUSES.map((c) => (
-          <Pressable key={c} style={[s.chip, cause === c && s.chipSelected]} onPress={() => setCause(c)} disabled={submitting}>
-            <Text style={[s.chipText, cause === c && s.chipTextSelected]}>{MORTALITY_CAUSE_LABELS[c]}</Text>
-          </Pressable>
+          <Chip key={c} label={MORTALITY_CAUSE_LABELS[c]} selected={cause === c} onPress={() => setCause(c)} disabled={submitting} />
         ))}
       </View>
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Ej: diarrea amarilla, nació débil…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -734,7 +722,7 @@ export function FosterForm({
     <View style={s.formSection}>
       <Text style={s.formTitle}>Pasar lechones a una nodriza</Text>
       <Text style={s.fieldHint}>La camada tiene {available} lechones. La madre que los recibe debe estar en lactancia.</Text>
-      <Text style={s.fieldLabel}>Madre que los recibe *</Text>
+      <FieldLabel label="Madre que los recibe" />
       {nurses == null ? (
         <ActivityIndicator color={C.textSubtle} />
       ) : nurses.length === 0 ? (
@@ -742,13 +730,11 @@ export function FosterForm({
       ) : (
         <View style={s.chipRow}>
           {nurses.map((m) => (
-            <Pressable key={m.id} style={[s.chip, nurseId === m.id && s.chipSelected]} onPress={() => setNurseId(m.id)} disabled={submitting}>
-              <Text style={[s.chipText, nurseId === m.id && s.chipTextSelected]}>{m.earTag}</Text>
-            </Pressable>
+            <Chip key={m.id} label={m.earTag} selected={nurseId === m.id} onPress={() => setNurseId(m.id)} disabled={submitting} />
           ))}
         </View>
       )}
-      <Text style={s.fieldLabel}>Cantidad de lechones *</Text>
+      <FieldLabel label="Cantidad de lechones" />
       <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="Ej: 3" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -778,26 +764,22 @@ export function PregnancyCheckForm({
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Diagnóstico de preñez</Text>
-      <Text style={s.fieldLabel}>Método</Text>
+      <FieldLabel label="Método" />
       <View style={s.chipRow}>
         {methods.map((m) => (
-          <Pressable key={m} style={[s.chip, method === m && s.chipSelected]} onPress={() => setMethod(m)}>
-            <Text style={[s.chipText, method === m && s.chipTextSelected]}>{PREGNANCY_CHECK_LABELS[m]}</Text>
-          </Pressable>
+          <Chip key={m} label={PREGNANCY_CHECK_LABELS[m]} selected={method === m} onPress={() => setMethod(m)} />
         ))}
       </View>
-      <Text style={s.fieldLabel}>Resultado</Text>
+      <FieldLabel label="Resultado" />
       <View style={s.chipRow}>
         {([true, false] as const).map((v) => (
-          <Pressable key={String(v)} style={[s.chip, confirmed === v && s.chipSelected]} onPress={() => setConfirmed(v)}>
-            <Text style={[s.chipText, confirmed === v && s.chipTextSelected]}>{v ? 'Preñada' : 'Vacía'}</Text>
-          </Pressable>
+          <Chip key={String(v)} label={v ? 'Preñada' : 'Vacía'} selected={confirmed === v} onPress={() => setConfirmed(v)} />
         ))}
       </View>
       {confirmed === false && <Text style={s.fieldHint}>El ciclo se cierra como fallido (no preñada) y la madre queda lista para un nuevo servicio.</Text>}
-      <Text style={s.fieldLabel}>Fecha (DD/MM/AAAA)</Text>
+      <FieldLabel label="Fecha (DD/MM/AAAA)" />
       <Input value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numeric" editable={!submitting} />
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}

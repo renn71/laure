@@ -80,6 +80,17 @@ function tick() {
   if (Platform.OS !== 'web') void Haptics.selectionAsync();
 }
 
+/** Nombre del campo, con "Opcional" a la derecha si no es obligatorio. */
+export function FieldLabel({ label, optional }: { label: string; optional?: boolean }) {
+  const s = useStyles();
+  return (
+    <View style={s.labelRow}>
+      <Text style={s.label}>{label}</Text>
+      {optional ? <Text style={s.optional}>Opcional</Text> : null}
+    </View>
+  );
+}
+
 /** Etiqueta + control + ayuda/error. */
 export function FormField({
   label,
@@ -97,12 +108,7 @@ export function FormField({
   const s = useStyles();
   return (
     <View style={s.field}>
-      {label ? (
-        <View style={s.labelRow}>
-          <Text style={s.label}>{label}</Text>
-          {optional ? <Text style={s.optional}>Opcional</Text> : null}
-        </View>
-      ) : null}
+      {label ? <FieldLabel label={label} optional={optional} /> : null}
       {children}
       {error ? <Text style={s.error}>{error}</Text> : hint ? <Text style={s.hint}>{hint}</Text> : null}
     </View>

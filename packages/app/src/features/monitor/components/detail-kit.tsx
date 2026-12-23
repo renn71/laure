@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/chip';
 import { Banner } from '@/components/ui/feedback';
 import { Pressable } from '@/components/ui/pressable';
+import { SheetClose } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 
 /** Piezas comunes de las fichas de madre y de lote: cabecera, cifras, datos, acciones y formularios. */
@@ -23,12 +24,14 @@ export function todayISO(): string {
   return new Date().toISOString();
 }
 
-export function DetailHeader({ title, subtitle, badge }: { title: string; subtitle: string; badge: ReactNode }) {
+export function DetailHeader({ title, subtitle, badge, onClose }: { title: string; subtitle: string; badge: ReactNode; onClose: () => void }) {
   return (
     <View style={s.header}>
       <View style={s.headerRow}>
         <Text style={s.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {badge}
+        <View style={{ flex: 1 }} />
+        <SheetClose onPress={onClose} />
       </View>
       <Text style={s.subtitle}>{subtitle}</Text>
     </View>
@@ -135,7 +138,7 @@ export const s = StyleSheet.create({
 
   header: { paddingBottom: Spacing.three, gap: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  title: { ...Type.title, fontSize: 22, lineHeight: 27, color: C.text, flexShrink: 1 },
+  title: { ...Type.title, color: C.text, flexShrink: 1 },
   subtitle: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.sans, color: C.textMuted },
   badge: { borderRadius: Radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
   badgeText: { fontSize: 11, lineHeight: 14, fontFamily: Fonts.bold },
@@ -173,8 +176,7 @@ export const s = StyleSheet.create({
   actionPressed: { backgroundColor: C.surfacePressed },
   actionLabel: { fontSize: 12, lineHeight: 15, fontFamily: Fonts.bold, color: C.text },
 
-  formTitle: { ...Type.title, fontSize: 18, lineHeight: 23, color: C.text, marginBottom: Spacing.one },
-  fieldLabel: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.semibold, color: C.text },
+  formTitle: { ...Type.title, color: C.text, marginBottom: Spacing.one },
   fieldHint: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.sans, color: C.textMuted },
   formBackBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 6, marginBottom: Spacing.one },
   formBackText: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.bold, color: C.primary },
@@ -184,10 +186,6 @@ export const s = StyleSheet.create({
   mortalityPreview: { backgroundColor: C.dangerSoft, borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 9 },
   mortalityPreviewText: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.bold, color: C.danger },
 
-  chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 12, borderRadius: Radius.pill, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
-  chipSelected: { backgroundColor: C.primary, borderColor: C.primary },
-  chipText: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.semibold, color: C.text },
-  chipTextSelected: { color: C.onPrimary },
   penItemSelected: { backgroundColor: C.primary },
 
   weightStatRow: { flexDirection: 'row', gap: Spacing.two, marginBottom: Spacing.two },

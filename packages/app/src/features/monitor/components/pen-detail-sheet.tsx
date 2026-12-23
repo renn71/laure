@@ -1,15 +1,16 @@
-import BottomSheet, {
+import {
   BottomSheetBackdrop,
-  BottomSheetScrollView,
+  BottomSheetModal,
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { SheetScroll } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useBackToClose } from '@/common/hooks/use-back-to-close';
-import { Fonts, C, Spacing } from '@/common/constants/theme';
+import { Fonts, C, Radius, Spacing } from '@/common/constants/theme';
 import type { AnimalRow, BatchRow, PenRow } from '../types';
 import { listBoars } from '../lib/api';
 import { Badge, DetailHeader } from './detail-kit';
@@ -18,14 +19,15 @@ import { MotherDetail } from './mother-detail';
 
 // ── Empty pen content ─────────────────────────────────────────────────────────
 
-function EmptyContent({ pen, farmId, token }: { pen: PenRow; farmId: string; token: string }) {
+function EmptyContent({ pen, farmId, token, onClose }: { pen: PenRow; farmId: string; token: string; onClose: () => void }) {
   const occupied = pen.status === 'occupied';
   const boars = useQuery({ queryKey: ['monitor', farmId, 'boars'], queryFn: () => listBoars(token, farmId), enabled: occupied, staleTime: 60_000 });
   const boar = boars.data?.find((b) => b.penId === pen.id);
   const label = pen.status === 'maintenance' ? 'En mantenimiento' : boar ? 'Verraco' : occupied ? 'Ocupada' : 'Vacía';
   return (
-    <BottomSheetScrollView contentContainerStyle={s.scroll}>
+    <SheetScroll style={s.scroll}>
       <DetailHeader
+        onClose={onClose}
         title={boar ? boar.earTag : `Jaula ${pen.code}`}
         subtitle={`${boar ? `Jaula ${pen.code} · fila` : 'Fila'} ${pen.row}, columna ${pen.col}`}
         badge={<Badge label={label} bg={C.surfaceMuted} text={C.textMuted} />}
@@ -39,7 +41,7 @@ function EmptyContent({ pen, farmId, token }: { pen: PenRow; farmId: string; tok
               ? boars.isLoading ? 'Buscando quién vive aquí…' : 'Está marcada como ocupada, pero no tiene un animal registrado.'
               : 'Está libre para alojar animales.'}
       </Text>
-    </BottomSheetScrollView>
+    </SheetScroll>
   );
 }
 
@@ -63,7 +65,8 @@ export function PenDetailSheet({
   onClose: () => void;
   onDataChanged?: () => void;
 }) {
-  const ref = useRef<BottomSheet>(null);
+  const ref = useRef<BottomSheetModal>(null);
+  useEffect(() => ref.current?.present(), []);
   // Con un formulario abierto la hoja tiene una sola altura: si no, al salir el teclado se encoge y tapa el campo.
   const [filling, setFilling] = useState(false);
   const snapPoints = useMemo(() => (target.type === 'empty' ? ['32%'] : filling ? ['92%'] : ['62%', '92%']), [target.type, filling]);
@@ -88,13 +91,13 @@ export function PenDetailSheet({
   const handleActionEnd   = useCallback(() => setFilling(false), []);
 
   return (
-    <BottomSheet
+    <BottomSheetModal
       ref={ref}
       index={0}
       snapPoints={snapPoints}
       enableDynamicSizing={false}
       enablePanDownToClose
-      onClose={onClose}
+      onDismiss={onClose}
       backdropComponent={backdrop}
       handleIndicatorStyle={s.handle}
       backgroundStyle={s.sheetBg}>
@@ -122,9 +125,9 @@ export function PenDetailSheet({
           onActionEnd={handleActionEnd}
         />
       ) : (
-        <EmptyContent pen={pen} farmId={farmId} token={token} />
+        <EmptyContent pen={pen} farmId={farmId} token={token} onClose={onClose} />
       )}
-    </BottomSheet>
+    </BottomSheetModal>
   );
 }
 
@@ -132,13 +135,13 @@ export function PenDetailSheet({
 
 const s = StyleSheet.create({
   sheetBg: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
     backgroundColor: C.surface,
   },
   handle: {
     backgroundColor: C.borderStrong,
-    width: 36,
+    width: 32,
   },
   scroll: {
     paddingHorizontal: Spacing.four,

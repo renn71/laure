@@ -87,7 +87,7 @@ export function MovementSheet({
       onClose={onClose}
       title={item.name}
       subtitle={`Aquí hay ${formatNumber(here, 3)} ${item.unit} · total ${formatNumber(item.stock, 3)}`}
-      footer={<Button label="Guardar" onPress={() => void save()} loading={saving} disabled={!valid} />}>
+      footer={<Button size="lg" block label="Guardar" onPress={() => void save()} loading={saving} disabled={!valid} />}>
       <ChipGroup<Type>
         value={type}
         onChange={(v) => v && setType(v)}

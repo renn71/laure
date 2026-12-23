@@ -348,7 +348,7 @@ export function EnvBarnPenPicker({
       <Text style={styles.hint}>
         {step === 'env' && 'Selecciona el ambiente de destino.'}
         {step === 'barn' && 'Selecciona el galpón de destino.'}
-        {step === 'pen' && 'Tocá una jaula vacía del mapa.'}
+        {step === 'pen' && 'Toca una jaula vacía del mapa.'}
       </Text>
 
       {step !== 'env' && (

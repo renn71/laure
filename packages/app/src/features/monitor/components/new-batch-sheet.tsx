@@ -1,15 +1,11 @@
-import BottomSheet, {
-  BottomSheetBackdrop,
-  BottomSheetScrollView,
-  type BottomSheetBackdropProps,
-} from '@gorhom/bottom-sheet';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 
-import { Input } from '@/components/ui/input';
-import { Text } from '@/components/ui/text';
-import { useBackToClose } from '@/common/hooks/use-back-to-close';
-import { Fonts, C, Spacing } from '@/common/constants/theme';
+import { Button } from '@/components/ui/button';
+import { ChipGroup, SegmentedControl } from '@/components/ui/chip';
+import { Banner } from '@/components/ui/feedback';
+import { FormField, NumberField, TextField } from '@/components/ui/fields';
+import { Sheet } from '@/components/ui/sheet';
 import { QueuedOfflineError } from '@/features/offline/lib/outbox';
 import { createExternalBatch, createWeaningBatch } from '../lib/api';
 import {
@@ -17,8 +13,8 @@ import {
   fmtKg,
   lactationDays,
   pendingWeaningDefaults,
-  pendingWeaningQtyLabel,
 } from '../lib/pending-weaning';
+import { InfoRow, s } from './detail-kit';
 import type { PendingWeaning, PenRow, BatchWeightTier } from '../types';
 import { BATCH_WEIGHT_TIER_LABELS, BATCH_WEIGHT_TIERS } from '../types';
 
@@ -33,269 +29,28 @@ function defaultCode() {
   return `LOTE-${date}-${suffix}`;
 }
 
-function DetailRow({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+/** De qué camada salen los lechones, con lo que hace falta para clasificarlos. */
+function WeaningPicker({ items, selected, onSelect }: { items: PendingWeaning[]; selected: PendingWeaning; onSelect: (id: string) => void }) {
+  const days = selected.weaningDate ? daysSince(selected.weaningDate) : null;
+  const lactation = lactationDays(selected.actualFarrowDate, selected.weaningDate);
   return (
-    <View style={refStyles.detailRow}>
-      <Text style={refStyles.detailLabel}>{label}</Text>
-      <Text style={[refStyles.detailValue, highlight && refStyles.detailValueHighlight]}>{value}</Text>
-    </View>
+    <FormField label="Madre" hint={selected.notes || null}>
+      <ChipGroup
+        value={selected.id}
+        onChange={(v) => v && onSelect(v)}
+        options={items.map((w) => ({ value: w.id, label: w.mother.earTag, count: w.remainingCount }))}
+      />
+      <View style={s.block}>
+        <InfoRow label="Lechones sin lote" value={selected.weanedCount != null ? `${selected.remainingCount} de ${selected.weanedCount}` : String(selected.remainingCount)} />
+        <InfoRow
+          label="Destete"
+          value={[days === null ? null : days === 0 ? 'hoy' : `hace ${days} ${days === 1 ? 'día' : 'días'}`, lactation != null ? `${lactation} días de lactancia` : null].filter(Boolean).join(' · ') || '—'}
+        />
+        <InfoRow label="Peso al nacer y al destete" value={`${fmtKg(selected.avgBirthWeightKg)} · ${fmtKg(selected.avgWeaningWeightKg)}`} />
+      </View>
+    </FormField>
   );
 }
-
-function WeaningReferencePanel({
-  items,
-  selectedId,
-  onSelect,
-  disabled,
-}: {
-  items: PendingWeaning[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  disabled: boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const selected = items.find((w) => w.id === selectedId) ?? items[0] ?? null;
-  if (!selected) return null;
-
-  const weaningDays = selected.weaningDate ? daysSince(selected.weaningDate) : null;
-  const weaningWhen =
-    weaningDays === null ? '—' : weaningDays === 0 ? 'hoy' : `hace ${weaningDays}d`;
-  const lactDays = lactationDays(selected.actualFarrowDate, selected.weaningDate);
-
-  return (
-    <View style={refStyles.wrap}>
-      <Text style={refStyles.sectionTitle}>Destete pendiente</Text>
-
-      {items.length > 1 ? (
-        <View style={refStyles.selector}>
-          {items.map((w) => {
-            const active = w.id === selected.id;
-            return (
-              <Pressable
-                key={w.id}
-                style={[refStyles.option, active && refStyles.optionSelected]}
-                onPress={() => onSelect(w.id)}
-                disabled={disabled}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}>
-                <View style={refStyles.optionText}>
-                  <Text style={[refStyles.earTag, active && refStyles.earTagSelected]}>
-                    {w.mother.earTag}
-                  </Text>
-                  <Text style={[refStyles.optionMeta, active && refStyles.optionMetaSelected]}>
-                    Ciclo #{w.cycleNumber} · {w.remainingCount} sin lote
-                  </Text>
-                </View>
-                <View style={[refStyles.countBadge, active && refStyles.countBadgeSelected]}>
-                  <Text style={[refStyles.countBadgeNum, active && refStyles.countBadgeNumSelected]}>
-                    {w.remainingCount}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={refStyles.singleHeader}>
-          <View style={refStyles.optionText}>
-            <Text style={refStyles.earTag}>{selected.mother.earTag}</Text>
-            <Text style={refStyles.optionMeta}>Ciclo #{selected.cycleNumber}</Text>
-          </View>
-          <View style={refStyles.countBadge}>
-            <Text style={refStyles.countBadgeNum}>{selected.remainingCount}</Text>
-            <Text style={refStyles.countBadgeLabel}>sin lote</Text>
-          </View>
-        </View>
-      )}
-
-      <Pressable
-        style={refStyles.toggle}
-        onPress={() => setExpanded((v) => !v)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}>
-        <Text style={refStyles.toggleText}>
-          {expanded ? 'Ocultar referencia' : 'Ver referencia del destete'}
-        </Text>
-        <Text style={refStyles.toggleChevron}>{expanded ? '−' : '+'}</Text>
-      </Pressable>
-
-      {expanded && (
-        <View style={refStyles.detail}>
-          <Text style={refStyles.detailSummary}>{pendingWeaningQtyLabel(selected)}</Text>
-          <View style={refStyles.detailGrid}>
-            <DetailRow label="Sin lote" value={String(selected.remainingCount)} highlight />
-            <DetailRow label="Destetados" value={selected.weanedCount != null ? String(selected.weanedCount) : '—'} />
-            {selected.assignedCount > 0 ? (
-              <DetailRow label="En otros lotes" value={String(selected.assignedCount)} />
-            ) : null}
-            <DetailRow label="Destete" value={weaningWhen} />
-            {lactDays != null ? <DetailRow label="Lactancia" value={`${lactDays}d`} /> : null}
-          </View>
-          <View style={refStyles.weightsRow}>
-            <Text style={refStyles.weightRef}>Nacimiento: {fmtKg(selected.avgBirthWeightKg)}</Text>
-            <Text style={refStyles.weightKey}>Destete: {fmtKg(selected.avgWeaningWeightKg)}</Text>
-          </View>
-          {selected.notes ? (
-            <Text style={refStyles.notes} numberOfLines={4}>{selected.notes}</Text>
-          ) : null}
-        </View>
-      )}
-    </View>
-  );
-}
-
-const refStyles = StyleSheet.create({
-  wrap: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: C.successSoft,
-    backgroundColor: C.successSoft,
-    marginBottom: Spacing.two,
-    overflow: 'hidden',
-  },
-  sectionTitle: {
-    fontSize: 11,
-    fontFamily: Fonts.semibold,
-    color: C.success,
-    letterSpacing: 0.4,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.one,
-  },
-  selector: { gap: Spacing.one, paddingHorizontal: Spacing.two, paddingBottom: Spacing.one },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.successSoft,
-    backgroundColor: C.surface,
-  },
-  optionSelected: {
-    borderColor: C.success,
-    backgroundColor: C.successSoft,
-  },
-  singleHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.one,
-  },
-  optionText: { flex: 1, gap: 2 },
-  earTag: {
-    fontSize: 14,
-    fontFamily: Fonts.bold,
-    color: C.success,
-  },
-  earTagSelected: { color: C.success },
-  optionMeta: {
-    fontSize: 11,
-    fontFamily: Fonts.sans,
-    color: C.textMuted,
-  },
-  optionMetaSelected: { color: C.success },
-  countBadge: {
-    minWidth: 44,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: C.successSoft,
-  },
-  countBadgeSelected: { backgroundColor: C.success },
-  countBadgeNum: {
-    fontSize: 16,
-    fontFamily: Fonts.bold,
-    color: C.success,
-  },
-  countBadgeNumSelected: { color: C.onPrimary },
-  countBadgeLabel: {
-    fontSize: 11,
-    fontFamily: Fonts.medium,
-    color: C.success,
-    marginTop: 1,
-  },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: C.successSoft,
-    backgroundColor: C.successSoft,
-  },
-  toggleText: {
-    fontSize: 12,
-    fontFamily: Fonts.medium,
-    color: C.success,
-  },
-  toggleChevron: {
-    fontSize: 18,
-    fontFamily: Fonts.sans,
-    color: C.success,
-    lineHeight: 20,
-  },
-  detail: {
-    borderTopWidth: 1,
-    borderTopColor: C.successSoft,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    gap: Spacing.two,
-    backgroundColor: C.surface,
-  },
-  detailSummary: {
-    fontSize: 12,
-    fontFamily: Fonts.medium,
-    color: C.success,
-  },
-  detailGrid: { gap: 6 },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  detailLabel: {
-    fontSize: 11,
-    fontFamily: Fonts.sans,
-    color: C.textMuted,
-  },
-  detailValue: {
-    fontSize: 13,
-    fontFamily: Fonts.semibold,
-    color: C.text,
-  },
-  detailValueHighlight: { color: C.success },
-  weightsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-    paddingTop: 2,
-  },
-  weightRef: {
-    fontSize: 11,
-    fontFamily: Fonts.sans,
-    color: C.textMuted,
-  },
-  weightKey: {
-    fontSize: 12,
-    fontFamily: Fonts.bold,
-    color: C.success,
-  },
-  notes: {
-    fontSize: 11,
-    fontFamily: Fonts.sans,
-    color: C.textMuted,
-    fontStyle: 'italic',
-  },
-});
 
 export function NewBatchSheet({
   pen,
@@ -314,9 +69,6 @@ export function NewBatchSheet({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const ref = useRef<BottomSheet>(null);
-  useBackToClose(onClose);
-  const snapPoints = useMemo(() => ['82%'], []);
   const defaults = useMemo(() => pendingWeaningDefaults(pendingWeanings), [pendingWeanings]);
   const [selectedId, setSelectedId] = useState<string | null>(
     () => pendingWeanings[0]?.id ?? null,
@@ -356,25 +108,12 @@ export function NewBatchSheet({
     (external || weightTier != null) &&
     (external || pendingWeanings.length === 0 || selected != null);
 
-  const backdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        opacity={0.5}
-        pressBehavior="close"
-      />
-    ),
-    [],
-  );
-
   async function handleSave() {
     if (!canSave || submitting) return;
     setSubmitting(true);
     setError(null);
     try {
-      const parsedAvg = avgKg.trim() ? parseFloat(avgKg) : undefined;
+      const parsedAvg = avgKg.trim() ? parseFloat(avgKg.replace(',', '.')) : undefined;
       if (external) {
         await createExternalBatch(token, farmId, {
           code: code.trim(),
@@ -411,204 +150,35 @@ export function NewBatchSheet({
   }
 
   return (
-    <BottomSheet
-      ref={ref}
-      index={0}
-      snapPoints={snapPoints}
-      enableDynamicSizing={false}
-      enablePanDownToClose
+    <Sheet
+      open
       onClose={onClose}
-      backdropComponent={backdrop}
-      handleIndicatorStyle={s.handle}
-      backgroundStyle={s.sheetBg}>
-      <BottomSheetScrollView
-        contentContainerStyle={s.scroll}
-        keyboardShouldPersistTaps="handled">
-
-        <View style={s.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.title}>Nuevo lote</Text>
-            <Text style={s.penMeta}>Jaula {pen.code} · fila {pen.row}, columna {pen.col}</Text>
-          </View>
-        </View>
-
-        <Text style={s.fieldLabel}>Origen</Text>
-        <View style={s.chipRow}>
-          {([['Destete', false], ['Compra externa', true]] as const).map(([label, value]) => (
-            <Pressable
-              key={label}
-              style={[s.chip, external === value && s.chipSelected]}
-              onPress={() => setExternal(value)}
-              disabled={submitting}>
-              <Text style={[s.chipText, external === value && s.chipTextSelected]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {!external && pendingWeanings.length > 0 && (
-          <WeaningReferencePanel
-            items={pendingWeanings}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            disabled={submitting}
+      title="Nuevo lote"
+      subtitle={`Jaula ${pen.code} · fila ${pen.row}, columna ${pen.col}`}
+      footer={<Button size="lg" block haptic label="Crear lote" loading={submitting} disabled={!canSave} onPress={() => void handleSave()} />}>
+      <SegmentedControl
+        value={external ? 'external' : 'weaning'}
+        onChange={(v) => setExternal(v === 'external')}
+        options={[
+          { value: 'weaning', label: 'Destete' },
+          { value: 'external', label: 'Compra externa' },
+        ]}
+      />
+      {error ? <Banner tone="danger" message={error} /> : null}
+      {!external && selected ? <WeaningPicker items={pendingWeanings} selected={selected} onSelect={setSelectedId} /> : null}
+      {!external ? (
+        <FormField label="Clasificación">
+          <ChipGroup<BatchWeightTier>
+            value={weightTier}
+            onChange={setWeightTier}
+            options={BATCH_WEIGHT_TIERS.map((tier) => ({ value: tier, label: BATCH_WEIGHT_TIER_LABELS[tier] }))}
           />
-        )}
-
-        {error && (
-          <View style={s.errorBanner}>
-            <Text style={s.errorText}>{error}</Text>
-          </View>
-        )}
-
-        {!external && (
-          <>
-            <Text style={s.fieldLabel}>Clasificación *</Text>
-            <View style={s.chipRow}>
-              {BATCH_WEIGHT_TIERS.map((tier) => (
-                <Pressable
-                  key={tier}
-                  style={[s.chip, weightTier === tier && s.chipSelected]}
-                  onPress={() => setWeightTier(tier)}
-                  disabled={submitting}>
-                  <Text style={[s.chipText, weightTier === tier && s.chipTextSelected]}>
-                    {BATCH_WEIGHT_TIER_LABELS[tier]}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </>
-        )}
-
-        <View style={s.row2}>
-          <View style={s.col}>
-            <Text style={s.fieldLabel}>Cantidad *</Text>
-            <Input
-              keyboardType="number-pad"
-              value={qty}
-              onChangeText={setQty}
-              placeholder={selected ? String(selected.remainingCount) : '4'}
-              editable={!submitting}
-            />
-          </View>
-          <View style={s.col}>
-            <Text style={s.fieldLabel}>Peso prom. (kg)</Text>
-            <Input
-              keyboardType="decimal-pad"
-              value={avgKg}
-              onChangeText={setAvgKg}
-              placeholder="7.2"
-              editable={!submitting}
-            />
-          </View>
-        </View>
-
-        <Text style={s.fieldLabel}>Código</Text>
-        <Input
-          value={code}
-          onChangeText={setCode}
-          placeholder="LOTE-…"
-          editable={!submitting}
-          autoCapitalize="characters"
-        />
-
-        <Text style={s.fieldLabel}>Notas</Text>
-        <Input
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="Opcional"
-          editable={!submitting}
-        />
-
-        <View style={s.actions}>
-          <Pressable style={s.cancelBtn} onPress={onClose} disabled={submitting}>
-            <Text style={s.cancelBtnText}>Cancelar</Text>
-          </Pressable>
-          <Pressable
-            style={[s.saveBtn, (!canSave || submitting) && s.saveBtnDisabled]}
-            onPress={() => void handleSave()}
-            disabled={!canSave || submitting}>
-            {submitting
-              ? <ActivityIndicator color="#fff" size="small" />
-              : <Text style={s.saveBtnText}>Crear lote</Text>}
-          </Pressable>
-        </View>
-
-        <View style={{ height: Spacing.four }} />
-      </BottomSheetScrollView>
-    </BottomSheet>
+        </FormField>
+      ) : null}
+      <NumberField label="Cantidad" value={qty} onChangeText={setQty} integer />
+      <NumberField label="Peso promedio" optional unit="kg" value={avgKg} onChangeText={setAvgKg} />
+      <TextField label="Código" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} />
+      <TextField label="Notas" optional value={notes} onChangeText={setNotes} />
+    </Sheet>
   );
 }
-
-const s = StyleSheet.create({
-  sheetBg: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    backgroundColor: C.surface,
-  },
-  handle: { backgroundColor: C.borderStrong, width: 36 },
-  scroll: { paddingHorizontal: Spacing.four, paddingTop: Spacing.one },
-
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.two,
-  },
-  title: { fontSize: 20, fontFamily: Fonts.black, color: C.text, letterSpacing: 0 },
-  penMeta: { fontSize: 12, fontFamily: Fonts.medium, color: C.textMuted, marginTop: 2 },
-
-  errorBanner: {
-    backgroundColor: C.dangerSoft,
-    borderWidth: 1,
-    borderColor: '#F9B4BB',
-    borderRadius: 8,
-    padding: Spacing.two,
-    marginBottom: Spacing.two,
-  },
-  errorText: { fontSize: 13, fontFamily: Fonts.medium, color: C.danger },
-
-  fieldLabel: {
-    fontSize: 11,
-    fontFamily: Fonts.semibold,
-    color: C.textMuted,
-    letterSpacing: 0.4,
-    marginTop: Spacing.two,
-    marginBottom: 4,
-  },
-
-  row2: { flexDirection: 'row', gap: Spacing.two },
-  col: { flex: 1 },
-
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.background,
-  },
-  chipSelected: { backgroundColor: C.primary, borderColor: C.primary },
-  chipText: { fontSize: 13, fontFamily: Fonts.medium, color: C.textMuted },
-  chipTextSelected: { color: C.onPrimary },
-
-  actions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.three },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.background,
-    alignItems: 'center',
-  },
-  cancelBtnText: { fontSize: 14, fontFamily: Fonts.semibold, color: C.textMuted },
-  saveBtn: {
-    flex: 2,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: C.primary,
-    alignItems: 'center',
-  },
-  saveBtnDisabled: { opacity: 0.4 },
-  saveBtnText: { fontSize: 14, fontFamily: Fonts.semibold, color: C.onPrimary },
-});

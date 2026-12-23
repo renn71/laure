@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Chip } from '@/components/ui/chip';
+import { FieldLabel } from '@/components/ui/fields';
 import { Text } from '@/components/ui/text';
 import { C, Spacing } from '@/common/constants/theme';
 import { getInventoryContext } from '../lib/api';
@@ -62,14 +64,12 @@ export function WarehouseChips({
 }) {
   return (
     <View style={st.wrap}>
-      <Text style={st.label}>Almacén</Text>
+      <FieldLabel label="Almacén" />
       <View style={st.row}>
         {context.warehouses.map((w) => {
           const selected = value === w.id;
           return (
-            <Pressable key={w.id} style={[st.chip, selected && st.chipSelected]} onPress={() => onChange(w.id)} disabled={disabled}>
-              <Text style={[st.chipText, selected && st.chipTextSelected]}>{w.name}</Text>
-            </Pressable>
+            <Chip key={w.id} label={w.name} selected={selected} onPress={() => onChange(w.id)} disabled={disabled} />
           );
         })}
       </View>
@@ -86,11 +86,6 @@ export function WarehouseHint({ context, warehouseId }: { context: InventoryCont
 
 const st = StyleSheet.create({
   wrap: { gap: Spacing.one + 2 },
-  label: { fontSize: 12, color: C.textMuted },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.background },
-  chipSelected: { backgroundColor: C.primary, borderColor: C.primary },
-  chipText: { fontSize: 13, color: C.textMuted },
-  chipTextSelected: { color: C.onPrimary },
   hint: { fontSize: 12, color: C.textMuted },
 });

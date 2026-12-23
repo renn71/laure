@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Chip } from '@/components/ui/chip';
+import { FieldLabel } from '@/components/ui/fields';
 import { Text } from '@/components/ui/text';
 import { C, Spacing } from '@/common/constants/theme';
 import { OBSERVATION_TYPE_LABELS, OBSERVATION_TYPES } from '@/features/observations/types';
@@ -33,11 +35,11 @@ export function BatchWeightForm({
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar peso del lote</Text>
       <Text style={s.fieldHint}>Se pesan algunos animales y se registra el promedio del grupo.</Text>
-      <Text style={s.fieldLabel}>Peso promedio (kg) *</Text>
+      <FieldLabel label="Peso promedio (kg)" />
       <Input keyboardType="decimal-pad" value={avgKg} onChangeText={setAvgKg} placeholder="Ej: 28.5" editable={!submitting} />
-      <Text style={s.fieldLabel}>Cantidad pesada (opcional)</Text>
+      <FieldLabel label="Cantidad pesada" optional />
       <Input keyboardType="number-pad" value={sampleCount} onChangeText={setSampleCount} placeholder="Ej: 15" editable={!submitting} />
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -68,22 +70,20 @@ export function MortalityForm({
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar baja</Text>
       <Text style={s.fieldHint}>Animales muertos. Lote actual: {currentQuantity} animales.</Text>
-      <Text style={s.fieldLabel}>Cantidad de bajas *</Text>
+      <FieldLabel label="Cantidad de bajas" />
       <Input keyboardType="number-pad" value={count} onChangeText={setCount} placeholder="Ej: 2" editable={!submitting} />
       {remaining != null && remaining >= 0 && (
         <View style={s.mortalityPreview}>
           <Text style={s.mortalityPreviewText}>Quedarán: {remaining} animales</Text>
         </View>
       )}
-      <Text style={s.fieldLabel}>Causa</Text>
+      <FieldLabel label="Causa" />
       <View style={s.chipRow}>
         {(Object.keys(MORTALITY_CAUSE_LABELS) as MortalityCause[]).map((c) => (
-          <Pressable key={c} style={[s.chip, cause === c && s.chipSelected]} onPress={() => setCause(c)}>
-            <Text style={[s.chipText, cause === c && s.chipTextSelected]}>{MORTALITY_CAUSE_LABELS[c]}</Text>
-          </Pressable>
+          <Chip key={c} label={MORTALITY_CAUSE_LABELS[c]} selected={cause === c} onPress={() => setCause(c)} />
         ))}
       </View>
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Condición, detalles…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -163,7 +163,7 @@ export function FoodForm({
         </>
       ) : (
         <>
-          <Text style={s.fieldLabel}>Tipo de alimento</Text>
+          <FieldLabel label="Tipo de alimento" />
           <ScrollView style={s.penList} showsVerticalScrollIndicator={false}>
             {foodTypes.map((t) => (
               <Pressable key={t.itemId} style={[s.penItem, selectedItemId === t.itemId && s.penItemSelected]} onPress={() => setSelectedItemId(t.itemId)}>
@@ -171,9 +171,9 @@ export function FoodForm({
               </Pressable>
             ))}
           </ScrollView>
-          <Text style={s.fieldLabel}>Cantidad (kg){selectedType ? ` — ${selectedType.unit}` : ''}</Text>
+          <FieldLabel label="Cantidad (kg)" />
           <Input keyboardType="decimal-pad" value={kg} onChangeText={setKg} placeholder="Ej: 25.0" editable={!submitting} />
-          <Text style={s.fieldLabel}>Notas (opcional)</Text>
+          <FieldLabel label="Notas" optional />
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           <FormActions
             onCancel={onCancel}
@@ -248,7 +248,7 @@ export function TreatmentForm({
         </>
       ) : (
         <>
-          <Text style={s.fieldLabel}>Medicamento</Text>
+          <FieldLabel label="Medicamento" />
           <ScrollView style={s.penList} showsVerticalScrollIndicator={false}>
             {medicines.map((m) => (
               <Pressable key={m.id} style={[s.penItem, selectedId === m.id && s.penItemSelected]} onPress={() => setSelectedId(m.id)}>
@@ -257,7 +257,7 @@ export function TreatmentForm({
               </Pressable>
             ))}
           </ScrollView>
-          <Text style={s.fieldLabel}>Cantidad total ({medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})</Text>
+          <FieldLabel label={`Cantidad total (${medicines.find((m) => m.id === selectedId)?.unit ?? 'unidades'})`} />
           <Input keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="1" editable={!submitting} />
           {tp.fields(submitting, selected?.unit ?? 'unidades')}
           {isFeatureOn('withdrawal') && selected?.withdrawalDays ? (
@@ -265,9 +265,9 @@ export function TreatmentForm({
               Retiro: {selected.withdrawalDays} días sin vender desde hoy (hasta el {withdrawalEnd(selected.withdrawalDays)}).
             </Text>
           ) : null}
-          <Text style={s.fieldLabel}>Diagnóstico (opcional)</Text>
+          <FieldLabel label="Diagnóstico" optional />
           <Input value={diagnosis} onChangeText={setDiagnosis} placeholder="Ej: Vitaminas, vacuna Mycoplasma…" editable={!submitting} />
-          <Text style={s.fieldLabel}>Notas (opcional)</Text>
+          <FieldLabel label="Notas" optional />
           <Input value={notes} onChangeText={setNotes} placeholder="Observaciones…" editable={!submitting} />
           {isFeatureOn('photos') && !tp.multi ? <PhotoCapture value={photo} onChange={setPhoto} /> : null}
           <FormActions
@@ -293,15 +293,13 @@ export function ObservationForm({
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar observación</Text>
-      <Text style={s.fieldLabel}>Tipo</Text>
+      <FieldLabel label="Tipo" />
       <View style={s.chipRow}>
         {types.map((t) => (
-          <Pressable key={t} style={[s.chip, type === t && s.chipSelected]} onPress={() => setType(t)}>
-            <Text style={[s.chipText, type === t && s.chipTextSelected]}>{OBSERVATION_TYPE_LABELS[t]}</Text>
-          </Pressable>
+          <Chip key={t} label={OBSERVATION_TYPE_LABELS[t]} selected={type === t} onPress={() => setType(t)} />
         ))}
       </View>
-      <Text style={s.fieldLabel}>Notas</Text>
+      <FieldLabel label="Notas" />
       <Input
         value={notes}
         onChangeText={setNotes}
@@ -353,7 +351,7 @@ export function MoveBatchForm({
       />
       {selectedEnvId && (
         <>
-          <Text style={s.fieldLabel}>Notas (opcional)</Text>
+          <FieldLabel label="Notas" optional />
           <Input value={notes} onChangeText={setNotes} placeholder="Motivo del traslado…" editable={!submitting} />
           <FormActions
             onCancel={onCancel}
@@ -389,12 +387,12 @@ export function SplitBatchForm({
       <Text style={s.fieldHint}>
         Separa una parte del lote (por ejemplo los más livianos o un grupo para venta). El lote actual tiene {currentQuantity} animales.
       </Text>
-      <Text style={s.fieldLabel}>Cantidad a separar *</Text>
+      <FieldLabel label="Cantidad a separar" />
       <Input keyboardType="number-pad" value={quantity} onChangeText={setQuantity} placeholder="Ej: 20" editable={!submitting} />
       {valid && <Text style={s.fieldHint}>Quedan {currentQuantity - qty} en el lote actual y {qty} en el nuevo.</Text>}
-      <Text style={s.fieldLabel}>Peso promedio del nuevo lote (kg, opcional)</Text>
+      <FieldLabel label="Peso promedio del nuevo lote (kg)" optional />
       <Input keyboardType="decimal-pad" value={avgKg} onChangeText={setAvgKg} placeholder="Ej: 45" editable={!submitting} />
-      <Text style={s.fieldLabel}>Notas (opcional)</Text>
+      <FieldLabel label="Notas" optional />
       <Input value={notes} onChangeText={setNotes} placeholder="Motivo de la división…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
@@ -424,7 +422,7 @@ export function CloseBatchForm({
       <Text style={s.fieldHint}>
         Cierra el lote sin venta (queda {currentQuantity} animales sin salida registrada). Las ventas se registran desde la web con su guía y liquidación.
       </Text>
-      <Text style={s.fieldLabel}>Motivo *</Text>
+      <FieldLabel label="Motivo" />
       <Input value={notes} onChangeText={setNotes} placeholder="Ej: lote duplicado, error de registro…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}

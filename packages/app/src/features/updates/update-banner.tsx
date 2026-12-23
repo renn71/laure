@@ -16,8 +16,8 @@ export function UpdateBanner() {
       : status === 'installing'
         ? 'Abriendo el instalador…'
         : status === 'error'
-          ? `${error}. Tocá para reintentar.`
-          : `${info.notes ?? 'Tocá para actualizar.'}${sizeMb}`;
+          ? `${error}. Toca para reintentar.`
+          : `${info.notes ?? 'Toca para actualizar.'}${sizeMb}`;
 
   return (
     <Banner

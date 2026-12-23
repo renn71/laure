@@ -1,9 +1,8 @@
+import { SheetScroll } from '@/components/ui/sheet';
 import { isFeatureOn } from '@/features/auth';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useState } from 'react';
 import { ActivityIndicator, LogBox, View } from 'react-native';
 
-import { useKeyboardHeight } from '@/common/hooks/use-keyboard-open';
 import { C, Spacing } from '@/common/constants/theme';
 import { canPerform, useActiveRole } from '@/features/auth';
 import type { AnimalRow, PenRow } from '../../types';
@@ -46,7 +45,6 @@ export function MotherDetail({
   onActionEnd: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
-  const keyboard = useKeyboardHeight();
   const role = useActiveRole();
   const permissions = {
     weight: canPerform(role, 'record_weight'),
@@ -68,8 +66,9 @@ export function MotherDetail({
   const animalStatus = animal?.status ?? basic.status;
 
   return (
-    <BottomSheetScrollView contentContainerStyle={[s.scroll, keyboard > 0 && { paddingBottom: keyboard + 24 }]} keyboardShouldPersistTaps="handled">
+    <SheetScroll style={s.scroll}>
       <DetailHeader
+        onClose={onClose}
         title={basic.earTag}
         subtitle={`Jaula ${pen.code} · fila ${pen.row}, columna ${pen.col}`}
         badge={<StatusBadge status={animalStatus} />}
@@ -184,6 +183,6 @@ export function MotherDetail({
       )}
 
       <View style={{ height: Spacing.five }} />
-    </BottomSheetScrollView>
+    </SheetScroll>
   );
 }
