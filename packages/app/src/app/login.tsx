@@ -70,7 +70,7 @@ export default function LoginScreen() {
             <View style={{ gap: 12 }}>
               <LogoMark size={64} />
               <Text style={{ ...Type.display, fontSize: 32, lineHeight: 38, color: c.text }} accessibilityRole="header">
-                Piara campo
+                Dehesa campo
               </Text>
               <Text style={{ fontFamily: Fonts.sans, fontSize: 16, lineHeight: 22, color: c.textMuted }}>
                 Entra con la misma cuenta que usas en la web de la granja.

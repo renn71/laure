@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Piara",
+    "name": "Dehesa",
     "slug": "greeet",
     "version": "1.0.1",
     "orientation": "default",
@@ -68,7 +68,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Piara usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
+          "cameraPermission": "Dehesa usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
         }
       ],
       "./plugins/with-release-signing"

@@ -1,4 +1,4 @@
-# Términos y privacidad de Piara — BORRADOR SIN REVISIÓN LEGAL
+# Términos y privacidad de Dehesa — BORRADOR SIN REVISIÓN LEGAL
 
 > No publicar así. Lo escribió el equipo de desarrollo para que un abogado en Bolivia tenga de dónde partir.
 > Lo que está entre [corchetes] hay que completarlo. No está enlazado en la web ni en la app.

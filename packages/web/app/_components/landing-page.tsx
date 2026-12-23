@@ -20,7 +20,7 @@ import "./landing/landing.css";
 /* ─── Contenido ─────────────────────────────────────────────── */
 
 const SALES_WHATSAPP = "59167749450";
-const WHATSAPP_URL = `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más sobre Piara para mi granja.")}`;
+const WHATSAPP_URL = `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más sobre Dehesa para mi granja.")}`;
 
 const ROTATING = ["bajo control.", "en tu celular.", "sin cuadernos.", "al día."];
 
@@ -55,7 +55,7 @@ const DEMO_STEPS = [
 
 const FAQ = [
   {
-    q: "¿Qué es Piara?",
+    q: "¿Qué es Dehesa?",
     a: "Es un sistema para administrar granjas porcinas: reproducción, partos, destetes, lotes, sanidad, alimento, almacenes, ventas y finanzas. Tiene un panel web para la oficina y una app para el personal del galpón.",
   },
   {
@@ -68,7 +68,7 @@ const FAQ = [
   },
   {
     q: "¿Sirve para una granja pequeña?",
-    a: "Sí. Piara se adapta a tu estructura: puedes empezar con pocas madres y un galpón, y crecer agregando galpones, usuarios o más granjas.",
+    a: "Sí. Dehesa se adapta a tu estructura: puedes empezar con pocas madres y un galpón, y crecer agregando galpones, usuarios o más granjas.",
   },
   {
     q: "¿Cuánto cuesta?",
@@ -476,7 +476,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             scrolled ? "border border-[#dfe3ed] bg-white/85 shadow-[0_10px_40px_-20px_rgb(18_38_79/0.3)] backdrop-blur-xl" : "border border-transparent"
           }`}
         >
-          <a href="#top" aria-label="Piara — inicio">
+          <a href="#top" aria-label="Dehesa — inicio">
             <Logo size={28} tone="dark" />
           </a>
           <nav className="hidden items-center gap-1 text-[14px] text-[#434e6b] lg:flex">
@@ -621,7 +621,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             </Reveal>
             <Reveal delay={120}>
               <p className="max-w-md text-lg leading-relaxed text-[#5a6480] md:ml-auto">
-                Piara sigue a cada madre y a cada lote por todas las etapas. Calcula fechas, avisa lo que toca hacer y guarda la historia completa.
+                Dehesa sigue a cada madre y a cada lote por todas las etapas. Calcula fechas, avisa lo que toca hacer y guarda la historia completa.
               </p>
             </Reveal>
           </div>
@@ -669,7 +669,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
               <CardHead
                 icon={HeartPulse}
                 title="Reproducción que se calcula sola"
-                desc="Registra el servicio y Piara arma el calendario: confirmación, traslado a maternidad, parto estimado y destete."
+                desc="Registra el servicio y Dehesa arma el calendario: confirmación, traslado a maternidad, parto estimado y destete."
               />
               <GestationRing />
               <div className="mt-auto grid grid-cols-3 gap-3 pt-8">
@@ -885,7 +885,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
               <div>
                 <Eyebrow light>Demo personalizada · sin costo</Eyebrow>
                 <h2 className="font-brand text-[clamp(2.4rem,5.5vw,4.6rem)] font-semibold leading-[0.98] tracking-[-0.045em]">
-                  Mira Piara funcionando con tu granja.
+                  Mira Dehesa funcionando con tu granja.
                 </h2>
                 <p className="mt-6 max-w-md text-lg leading-relaxed text-white/75">
                   Te mostramos el sistema con tus galpones, tus fases y tu forma de trabajar. Sin compromiso.
@@ -979,7 +979,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="hover:text-[#12264f]">WhatsApp +591 67749450</a>
             <button onClick={openLoginDialog} className="font-medium text-[#12264f]">Ingresar</button>
           </nav>
-          <p className="text-[12px] text-[#a0a7b8]">© {new Date().getFullYear()} Piara</p>
+          <p className="text-[12px] text-[#a0a7b8]">© {new Date().getFullYear()} Dehesa</p>
         </div>
       </footer>
 

@@ -93,7 +93,7 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               </span>
             </div>
             <DialogTitle className="mt-6 font-brand text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-[#12264f]">
-              Mira Piara funcionando con tu granja
+              Mira Dehesa funcionando con tu granja
             </DialogTitle>
             <DialogDescription className="mt-2 text-[15px] leading-relaxed text-[#5a6480]">
               Déjanos tus datos y te contactamos para mostrarte el sistema con el flujo de tu granja.

@@ -92,7 +92,7 @@ export function AccountingPage() {
         }
       />
       <Callout tone="info">
-        Piara lleva el registro de tus facturas; no las emite. Los libros siguen las columnas del Registro de Compras y Ventas del SIN:
+        Dehesa lleva el registro de tus facturas; no las emite. Los libros siguen las columnas del Registro de Compras y Ventas del SIN:
         revísalos con tu contador antes de declarar.
       </Callout>
       <Tabs defaultValue="vat">

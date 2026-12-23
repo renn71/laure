@@ -245,7 +245,7 @@ function ExportCard({ farmId }: { farmId: string }) {
   async function run() {
     setBusy(true);
     try {
-      await downloadFarmCsv(farmId, `/export${photos ? "" : "?photos=0"}`, `piara-datos-${new Date().toISOString().slice(0, 10)}.zip`);
+      await downloadFarmCsv(farmId, `/export${photos ? "" : "?photos=0"}`, `dehesa-datos-${new Date().toISOString().slice(0, 10)}.zip`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

@@ -21,7 +21,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   const link = `${env.WEB_ORIGIN.replace(/\/+$/, "")}/restablecer?token=${token}`;
   await sendMail(
     user.email,
-    "Restablece tu contraseña de Piara",
+    "Restablece tu contraseña de Dehesa",
     `Para crear una contraseña nueva abre este enlace (vale ${TTL_MINUTES} minutos):\n\n${link}\n\nSi no lo pediste, ignora este correo.`,
   );
 }

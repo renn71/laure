@@ -1,5 +1,5 @@
 /**
- * Tokens de diseño de Piara campo. Todo color de pantalla sale de aquí (vía `useTheme()` /
+ * Tokens de diseño de Dehesa campo. Todo color de pantalla sale de aquí (vía `useTheme()` /
  * `makeStyles`) para que el modo claro y oscuro funcionen sin hex sueltos en los componentes.
  * Las variables de `global.css` (NativeWind) usan los mismos valores.
  */

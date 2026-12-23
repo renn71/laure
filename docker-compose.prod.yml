@@ -34,7 +34,7 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:?define WEB_ORIGIN}
       CORS_EXTRA_ORIGINS: ${CORS_EXTRA_ORIGINS:-}
       SMTP_URL: ${SMTP_URL:-}
-      MAIL_FROM: ${MAIL_FROM:-Piara <no-responder@laure.local>}
+      MAIL_FROM: ${MAIL_FROM:-Dehesa <no-responder@laure.local>}
       TRUST_PROXY: "true"
       UPLOADS_DIR: /app/uploads
       ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}

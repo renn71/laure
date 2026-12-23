@@ -42,7 +42,7 @@ export function WebPreview() {
           <span className="size-2.5 rounded-full bg-[#28c840]" />
         </div>
         <div className="mx-auto flex w-full max-w-xs items-center justify-center gap-1.5 rounded-md bg-white px-3 py-1 text-[10px] text-[#5f6880]">
-          <span className="size-1.5 rounded-full bg-[#f0583a]" /> piara · dashboard
+          <span className="size-1.5 rounded-full bg-[#f0583a]" /> dehesa · dashboard
         </div>
       </div>
 
@@ -52,7 +52,7 @@ export function WebPreview() {
           <div className="mb-3 flex items-center gap-2 px-1">
             <LogoMark size={22} tone="light" />
             <div className="leading-tight">
-              <p className="text-[11px] font-semibold text-white">Piara</p>
+              <p className="text-[11px] font-semibold text-white">Dehesa</p>
               <p className="text-[9px] text-white/40">Granja El Sauce</p>
             </div>
           </div>

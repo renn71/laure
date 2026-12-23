@@ -77,7 +77,7 @@ export default function MoreScreen() {
           <Text style={[s.menuItemText, { color: '#dc2626' }]}>Cerrar sesión</Text>
         </Pressable>
 
-        <Text style={s.version}>Piara v{Constants.expoConfig?.version ?? '—'}</Text>
+        <Text style={s.version}>Dehesa v{Constants.expoConfig?.version ?? '—'}</Text>
       </View>
     </ScrollView>
   );

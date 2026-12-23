@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    /* Piara — claro (mismos valores que common/constants/theme.ts) */
+    /* Dehesa — claro (mismos valores que common/constants/theme.ts) */
     --background: 228 33% 97%;
     --foreground: 223 43% 16%;
     --card: 0 0% 100%;
