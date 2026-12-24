@@ -295,9 +295,9 @@ function Editor({
                   className={cn(
                     "m-0.5 flex cursor-pointer flex-col items-center justify-center rounded-md border px-1 py-1.5 text-center transition-colors",
                     pen ? PEN_TONE[pen.status] ?? "bg-muted/60" : "border-dashed bg-transparent text-muted-foreground",
-                    isSel && "ring-2 ring-primary",
-                    selected && !isSel && "hover:ring-2 hover:ring-primary/40",
-                    moved && "border-primary",
+                    isSel && "ring-2 ring-primary-strong",
+                    selected && !isSel && "hover:ring-2 hover:ring-primary-strong/40",
+                    moved && "border-primary-strong",
                   )}
                   style={{ gridRow: rowTrack(r), gridColumn: colTrack(c) }}
                 >

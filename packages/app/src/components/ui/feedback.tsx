@@ -150,7 +150,7 @@ export function LoadingState({ label = 'Cargando…' }: { label?: string }) {
   const c = useTheme();
   return (
     <View style={s.loading} accessibilityLabel={label}>
-      <ActivityIndicator size="large" color={c.primary} />
+      <ActivityIndicator size="large" color={c.primaryStrong} />
       <Text style={s.loadingText}>{label}</Text>
     </View>
   );

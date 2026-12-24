@@ -5,7 +5,6 @@ export * from "./toolbar";
 export * from "./surface";
 export * from "./row-actions";
 export * from "./confirm-dialog";
-export * from "./filter-drawer";
 export * from "./filters";
 export * from "./callout";
 export * from "./form-field";

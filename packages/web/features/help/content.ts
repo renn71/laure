@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Banknote, BarChart3, BookOpen, BookOpenCheck, Boxes, Building2, CalendarClock, ClipboardCheck,
-  ClipboardList, CreditCard, Factory, FileSpreadsheet, Heart, History, Landmark, LayoutDashboard, ListTodo, Monitor,
+  ClipboardList, Factory, FileSpreadsheet, Heart, History, Landmark, LayoutDashboard, ListTodo, Monitor,
   Package, PiggyBank, Receipt, Scale, Settings, ShieldCheck, ShoppingCart, Smartphone, Stethoscope, Truck, Users,
   UsersRound, Wallet, Warehouse, Wheat, type LucideIcon,
 } from "lucide-react";
@@ -462,16 +462,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     notes: ["Las jaulas se marcan ocupadas o vacías solas, según los animales que tengan.", "Marca una jaula en mantenimiento para que nadie ponga animales ahí."],
     related: ["monitor"],
   },
-  {
-    key: "plan", title: "Mi plan", group: "config", icon: CreditCard, url: "/configuracion/plan",
-    summary: "Tu suscripción y cómo pagarla.",
-    about: "Muestra qué plan tienes, cuándo vence y el QR para pagar.",
-    tasks: [
-      { title: "Pagar", steps: ["Abre Configuración → “Mi plan”.", "Paga con el QR.", "Toca “Ya pagué” para avisarnos."] },
-    ],
-    faq: [{ q: "¿Pierdo mis datos si me atraso?", a: "No. Si pasa el plazo, puedes ver todo pero no registrar cosas nuevas hasta ponerte al día." }],
-    related: ["configuracion"],
-  },
+  // Mi plan está oculto por ahora (ver lib/settings-tabs.ts).
+  // {
+  //   key: "plan", title: "Mi plan", group: "config", icon: CreditCard, url: "/configuracion/plan",
+  //   summary: "Tu suscripción y cómo pagarla.",
+  //   about: "Muestra qué plan tienes, cuándo vence y el QR para pagar.",
+  //   tasks: [
+  //     { title: "Pagar", steps: ["Abre Configuración → “Mi plan”.", "Paga con el QR.", "Toca “Ya pagué” para avisarnos."] },
+  //   ],
+  //   faq: [{ q: "¿Pierdo mis datos si me atraso?", a: "No. Si pasa el plazo, puedes ver todo pero no registrar cosas nuevas hasta ponerte al día." }],
+  //   related: ["configuracion"],
+  // },
   {
     key: "cuenta", title: "Tu cuenta y contraseña", group: "config", icon: ShieldCheck, url: "/perfil",
     summary: "Cambiar tu clave y cuidar tu acceso.",

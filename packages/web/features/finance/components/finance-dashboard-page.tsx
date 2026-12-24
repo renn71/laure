@@ -195,7 +195,7 @@ function PnlPanel({ p }: { p: ProfitAndLoss }) {
       <div className="mb-2 rounded-md bg-muted/50 px-3 py-2.5">
         <p className="text-xs text-muted-foreground">Utilidad neta</p>
         <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <p className={cn("text-2xl font-semibold tabular-nums", net < 0 && "text-destructive")}>{bob(net)}</p>
+          <p className={cn("font-brand text-2xl font-semibold tabular-nums", net < 0 && "text-destructive")}>{bob(net)}</p>
           <p className="text-xs text-muted-foreground">
             Margen {pct(p.result.netMarginPct)}
             {p.revenue.headsSold > 0 && <> · {bob(p.result.profitPerHeadBob)} por cabeza</>}

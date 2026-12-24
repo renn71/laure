@@ -45,8 +45,8 @@ function WizardStepper({ step }: { step: number }) {
                 <div
                   className={cn(
                     "flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold transition-colors",
-                    done && "border-primary bg-primary text-primary-foreground",
-                    active && !done && "border-primary bg-primary/10 text-primary",
+                    done && "border-primary-strong bg-primary text-primary-foreground",
+                    active && !done && "border-primary-strong bg-primary/30 text-primary-strong",
                     !active && !done && "border-muted-foreground/25 text-muted-foreground",
                   )}
                 >
@@ -56,7 +56,7 @@ function WizardStepper({ step }: { step: number }) {
                   <div
                     className={cn(
                       "h-0.5 flex-1 rounded-full mt-0",
-                      step > s.id ? "bg-primary" : "bg-muted",
+                      step > s.id ? "bg-primary-strong" : "bg-muted",
                     )}
                   />
                 )}
@@ -153,7 +153,7 @@ function OrderSummaryPanel({
       {estimatedMargin != null && (
         <div className="space-y-1 pb-2">
           <p className="text-xs text-muted-foreground uppercase tracking-wide">Margen estimado</p>
-          <p className={cn("text-3xl font-bold tabular-nums", estimatedMargin >= 0 ? "text-success-soft-foreground" : "text-destructive")}>
+          <p className={cn("font-brand text-3xl font-bold tabular-nums", estimatedMargin >= 0 ? "text-success-soft-foreground" : "text-destructive")}>
             {estimatedMargin.toFixed(2)} Bs
           </p>
           {estimatedRevenue != null && (
@@ -560,7 +560,7 @@ export function NewOrderWizard({
                         ].map((item) => (
                           <div key={item.label} className="rounded-lg border bg-muted/40 px-4 py-3">
                             <p className="text-xs text-muted-foreground">{item.label}</p>
-                            <p className={cn("text-lg font-semibold tabular-nums mt-1", item.highlight && "text-primary")}>
+                            <p className={cn("text-lg font-semibold tabular-nums mt-1", item.highlight && "text-primary-strong")}>
                               {item.value.toFixed(2)} Bs
                             </p>
                           </div>
@@ -655,15 +655,15 @@ export function NewOrderWizard({
                   <StepHeading>Confirmación</StepHeading>
                   <ul className="space-y-2 text-sm">
                     <li className="flex items-center gap-2 text-muted-foreground">
-                      <Check className="size-4 text-primary shrink-0" />
+                      <Check className="size-4 text-primary-strong shrink-0" />
                       Datos comerciales completos
                     </li>
                     <li className="flex items-center gap-2 text-muted-foreground">
-                      <Check className={cn("size-4 shrink-0", step2Valid ? "text-primary" : "text-muted-foreground/40")} />
+                      <Check className={cn("size-4 shrink-0", step2Valid ? "text-primary-strong" : "text-muted-foreground/40")} />
                       Precio y costos calculados
                     </li>
                     <li className="flex items-center gap-2 text-muted-foreground">
-                      <Check className="size-4 text-primary shrink-0" />
+                      <Check className="size-4 text-primary-strong shrink-0" />
                       Condiciones de pago definidas
                     </li>
                   </ul>

@@ -27,7 +27,7 @@ export function daysSince(iso: string): number {
 const STATUS_COLORS: Record<AnimalStatus, { bg: string; text: string }> = {
   ALIVE: { bg: C.successSoft, text: C.success },
   DEAD: { bg: C.surfaceMuted, text: C.textMuted },
-  SOLD: { bg: C.primarySoft, text: C.primary },
+  SOLD: { bg: C.primarySoft, text: C.primaryStrong },
   DISCARDED: { bg: C.warningSoft, text: C.warning },
 };
 
@@ -35,7 +35,7 @@ export const CYCLE_COLORS: Record<CycleStatus, { bg: string; text: string }> = {
   OPEN: { bg: C.surfaceMuted, text: C.textMuted },
   GESTATING: { bg: C.warningSoft, text: C.warning },
   LACTATING: { bg: C.successSoft, text: C.success },
-  WEANED: { bg: C.primarySoft, text: C.primary },
+  WEANED: { bg: C.primarySoft, text: C.primaryStrong },
   FAILED: { bg: C.dangerSoft, text: C.danger },
 };
 

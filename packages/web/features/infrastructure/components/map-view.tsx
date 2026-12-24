@@ -2,7 +2,7 @@
 
 import { fold } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
-import { ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField, Toolbar } from "@/components/ds";
+import { FilterBar, FilterMultiSelect, FilterSelect, PageHeader, SearchField, Toolbar } from "@/components/ds";
 import { useMemo, useState, useEffect } from "react";
 import {
   useReactTable,
@@ -19,10 +19,6 @@ import { Grid3X3, Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -53,7 +49,6 @@ export function MapView() {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
   const [search, setSearch] = useState("");
   const [filterStatuses, setFilterStatuses] = useState<PenStatus[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     const id = searchParams.get("barnId");
@@ -133,7 +128,7 @@ export function MapView() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterStatuses.length;
+  const activeFilterCount = filterStatuses.length > 0 ? 1 : 0;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterStatuses([]); resetPage(); }
@@ -152,19 +147,12 @@ export function MapView() {
 
       {/* Barn selector */}
       <div className="flex flex-wrap items-center gap-3">
-        <Label className="shrink-0">Galpón</Label>
-        <Select value={selectedBarnId ?? ""} onValueChange={(v) => { setSelectedBarnId(v); setPagination({ pageIndex: 0, pageSize: 20 }); setSearch(""); setFilterStatuses([]); }}>
-          <SelectTrigger className="w-72">
-            <SelectValue placeholder="Seleccionar galpón…" />
-          </SelectTrigger>
-          <SelectContent>
-            {barns.map((b) => (
-              <SelectItem key={b.id} value={b.id}>
-                {b.name} — {b.environment.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterSelect
+          label="Galpón"
+          value={selectedBarnId ?? ""}
+          onChange={(v) => { setSelectedBarnId(v); setPagination({ pageIndex: 0, pageSize: 20 }); setSearch(""); setFilterStatuses([]); }}
+          options={barns.map((b) => ({ value: b.id, label: `${b.name} — ${b.environment.name}` }))}
+        />
         {selectedBarn && (
           <span className="text-sm text-muted-foreground">
             {selectedBarn.rows} × {selectedBarn.cols} · {pens.length} jaulas
@@ -196,8 +184,9 @@ export function MapView() {
             {/* Toolbar */}
             <Toolbar>
               <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar jaula…" />
-              <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-              {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+              <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+                <FilterMultiSelect label="Estado" allLabel="Todas" selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} options={PEN_STATUSES} labels={PEN_STATUS_LABELS} />
+              </FilterBar>
             </Toolbar>
           </div>
 
@@ -245,9 +234,6 @@ export function MapView() {
       )}
 
       {/* Filtros */}
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterStatuses([]); resetPage(); }}>
-        <FilterGroup title="Estado de jaula" options={PEN_STATUSES} selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} renderLabel={(status) => <Badge variant={PEN_STATUS_VARIANT[status]}>{PEN_STATUS_LABELS[status]}</Badge>} />
-      </FilterDrawer>
     </div>
   );
 }

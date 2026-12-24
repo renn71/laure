@@ -2,8 +2,8 @@ import {
   Montserrat_500Medium,
   Montserrat_600SemiBold,
   Montserrat_700Bold,
-  Montserrat_800ExtraBold,
 } from '@expo-google-fonts/montserrat';
+import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
@@ -46,7 +46,7 @@ function ThemedStack() {
     ...DefaultTheme,
     colors: {
       ...DefaultTheme.colors,
-      primary: colors.primary,
+      primary: colors.primaryStrong,
       background: colors.background,
       card: colors.surface,
       text: colors.text,
@@ -67,7 +67,7 @@ function ThemedStack() {
           contentStyle: { backgroundColor: colors.background },
           headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: Fonts.bold },
+          headerTitleStyle: { fontFamily: Fonts.display },
           animation: 'slide_from_right',
         }}>
         <Stack.Screen name="index" />
@@ -94,7 +94,7 @@ export default function RootLayout() {
     Montserrat_500Medium,
     Montserrat_600SemiBold,
     Montserrat_700Bold,
-    Montserrat_800ExtraBold,
+    SpaceGrotesk_700Bold,
   });
 
   if (!fontsLoaded && !fontError) return null;

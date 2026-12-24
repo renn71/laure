@@ -71,13 +71,13 @@ export default function SelectFarmScreen() {
                 onPress={() => void pick(m)}
                 style={({ pressed }) => [s.farm, active && s.active, pressed && { opacity: 0.85 }]}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[s.name, active && { color: '#fff' }]}>{m.farmName}</Text>
-                  <Text style={[s.text, active && { color: '#fff' }]}>
+                  <Text style={[s.name, active && { color: C.onPrimary }]}>{m.farmName}</Text>
+                  <Text style={[s.text, active && { color: C.onPrimary }]}>
                     {ROLE_LABELS[m.role] ?? m.role}
                     {active ? ', la que usas ahora' : ''}
                   </Text>
                 </View>
-                {busy === m.farmId ? <ActivityIndicator color={active ? '#fff' : C.primary} /> : <Icon name="chevron-right" size={18} color={active ? '#fff' : C.textSubtle} />}
+                {busy === m.farmId ? <ActivityIndicator color={active ? C.onPrimary : C.primaryStrong} /> : <Icon name="chevron-right" size={18} color={active ? C.onPrimary : C.textSubtle} />}
               </Pressable>
             );
           })
@@ -89,7 +89,7 @@ export default function SelectFarmScreen() {
 
 const s = StyleSheet.create({
   farm: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: Radius.xl, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-  active: { backgroundColor: C.primary, borderColor: C.primary },
-  name: { fontFamily: Fonts.bold, fontSize: 16, lineHeight: 21, color: C.text },
+  active: { backgroundColor: C.primary, borderColor: C.primaryStrong },
+  name: { fontFamily: Fonts.display, fontSize: 16, lineHeight: 21, color: C.text },
   text: { fontFamily: Fonts.medium, fontSize: 12.5, lineHeight: 17, color: C.textMuted },
 });

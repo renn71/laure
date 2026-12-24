@@ -76,7 +76,7 @@ const s = StyleSheet.create({
   name: { fontFamily: Fonts.bold, fontSize: 12.5, lineHeight: 16, color: C.text },
   grid: { minHeight: 58, justifyContent: 'center', gap: GAP },
   foot: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  count: { fontFamily: Fonts.black, fontSize: 15, lineHeight: 19, color: C.text },
+  count: { fontFamily: Fonts.display, fontSize: 15, lineHeight: 19, color: C.text },
   total: { fontFamily: Fonts.medium, fontSize: 11, color: C.textMuted },
   todo: { fontFamily: Fonts.bold, fontSize: 11, lineHeight: 14, color: C.accent },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },

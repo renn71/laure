@@ -43,13 +43,13 @@ export function RolePicker({
           key={r.id}
           className={cn(
             "flex cursor-pointer items-start gap-3 rounded-md border p-2.5 transition-colors",
-            selected.has(r.id) ? "border-primary/40 bg-primary/5" : "hover:bg-muted/50",
+            selected.has(r.id) ? "border-primary-strong/40 bg-primary/20" : "hover:bg-muted/50",
           )}
         >
           <Checkbox className="mt-0.5" checked={selected.has(r.id)} onCheckedChange={(c) => toggle(r.id, c === true)} />
           <span className="space-y-0.5">
             <span className="flex items-center gap-1.5 text-sm font-medium leading-tight">
-              {r.isAdmin && <ShieldCheck className="size-3.5 text-primary" />}
+              {r.isAdmin && <ShieldCheck className="size-3.5 text-primary-strong" />}
               {r.name}
             </span>
             {r.description && <span className="block text-xs text-muted-foreground">{r.description}</span>}

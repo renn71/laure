@@ -51,6 +51,13 @@ export async function listHealthProtocols(farmId: string): Promise<HealthProtoco
   return json(await apiFetch(base(farmId)));
 }
 
+/** Aplicación calculada que todavía no tiene tarea (se crea 7 días antes). */
+export type UpcomingApplication = { protocolId: string; name: string; label: string; dueDate: string };
+
+export async function listUpcomingApplications(farmId: string): Promise<UpcomingApplication[]> {
+  return json(await apiFetch(`${base(farmId)}/upcoming`));
+}
+
 export async function createHealthProtocol(farmId: string, body: HealthProtocolInput): Promise<HealthProtocol> {
   return json(await apiFetch(base(farmId), { method: "POST", json: body }));
 }
@@ -69,12 +76,13 @@ export async function deleteHealthProtocol(farmId: string, id: string): Promise<
 
 /** Descripción legible de cuándo se programa el protocolo. */
 export function describeSchedule(p: Pick<HealthProtocol, "anchor" | "offsetDays">): string {
+  const days = `${p.offsetDays} ${p.offsetDays === 1 ? "día" : "días"}`;
   switch (p.anchor) {
-    case "DAYS_AFTER_SERVICE": return `${p.offsetDays} días después del servicio`;
-    case "DAYS_BEFORE_FARROW": return `${p.offsetDays} días antes del parto`;
-    case "DAYS_AFTER_FARROW": return `${p.offsetDays} días después del parto`;
-    case "DAYS_AFTER_WEANING": return `${p.offsetDays} días después del destete`;
-    case "BATCH_AGE_DAYS": return `${p.offsetDays} días después del ingreso del lote`;
-    case "EVERY_N_DAYS": return `Cada ${p.offsetDays} días`;
+    case "DAYS_AFTER_SERVICE": return `${days} después del servicio`;
+    case "DAYS_BEFORE_FARROW": return `${days} antes del parto`;
+    case "DAYS_AFTER_FARROW": return `${days} después del parto`;
+    case "DAYS_AFTER_WEANING": return `${days} después del destete`;
+    case "BATCH_AGE_DAYS": return `${days} después del ingreso del lote`;
+    case "EVERY_N_DAYS": return p.offsetDays === 1 ? "Todos los días" : `Cada ${days}`;
   }
 }

@@ -216,7 +216,7 @@ export function PlanCanvas({
                 height={hs}
                 rx={hs * 0.2}
                 fill="var(--background)"
-                stroke="var(--primary)"
+                stroke="var(--primary-strong)"
                 strokeWidth={0.22}
                 className={cur}
                 onPointerDown={(e) => startDrag(e, item, mode)}
@@ -255,13 +255,13 @@ export function ItemShape({
         rx={isZone ? 0.8 : 0.3}
         fill={toneFill(meta.tone, "top", isZone ? 6 : item.kind === "ROAD" ? 20 : 16)}
         fillOpacity={isZone ? 0.55 : 1}
-        stroke={selected ? "var(--primary)" : toneStroke(meta.tone)}
+        stroke={selected ? "var(--primary-strong)" : toneStroke(meta.tone)}
         strokeWidth={selected ? 0.35 : 0.2}
         strokeDasharray={isZone ? "1 0.7" : undefined}
         className={cn(hi && "animate-pulse")}
       />
       {hi && (
-        <rect x={item.x - 0.5} y={item.y - 0.5} width={item.w + 1} height={item.h + 1} rx={0.6} fill="none" stroke="var(--primary)" strokeWidth={0.3} strokeDasharray="0.8 0.6" pointerEvents="none" />
+        <rect x={item.x - 0.5} y={item.y - 0.5} width={item.w + 1} height={item.h + 1} rx={0.6} fill="none" stroke="var(--primary-strong)" strokeWidth={0.3} strokeDasharray="0.8 0.6" pointerEvents="none" />
       )}
 
       {/* Cuadrícula de jaulas del galpón */}

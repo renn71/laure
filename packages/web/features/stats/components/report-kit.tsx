@@ -39,7 +39,7 @@ export function GoalTile({ label, value, suffix = "", goal, lowerIsBetter }: {
   return (
     <div className="flex flex-col rounded-lg border bg-card p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1.5 text-2xl font-semibold leading-none tracking-tight">{num(value, suffix)}</p>
+      <p className="mt-1.5 font-brand text-2xl font-semibold leading-none tracking-tight">{num(value, suffix)}</p>
       <div className="relative mt-4 h-2 rounded-full bg-muted" aria-hidden>
         {value != null && (
           <div className={cn("h-full rounded-full", met ? "bg-(--viz-1)" : "bg-(--viz-2)")} style={{ width: `${(Math.max(0, value) / scale) * 100}%` }} />
@@ -65,7 +65,7 @@ export function FactRow({ items }: { items: { label: string; value: string; hint
       {items.map((i) => (
         <div key={i.label} className="flex flex-col bg-card p-4 max-sm:last:odd:col-span-2">
           <dt className="text-xs text-muted-foreground">{i.label}</dt>
-          <dd className={cn("mt-1.5 text-xl font-semibold leading-none tracking-tight", i.tone === "danger" && "text-destructive")}>{i.value}</dd>
+          <dd className={cn("mt-1.5 font-brand text-xl font-semibold leading-none tracking-tight", i.tone === "danger" && "text-destructive")}>{i.value}</dd>
           {i.hint && <dd className="mt-1.5 text-xs text-muted-foreground">{i.hint}</dd>}
         </div>
       ))}

@@ -171,5 +171,5 @@ const s = StyleSheet.create({
   rowText: { fontFamily: Fonts.sans, fontSize: 12.5, lineHeight: 17, color: C.text },
   rowFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rowDate: { fontFamily: Fonts.medium, fontSize: 11.5, lineHeight: 16, color: C.textMuted },
-  rowRead: { fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16, color: C.primary, paddingVertical: 6, paddingLeft: 12 },
+  rowRead: { fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16, color: C.primaryStrong, paddingVertical: 6, paddingLeft: 12 },
 });

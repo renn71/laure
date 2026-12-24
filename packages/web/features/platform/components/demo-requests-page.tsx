@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Mail, MessageCircle, Phone } from "lucide-react";
 import { toast } from "sonner";
 
-import { Page, PageHeader, SearchField, StatusBadge, Toolbar, RowActions } from "@/components/ds";
+import { FilterBar, FilterSelect, Page, PageHeader, RowActions, SearchField, StatusBadge, Toolbar } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,7 +13,6 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingTable, SimpleEmpty } from "@/components/ui/panel-states";
-import { cn } from "@/lib/utils";
 
 import { shortDate } from "@/features/finance/lib/format";
 import {
@@ -25,7 +24,7 @@ const QK = ["platform", "demo-requests"];
 
 export function DemoRequestsPage() {
   const qc = useQueryClient();
-  const [filter, setFilter] = useState<DemoRequestStatus | "ALL">("ALL");
+  const [filter, setFilter] = useState<DemoRequestStatus | "">("");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -37,7 +36,7 @@ export function DemoRequestsPage() {
     const q = search.trim().toLowerCase();
     return items.filter(
       (r) =>
-        (filter === "ALL" || r.status === filter) &&
+        (!filter || r.status === filter) &&
         (!q || [r.name, r.email, r.phone, r.farmName, r.city ?? ""].some((v) => v.toLowerCase().includes(q))),
     );
   }, [items, filter, search]);
@@ -58,21 +57,17 @@ export function DemoRequestsPage() {
         description="Granjas que pidieron una demo desde la página pública. Contáctalas y registra el avance."
       />
 
-      <div className="flex flex-wrap gap-2">
-        <FilterChip active={filter === "ALL"} onClick={() => setFilter("ALL")} label="Todas" count={items.length} />
-        {DEMO_STATUS_ORDER.map((s) => (
-          <FilterChip
-            key={s}
-            active={filter === s}
-            onClick={() => setFilter(s)}
-            label={DEMO_STATUS[s].label}
-            count={counts[s] ?? 0}
-          />
-        ))}
-      </div>
-
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por nombre, granja, correo…" />
+        <FilterBar count={filter ? 1 : 0} canClear={!!search.trim() || !!filter} onClear={() => { setSearch(""); setFilter(""); }}>
+          <FilterSelect
+            label="Estado"
+            allLabel="Todas"
+            value={filter}
+            onChange={setFilter}
+            options={DEMO_STATUS_ORDER.map((s) => ({ value: s, label: DEMO_STATUS[s].label, count: counts[s] }))}
+          />
+        </FilterBar>
       </Toolbar>
 
       {query.isLoading ? (
@@ -141,22 +136,6 @@ export function DemoRequestsPage() {
         </SheetContent>
       </Sheet>
     </Page>
-  );
-}
-
-function FilterChip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
-        active ? "border-foreground bg-foreground text-background" : "hover:bg-muted",
-      )}
-    >
-      {label}
-      <span className={cn("tabular-nums", active ? "opacity-70" : "text-muted-foreground")}>{count}</span>
-    </button>
   );
 }
 

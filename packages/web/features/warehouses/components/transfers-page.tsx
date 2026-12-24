@@ -3,7 +3,7 @@
 import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
+import { FilterBar, FilterSelect, PageHeader, SearchField, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowRight, Check, Truck, X } from "lucide-react";
@@ -27,12 +27,13 @@ const STATUS_STYLE: Record<TransferStatus, string> = {
   CANCELLED: "bg-muted text-muted-foreground",
 };
 
-const TABS = [
+const STATUS_OPTIONS: { value: TransferStatus; label: string }[] = [
   { value: "IN_TRANSIT", label: "En tránsito" },
-  { value: "all", label: "Todas" },
   { value: "RECEIVED", label: "Recibidas" },
   { value: "CANCELLED", label: "Anuladas" },
-] as const;
+];
+// La pantalla abre con lo que falta recibir.
+const DEFAULT_STATUS: TransferStatus = "IN_TRANSIT";
 
 function formatDateTime(iso: string) {
   return new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
@@ -47,15 +48,15 @@ export function TransfersPage() {
   const { active } = useWarehouses(farmId);
   const { context } = useInventoryContext(farmId);
 
-  const [tab, setTab] = useState<"all" | TransferStatus>("IN_TRANSIT");
+  const [status, setStatus] = useState<TransferStatus | "">(DEFAULT_STATUS);
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: "receive" | "cancel"; transfer: InventoryTransfer } | null>(null);
 
   const { data: transfers = [], isLoading } = useQuery({
     enabled: !!farmId,
-    queryKey: ["transfers", farmId, tab],
-    queryFn: () => listTransfers(farmId!, tab === "all" ? {} : { status: tab }),
+    queryKey: ["transfers", farmId, status],
+    queryFn: () => listTransfers(farmId!, status ? { status } : {}),
   });
   const { data: inTransit = [] } = useQuery({
     enabled: !!farmId,
@@ -66,6 +67,9 @@ export function TransfersPage() {
   const filtered = transfers.filter((t) =>
     matchesSearch(search, `T-${t.number}`, t.fromWarehouse.name, t.toWarehouse.name, t.notes, ...t.lines.map((l) => l.item.name)),
   );
+
+  const hasFilters = !!search.trim() || status !== DEFAULT_STATUS;
+  const clearAll = () => { setSearch(""); setStatus(DEFAULT_STATUS); };
 
   const act = useMutation({
     mutationFn: ({ kind, transfer }: { kind: "receive" | "cancel"; transfer: InventoryTransfer }) =>
@@ -102,12 +106,16 @@ export function TransfersPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por insumo, almacén o número…" />
-        <SegmentedFilter
-          label="Estado de la transferencia"
-          value={tab}
-          onChange={setTab}
-          options={TABS.map((t) => (t.value === "IN_TRANSIT" ? { ...t, count: inTransit.length } : t))}
-        />
+        <FilterBar count={status !== DEFAULT_STATUS ? 1 : 0} canClear={hasFilters} onClear={clearAll}>
+          <FilterSelect
+            label="Estado"
+            allLabel="Todas"
+            defaultValue={DEFAULT_STATUS}
+            value={status}
+            onChange={setStatus}
+            options={STATUS_OPTIONS.map((o) => (o.value === "IN_TRANSIT" ? { ...o, count: inTransit.length } : o))}
+          />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (
@@ -115,10 +123,10 @@ export function TransfersPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Truck}
-          title={tab === "IN_TRANSIT" ? "Nada en tránsito" : "Sin transferencias"}
-          description={tab === "IN_TRANSIT" ? "Las transferencias pendientes de recibir aparecerán aquí." : "Aún no se registraron traslados entre almacenes."}
-          hasFilters={!!search.trim()}
-          onClear={() => setSearch("")}
+          title={status === "IN_TRANSIT" ? "Nada en tránsito" : "Sin transferencias"}
+          description={status === "IN_TRANSIT" ? "Las transferencias pendientes de recibir aparecerán aquí." : "Aún no se registraron traslados entre almacenes."}
+          hasFilters={hasFilters}
+          onClear={clearAll}
         />
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">

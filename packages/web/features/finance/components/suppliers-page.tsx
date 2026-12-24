@@ -2,7 +2,7 @@
 
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { ClearFiltersButton, FilterSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
+import { FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -73,7 +73,8 @@ export function SuppliersPage() {
     );
   }, [suppliers, search, typeFilter, termsFilter]);
 
-  const hasFilters = !!(search.trim() || typeFilter || termsFilter);
+  const filterCount = [typeFilter, termsFilter].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
   const clearAll = () => { setSearch(""); setTypeFilter(""); setTermsFilter(""); };
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["finance", "suppliers", farmId] });
@@ -152,19 +153,22 @@ export function SuppliersPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por nombre, NIT o contacto…" />
-        <FilterSelect
-          allLabel="Todos los rubros"
-          value={typeFilter}
-          onChange={setTypeFilter}
-          options={(Object.keys(SUPPLIER_TYPE_LABELS) as SupplierType[]).map((v) => ({ value: v, label: SUPPLIER_TYPE_LABELS[v] }))}
-        />
-        <FilterSelect
-          allLabel="Contado y crédito"
-          value={termsFilter}
-          onChange={setTermsFilter}
-          options={(Object.keys(TERMS_LABELS) as PaymentTerms[]).map((v) => ({ value: v, label: TERMS_LABELS[v] }))}
-        />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterSelect
+            label="Rubro"
+            allLabel="Todos"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={(Object.keys(SUPPLIER_TYPE_LABELS) as SupplierType[]).map((v) => ({ value: v, label: SUPPLIER_TYPE_LABELS[v] }))}
+          />
+          <FilterSelect
+            label="Condición"
+            allLabel="Todas"
+            value={termsFilter}
+            onChange={setTermsFilter}
+            options={(Object.keys(TERMS_LABELS) as PaymentTerms[]).map((v) => ({ value: v, label: TERMS_LABELS[v] }))}
+          />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (

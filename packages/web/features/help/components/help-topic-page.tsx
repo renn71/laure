@@ -81,7 +81,7 @@ export function HelpTopicPage({ topicKey }: { topicKey: string }) {
         <nav aria-label="Temas relacionados" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4 text-[13px]">
           <span className="text-muted-foreground">Sigue con</span>
           {related.map((t) => (
-            <Link key={t.key} href={`/ayuda/${t.key}`} className="font-medium underline underline-offset-4 hover:text-primary">{t.title}</Link>
+            <Link key={t.key} href={`/ayuda/${t.key}`} className="font-medium underline underline-offset-4 hover:text-primary-strong">{t.title}</Link>
           ))}
         </nav>
       )}

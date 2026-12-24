@@ -29,7 +29,7 @@ export function UnassignedBatches({ batches }: { batches: BatchRow[] }) {
 }
 
 const styles = StyleSheet.create({
-  sectionLabel: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text },
+  sectionLabel: { fontFamily: Fonts.display, fontSize: 14, lineHeight: 18, color: C.text },
   unassignedContainer: {
     marginTop: Spacing.three,
     gap: Spacing.two,
@@ -51,16 +51,16 @@ const styles = StyleSheet.create({
   batchCode: {
     fontSize: 13,
     fontFamily: Fonts.bold,
-    color: C.primary,
+    color: C.primaryStrong,
   },
   batchCount: {
     fontSize: 12,
     fontFamily: Fonts.medium,
-    color: C.primary,
+    color: C.primaryStrong,
   },
   batchWeight: {
     fontSize: 11,
     fontFamily: Fonts.sans,
-    color: C.primary,
+    color: C.primaryStrong,
   },
 });

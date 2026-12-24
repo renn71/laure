@@ -54,7 +54,7 @@ export function EnvironmentSelector({
                   key={env.id}
                   onPress={() => onSelect(env.id)}
                   style={[styles.envCard, isSelected && styles.envCardSelected]}>
-                  <Text style={[styles.envCardName, isSelected && { color: C.primary }]} numberOfLines={1}>
+                  <Text style={[styles.envCardName, isSelected && { color: C.primaryStrong }]} numberOfLines={1}>
                     {env.name ?? env.code}
                   </Text>
                   <Text style={styles.envCardMeta}>
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionLabel: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text },
+  sectionLabel: { fontFamily: Fonts.display, fontSize: 14, lineHeight: 18, color: C.text },
   emptyText: {
     fontSize: 13,
     color: C.textSubtle,
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   envCardSelected: {
-    borderColor: C.primary,
+    borderColor: C.primaryStrong,
     backgroundColor: C.primarySoft,
   },
   envCardName: {

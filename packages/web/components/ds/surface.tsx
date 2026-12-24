@@ -64,7 +64,7 @@ export function StatTile({
     <div className={cn("flex items-start justify-between gap-3 rounded-lg border bg-card p-3.5", className)}>
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={cn("mt-1 text-xl font-semibold leading-none tabular-nums", tone && TONE_TEXT[tone])}>{value}</p>
+        <p className={cn("mt-1 font-brand text-xl font-semibold leading-none tabular-nums", tone && TONE_TEXT[tone])}>{value}</p>
         {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
       </div>
       {Icon && (

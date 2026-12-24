@@ -118,11 +118,11 @@ export function RolesManager({ farmId, scope }: { farmId: string; scope: AccessS
               onClick={() => setDraft(fromRole(r))}
               className={cn(
                 "flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm transition-colors",
-                draft.id === r.id ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+                draft.id === r.id ? "border-primary-strong bg-primary/20" : "hover:bg-muted/50",
               )}
             >
               <span className="flex items-center gap-1.5 truncate">
-                {r.isAdmin && <ShieldCheck className="size-3.5 shrink-0 text-primary" />}
+                {r.isAdmin && <ShieldCheck className="size-3.5 shrink-0 text-primary-strong" />}
                 <span className="truncate">{r.name}</span>
               </span>
               <span className="text-xs text-muted-foreground">{r.members}</span>

@@ -2,7 +2,7 @@
 
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
+import { DateRangeFilter, FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Plus, Trash2 } from "lucide-react";
@@ -146,7 +146,8 @@ export function ExpensesPage() {
     (e) => matchesSearch(search, e.concept, e.supplier?.name) && (!paidFilter || e.isPaid === (paidFilter === "paid")),
   );
   const { pageRows, pager } = usePagedRows(filtered);
-  const hasFilters = !!(search.trim() || typeFilter || paidFilter);
+  const filterCount = [typeFilter, paidFilter].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
   const clearAll = () => { setSearch(""); setTypeFilter(""); setPaidFilter(""); };
 
   const total = filtered.reduce((a, e) => a + e.amountBob, 0);
@@ -171,10 +172,11 @@ export function ExpensesPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por concepto o proveedor…" />
-        <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
-        <FilterSelect allLabel="Todos los rubros" value={typeFilter} onChange={setTypeFilter} options={TYPES.map((t) => ({ value: t, label: EXPENSE_TYPE_LABELS[t] }))} />
-        <FilterSelect allLabel="Pagados y pendientes" value={paidFilter} onChange={setPaidFilter} options={[{ value: "paid", label: "Pagados" }, { value: "pending", label: "Pendientes" }]} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+          <FilterSelect label="Rubro" allLabel="Todos" value={typeFilter} onChange={setTypeFilter} options={TYPES.map((t) => ({ value: t, label: EXPENSE_TYPE_LABELS[t] }))} />
+          <FilterSelect label="Estado" allLabel="Todos" value={paidFilter} onChange={setPaidFilter} options={[{ value: "paid", label: "Pagados" }, { value: "pending", label: "Pendientes" }]} />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (

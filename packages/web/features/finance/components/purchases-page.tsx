@@ -3,7 +3,7 @@
 import { matchesSearch } from "@/lib/search";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Can } from "@/components/can";
-import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
+import { DateRangeFilter, FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
 import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
 import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import { useMemo, useState } from "react";
@@ -52,7 +52,7 @@ type LineDraft = {
 const EMPTY_LINE: LineDraft = { itemId: "", description: "", quantity: "1", unit: "u", unitCostBob: "0", bagWeightKg: "", lotNumber: "", expiresAt: "" };
 
 type PurchaseState = "order" | "due" | "paid" | "cancelled";
-const STATE_LABELS: Record<PurchaseState, string> = { order: "Pedidos por recibir", due: "Con saldo", paid: "Pagadas", cancelled: "Anuladas" };
+const STATE_LABELS: Record<PurchaseState, string> = { order: "Por recibir", due: "Con saldo", paid: "Pagadas", cancelled: "Anuladas" };
 
 function purchaseState(p: Purchase): PurchaseState {
   if (p.status === "CANCELLED") return "cancelled";
@@ -224,7 +224,8 @@ export function PurchasesPage() {
       (!stateFilter || purchaseState(p) === stateFilter),
   );
   const { pageRows, pager } = usePagedRows(filtered);
-  const hasFilters = !!(search.trim() || categoryFilter || stateFilter);
+  const filterCount = [categoryFilter, stateFilter].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
   const clearAll = () => { setSearch(""); setCategoryFilter(""); setStateFilter(""); };
 
   const canSave =
@@ -253,20 +254,23 @@ export function PurchasesPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por proveedor o factura…" />
-        <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
-        <FilterSelect
-          allLabel="Todas las categorías"
-          value={categoryFilter}
-          onChange={setCategoryFilter}
-          options={(Object.keys(PURCHASE_CATEGORY_LABELS) as PurchaseCategory[]).map((v) => ({ value: v, label: PURCHASE_CATEGORY_LABELS[v] }))}
-        />
-        <FilterSelect
-          allLabel="Todos los estados"
-          value={stateFilter}
-          onChange={setStateFilter}
-          options={(Object.keys(STATE_LABELS) as PurchaseState[]).map((v) => ({ value: v, label: STATE_LABELS[v] }))}
-        />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+          <FilterSelect
+            label="Categoría"
+            allLabel="Todas"
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            options={(Object.keys(PURCHASE_CATEGORY_LABELS) as PurchaseCategory[]).map((v) => ({ value: v, label: PURCHASE_CATEGORY_LABELS[v] }))}
+          />
+          <FilterSelect
+            label="Estado"
+            allLabel="Todos"
+            value={stateFilter}
+            onChange={setStateFilter}
+            options={(Object.keys(STATE_LABELS) as PurchaseState[]).map((v) => ({ value: v, label: STATE_LABELS[v] }))}
+          />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (

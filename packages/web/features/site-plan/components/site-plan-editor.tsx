@@ -709,7 +709,7 @@ function DoorControls({
             const Icon = SIDE_ICON[sd];
             const text = { N: "Arriba", S: "Abajo", E: "Derecha", W: "Izquierda" }[sd];
             return (
-              <Button key={sd} type="button" variant="outline" size="sm" disabled={!editable} className={cn("text-xs", current === sd && "border-primary bg-accent")} onClick={() => onPatch({ facing: sd })}>
+              <Button key={sd} type="button" variant="outline" size="sm" disabled={!editable} className={cn("text-xs", current === sd && "border-primary-strong bg-accent")} onClick={() => onPatch({ facing: sd })}>
                 <Icon className="size-3.5" />{text}
               </Button>
             );

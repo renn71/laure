@@ -2,7 +2,7 @@
 
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { ClearFiltersButton, FilterSelect, PageHeader, RowActions, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
+import { FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -536,8 +536,11 @@ type DialogState =
   | { type: "close"; batch: BatchRow }
   | null;
 
+// La pantalla abre con los lotes en curso.
+const DEFAULT_STATUS: BatchStatus = "ACTIVE";
+
 export function BatchesPage() {
-  const [statusFilter, setStatusFilter] = useState<BatchStatus | "ALL">("ACTIVE");
+  const [statusFilter, setStatusFilter] = useState<BatchStatus | "">(DEFAULT_STATUS);
   const [search, setSearch] = useState("");
   const [section, setSection] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -550,7 +553,7 @@ export function BatchesPage() {
 
   const { data: batches = [], isLoading } = useQuery({
     queryKey: ["batches", farmId, statusFilter],
-    queryFn: () => listBatches(farmId, statusFilter === "ALL" ? {} : { status: statusFilter }),
+    queryFn: () => listBatches(farmId, statusFilter ? { status: statusFilter } : {}),
     enabled: !!farmId,
   });
 
@@ -650,8 +653,9 @@ export function BatchesPage() {
     () => [...new Map(batches.map((b) => [b.environment.id, b.environment.name ?? b.environment.code]))].map(([value, label]) => ({ value, label })),
     [batches],
   );
-  const hasFilters = !!(search.trim() || section);
-  const clearAll = () => { setSearch(""); setSection(""); setPageIndex(0); };
+  const filterCount = [statusFilter !== DEFAULT_STATUS, section].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
+  const clearAll = () => { setSearch(""); setStatusFilter(DEFAULT_STATUS); setSection(""); setPageIndex(0); };
 
   const table = useReactTable({
     data: filtered,
@@ -707,14 +711,18 @@ export function BatchesPage() {
       {/* Filtros */}
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); setPageIndex(0); }} placeholder="Buscar por código o jaula…" />
-        <SegmentedFilter
-          label="Estado del lote"
-          value={statusFilter}
-          onChange={(v) => { setStatusFilter(v); setPageIndex(0); }}
-          options={[...BATCH_STATUSES.map((s) => ({ value: s, label: BATCH_STATUS_LABELS[s] })), { value: "ALL" as const, label: "Todos" }]}
-        />
-        <FilterSelect allLabel="Todas las secciones" value={section} onChange={(v) => { setSection(v); setPageIndex(0); }} options={sections} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterSelect
+            label="Estado"
+            allLabel="Todos"
+            defaultValue={DEFAULT_STATUS}
+            value={statusFilter}
+            // Las secciones salen de los lotes de cada estado: la elegida podría no existir en el otro.
+            onChange={(v) => { setStatusFilter(v); setSection(""); setPageIndex(0); }}
+            options={BATCH_STATUSES.map((s) => ({ value: s, label: BATCH_STATUS_LABELS[s] }))}
+          />
+          <FilterSelect label="Sección" allLabel="Todas" value={section} onChange={(v) => { setSection(v); setPageIndex(0); }} options={sections} />
+        </FilterBar>
       </Toolbar>
 
       {/* Table */}

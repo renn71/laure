@@ -19,7 +19,7 @@ export default function MainLayout() {
   if (!isReady || !token) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: c.background }}>
-        <ActivityIndicator accessibilityLabel="Cargando" color={c.primary} size="large" />
+        <ActivityIndicator accessibilityLabel="Cargando" color={c.primaryStrong} size="large" />
       </View>
     );
   }

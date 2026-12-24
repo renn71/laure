@@ -78,7 +78,7 @@ export function PageTabs({ tabs, param = "tab", className }: { tabs: PageTab[]; 
           <TabsTrigger
             key={t.value}
             value={t.value}
-            className="relative h-10 shrink-0 gap-2 rounded-none px-3 py-0 text-[13px] text-muted-foreground transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:after:bg-primary"
+            className="relative h-10 shrink-0 gap-2 rounded-none px-3 py-0 text-[13px] text-muted-foreground transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary-strong data-[state=active]:shadow-none data-[state=active]:after:bg-primary-strong"
           >
             {t.icon && <t.icon className="size-4" />}
             {t.label}

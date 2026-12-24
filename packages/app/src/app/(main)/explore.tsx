@@ -54,7 +54,7 @@ export default function MoreScreen() {
           <Text style={s.email} numberOfLines={1}>{user?.email}</Text>
           <Text style={s.role}>{roleNames.length ? roleNames.join(', ') : role ? ROLE_LABELS[role] : 'Sin rol'}</Text>
         </View>
-        <LogoMark size={44} onDark />
+        <LogoMark size={44} />
       </View>
 
       <View style={{ gap: Spacing.four }}>
@@ -82,8 +82,8 @@ export default function MoreScreen() {
 
 const s = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: Spacing.three, marginBottom: Spacing.four, padding: 16, borderRadius: Radius.xl, backgroundColor: C.primary },
-  name: { ...Type.title, color: '#fff' },
-  email: { fontFamily: Fonts.sans, fontSize: 12.5, lineHeight: 17, color: '#fff' },
-  role: { fontFamily: Fonts.bold, fontSize: 12, lineHeight: 16, color: '#fff', marginTop: 6 },
+  name: { ...Type.title, color: C.onPrimary },
+  email: { fontFamily: Fonts.sans, fontSize: 12.5, lineHeight: 17, color: C.onPrimary },
+  role: { fontFamily: Fonts.bold, fontSize: 12, lineHeight: 16, color: C.onPrimary, marginTop: 6 },
   version: { textAlign: 'center', fontFamily: Fonts.sans, fontSize: 11, lineHeight: 15, color: C.textMuted },
 });

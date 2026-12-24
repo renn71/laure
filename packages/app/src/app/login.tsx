@@ -36,7 +36,7 @@ function PenPattern() {
                   width: PEN,
                   height: PEN,
                   borderRadius: 9,
-                  backgroundColor: MARKED.has(id) ? C.accent : FILLED.has(id) ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.1)',
+                  backgroundColor: MARKED.has(id) ? C.accent : FILLED.has(id) ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.2)',
                 }}
               />
             );
@@ -93,17 +93,17 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.primary }}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
           <View style={{ flex: 1, minHeight: 230, justifyContent: 'flex-end', overflow: 'hidden', paddingTop: insets.top + 24, paddingHorizontal: gutter + 8, paddingBottom: 30 }}>
             {typing ? null : <PenPattern />}
             <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: 14 }}>
-              <LogoMark size={52} onDark />
-              <Text style={{ fontFamily: Fonts.black, fontSize: 38, lineHeight: 42, letterSpacing: -1.4, color: '#fff' }} accessibilityRole="header">
+              <LogoMark size={52} />
+              <Text style={{ fontFamily: Fonts.display, fontSize: 38, lineHeight: 42, letterSpacing: -1.4, color: C.onPrimary }} accessibilityRole="header">
                 Desa
               </Text>
-              <Text style={{ fontFamily: Fonts.semibold, fontSize: 14.5, lineHeight: 20, color: '#fff' }}>
+              <Text style={{ fontFamily: Fonts.semibold, fontSize: 14.5, lineHeight: 20, color: C.onPrimary }}>
                 Tu granja, jaula por jaula, en el bolsillo.
               </Text>
             </View>

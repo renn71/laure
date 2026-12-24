@@ -249,7 +249,7 @@ function BarnTag({ item, inner, active, onClick }: { item: SitePlanItem; inner?:
       onClick={onClick}
       className={cn(
         "pointer-events-auto relative block cursor-pointer rounded-xl bg-card px-2.5 py-1.5 text-left shadow-lg ring-1 ring-black/5 transition-transform dark:ring-white/10",
-        active && "scale-110 ring-2 ring-primary",
+        active && "scale-110 ring-2 ring-primary-strong",
       )}
     >
       <span className="flex items-baseline gap-2 whitespace-nowrap text-xs font-bold">

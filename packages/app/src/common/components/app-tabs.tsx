@@ -54,7 +54,7 @@ export default function AppTabs() {
 
 function TabButton({ isFocused, icon, label, main, badge, style, ...props }: TabTriggerSlotProps & { icon: IconName; label: string; main?: boolean; badge?: number }) {
   const hidden = (style as { display?: string } | undefined)?.display === 'none';
-  const color = isFocused ? C.primary : C.textMuted;
+  const color = isFocused ? C.primaryStrong : C.textMuted;
   return (
     <Pressable
       {...props}
@@ -68,12 +68,12 @@ function TabButton({ isFocused, icon, label, main, badge, style, ...props }: Tab
         </View>
       ) : (
         <>
-          {isFocused ? <View style={{ position: 'absolute', top: -1, width: 26, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: C.primary }} /> : null}
+          {isFocused ? <View style={{ position: 'absolute', top: -1, width: 26, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: C.primaryStrong }} /> : null}
           <View>
             <Icon name={icon} size={18} color={color} strokeWidth={isFocused ? 2.5 : 2} />
             {badge ? (
               <View style={{ position: 'absolute', top: -5, left: 11, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent }}>
-                <Text style={{ fontFamily: Fonts.bold, fontSize: 10, lineHeight: 13, color: C.onPrimary }}>{badge > 99 ? '99+' : badge}</Text>
+                <Text style={{ fontFamily: Fonts.bold, fontSize: 10, lineHeight: 13, color: C.onAccent }}>{badge > 99 ? '99+' : badge}</Text>
               </View>
             ) : null}
           </View>

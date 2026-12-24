@@ -87,7 +87,7 @@ export function FormActions({
 export function BackToDetail({ onPress, disabled }: { onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable style={s.formBackBtn} onPress={onPress} disabled={disabled} hitSlop={10} accessibilityRole="button">
-      <Icon name="chevron-left" size={16} color={C.primary} />
+      <Icon name="chevron-left" size={16} color={C.primaryStrong} />
       <Text style={s.formBackText}>Volver a la ficha</Text>
     </Pressable>
   );
@@ -118,7 +118,7 @@ export function ActionButton({
   if (!icon) {
     return (
       <Button block variant={primary ? 'default' : 'soft'} onPress={press} haptic={primary} style={[danger && { backgroundColor: C.dangerSoft }, disabled && { opacity: 0.4 }]}>
-        <Text style={{ fontSize: 13.5, lineHeight: 18, fontFamily: Fonts.bold, color: primary ? C.onPrimary : danger ? C.danger : C.primary }}>{label}</Text>
+        <Text style={{ fontSize: 13.5, lineHeight: 18, fontFamily: Fonts.bold, color: primary ? C.onPrimary : danger ? C.danger : C.primaryStrong }}>{label}</Text>
       </Button>
     );
   }
@@ -127,7 +127,7 @@ export function ActionButton({
       accessibilityRole="button"
       onPress={press}
       style={({ pressed }) => [s.action, danger && s.actionDanger, pressed && s.actionPressed, disabled && { opacity: 0.4 }]}>
-      <Icon name={icon} size={16} color={danger ? C.danger : C.primary} strokeWidth={2.4} />
+      <Icon name={icon} size={16} color={danger ? C.danger : C.primaryStrong} strokeWidth={2.4} />
       <Text style={[s.actionLabel, danger && { color: C.danger }]} numberOfLines={2}>{label}</Text>
     </Pressable>
   );
@@ -179,7 +179,7 @@ export const s = StyleSheet.create({
   formTitle: { ...Type.title, color: C.text, marginBottom: Spacing.one },
   fieldHint: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.sans, color: C.textMuted },
   formBackBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 6, marginBottom: Spacing.one },
-  formBackText: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.bold, color: C.primary },
+  formBackText: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.bold, color: C.primaryStrong },
   formActions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
   partoSummaryBox: { backgroundColor: C.successSoft, borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 9 },
   partoSummaryText: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.bold, color: C.success },

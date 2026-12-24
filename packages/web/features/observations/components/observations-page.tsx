@@ -3,7 +3,7 @@
 import { fold } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
 import {
-  ClearFiltersButton, DateRangeFilter, FilterButton, FilterDrawer, FilterGroup, inDateRange, PageHeader, RowActions, SearchField, Toolbar,
+  DateRangeFilter, FilterBar, FilterMultiSelect, inDateRange, PageHeader, RowActions, SearchField, Toolbar,
 } from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
 import { useMemo, useState } from "react";
@@ -47,7 +47,6 @@ export function ObservationsPage() {
   const [search, setSearch] = useState("");
   const [filterTypes, setFilterTypes] = useState<ObservationType[]>([]);
   const [range, setRange] = useState({ from: "", to: "" });
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const { data: observations = [], isLoading: obsLoading } = useQuery({
     enabled: !!farmId,
@@ -130,8 +129,8 @@ export function ObservationsPage() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterTypes.length;
-  const hasFilters = !!search.trim() || activeFilterCount > 0 || !!range.from || !!range.to;
+  const activeFilterCount = [filterTypes.length > 0, range.from || range.to].filter(Boolean).length;
+  const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterTypes([]); setRange({ from: "", to: "" }); resetPage(); }
 
@@ -149,9 +148,10 @@ export function ObservationsPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por animal, jaula, notas…" />
-        <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => { setRange({ from, to }); resetPage(); }} />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterMultiSelect label="Tipo" allLabel="Todos" selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} options={OBSERVATION_TYPES} labels={OBSERVATION_TYPE_LABELS} />
+          <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => { setRange({ from, to }); resetPage(); }} />
+        </FilterBar>
       </Toolbar>
 
       {obsLoading ? (
@@ -189,9 +189,6 @@ export function ObservationsPage() {
         />
       )}
 
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterTypes([]); resetPage(); }}>
-        <FilterGroup title="Tipo de observación" options={OBSERVATION_TYPES} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(type) => <Badge variant={TYPE_VARIANT[type]}>{OBSERVATION_TYPE_LABELS[type]}</Badge>} />
-      </FilterDrawer>
     </div>
   );
 }

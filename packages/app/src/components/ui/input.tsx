@@ -23,8 +23,8 @@ const Input = forwardRef<TextInput, InputProps>(function Input(
       editable={editable}
       multiline={multiline}
       placeholderTextColor={c.textSubtle}
-      selectionColor={c.primary}
-      cursorColor={c.primary}
+      selectionColor={c.primaryStrong}
+      cursorColor={c.primaryStrong}
       onFocus={(e) => {
         setFocused(true);
         onFocus?.(e);
@@ -38,7 +38,7 @@ const Input = forwardRef<TextInput, InputProps>(function Input(
           minHeight: multiline ? 80 : 44,
           borderRadius: Radius.md,
           borderWidth: 1.5,
-          borderColor: invalid ? c.danger : focused ? c.primary : c.border,
+          borderColor: invalid ? c.danger : focused ? c.primaryStrong : c.border,
           backgroundColor: c.surface,
           color: c.text,
           paddingHorizontal: 12,

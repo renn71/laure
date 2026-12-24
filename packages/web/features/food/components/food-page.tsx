@@ -8,7 +8,7 @@ import { useAccess } from "@/features/access/hooks/use-access";
 
 import { LoginRedirect } from "@/components/login-redirect";
 import {
-  Callout, ClearFiltersButton, PageHeader, RowActions, SearchField, SegmentedFilter, Toolbar, type ViewMode, ViewToggle,
+  Callout, FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
 } from "@/components/ds";
 import { Fragment, useMemo, useState } from "react";
 import {
@@ -36,7 +36,7 @@ import type { FoodBag, FoodBagStatus, StockProjectionEntry } from "../types";
 import { addConsumption, getBag, getStockProjection, listBags, updateBag } from "../lib/api";
 import { canMe } from "@/features/access/lib/can";
 import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
-import { ALL_WAREHOUSES, WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
+import { warehouseFilterOptions, WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import type { Warehouse } from "@/features/warehouses/types";
 
 // ── Constants + helpers ──
@@ -296,10 +296,10 @@ export function FoodPage() {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
   // Las vacías se acumulan por cientos: la vista normal muestra solo lo que queda.
-  const [status, setStatus] = useState<FoodBagStatus | "stock" | "all">("stock");
+  const [status, setStatus] = useState<FoodBagStatus | "stock" | "">("stock");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [warehouseFilter, setWarehouseFilter] = useState(ALL_WAREHOUSES);
+  const [warehouseFilter, setWarehouseFilter] = useState("");
   const { warehouses } = useWarehouses(farmId);
   const multiWarehouse = warehouses.filter((w) => w.isActive).length > 1;
   const canMove = canMe(me, "warehouse.manage") && multiWarehouse;
@@ -329,8 +329,8 @@ export function FoodPage() {
       rows = rows.filter((b) => fold(b.item.name).includes(q) || String(b.bagNumber).includes(q));
     }
     if (status === "stock") rows = rows.filter((b) => b.status !== "EMPTY");
-    else if (status !== "all") rows = rows.filter((b) => b.status === status);
-    if (warehouseFilter !== ALL_WAREHOUSES) rows = rows.filter((b) => b.warehouseId === warehouseFilter);
+    else if (status) rows = rows.filter((b) => b.status === status);
+    if (warehouseFilter) rows = rows.filter((b) => b.warehouseId === warehouseFilter);
     return rows;
   }, [bags, search, status, warehouseFilter]);
 
@@ -369,10 +369,11 @@ export function FoodPage() {
   });
 
   const sortedRows = bagTable.getRowModel().rows;
-  const hasFilters = !!search.trim() || status !== "stock" || warehouseFilter !== ALL_WAREHOUSES;
+  const filterCount = [warehouseFilter, status !== "stock"].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
   const activeCount = bags.filter((b) => b.status !== "EMPTY").length;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
-  function clearAll() { setSearch(""); setStatus("stock"); setWarehouseFilter(ALL_WAREHOUSES); resetPage(); }
+  function clearAll() { setSearch(""); setStatus("stock"); setWarehouseFilter(""); resetPage(); }
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -392,28 +393,24 @@ export function FoodPage() {
           {/* Toolbar */}
           <Toolbar>
             <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por alimento o nº bolsa…" />
-            {multiWarehouse && (
-              <WarehouseSelect
-                warehouses={warehouses}
-                value={warehouseFilter}
-                onChange={(v) => { setWarehouseFilter(v); resetPage(); }}
-                allowAll
-                className="w-auto min-w-40 shrink-0"
+            <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+              {multiWarehouse && (
+                <FilterSelect label="Almacén" allLabel="Todos" value={warehouseFilter} onChange={(v) => { setWarehouseFilter(v); resetPage(); }} options={warehouseFilterOptions(warehouses, warehouseFilter)} />
+              )}
+              <FilterSelect
+                label="Estado"
+                allLabel="Todas"
+                defaultValue="stock"
+                value={status}
+                onChange={(v) => { setStatus(v); resetPage(); }}
+                options={[
+                  { value: "stock", label: "Disponibles", count: activeCount },
+                  { value: "OPEN", label: "Abiertas" },
+                  { value: "SEALED", label: "Selladas" },
+                  { value: "EMPTY", label: "Vacías" },
+                ]}
               />
-            )}
-            <SegmentedFilter
-              label="Estado de la bolsa"
-              value={status}
-              onChange={(v) => { setStatus(v); resetPage(); }}
-              options={[
-                { value: "stock", label: "Disponibles", count: activeCount },
-                { value: "OPEN", label: "Abiertas" },
-                { value: "SEALED", label: "Selladas" },
-                { value: "EMPTY", label: "Vacías" },
-                { value: "all", label: "Todas" },
-              ]}
-            />
-            {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+            </FilterBar>
             <div className="flex-1" />
             <ViewToggle value={viewMode} onChange={(v) => { setViewMode(v); setExpandedId(null); }} />
           </Toolbar>

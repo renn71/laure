@@ -2,7 +2,7 @@
 
 import { fold } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
-import { ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
+import { FilterBar, FilterMultiSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -42,7 +42,6 @@ export function BarnsView() {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
   const [filterTypes, setFilterTypes] = useState<EnvironmentType[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<BarnSummary | null>(null);
   const [editing, setEditing] = useState<BarnSummary | null>(null);
 
@@ -163,7 +162,7 @@ export function BarnsView() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterTypes.length;
+  const activeFilterCount = filterTypes.length > 0 ? 1 : 0;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterTypes([]); resetPage(); }
@@ -192,8 +191,9 @@ export function BarnsView() {
 
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar galpones…" />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterMultiSelect label="Tipo" allLabel="Todos" selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} options={envTypes} labels={ENV_TYPE_LABELS} />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (
@@ -235,9 +235,6 @@ export function BarnsView() {
         />
       )}
 
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterTypes([]); resetPage(); }}>
-        <FilterGroup title="Tipo de ambiente" options={envTypes} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(type) => <Badge variant={TYPE_VARIANT[type]}>{ENV_TYPE_LABELS[type]}</Badge>} />
-      </FilterDrawer>
 
       {editing && (
         <BarnDialog open onOpenChange={(v) => { if (!v) setEditing(null); }}

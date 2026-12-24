@@ -7,14 +7,15 @@ import type { Warehouse } from "../types";
 /** Lo mínimo que necesita el selector (sirve tanto para `Warehouse` como para el contexto de inventario). */
 export type WarehouseOption = Pick<Warehouse, "id" | "name" | "isDefault"> & { isActive?: boolean };
 
-export const ALL_WAREHOUSES = "__all__";
+/** Opciones para filtrar por almacén: los activos y, si llegó por la URL, el elegido aunque esté inactivo. */
+export const warehouseFilterOptions = (warehouses: WarehouseOption[], selected: string) =>
+  warehouses.filter((w) => w.isActive !== false || w.id === selected).map((w) => ({ value: w.id, label: w.name }));
 
-/** Selector de almacén. Con `allowAll` agrega la opción "Todos los almacenes" (valor `ALL_WAREHOUSES`). */
+/** Selector de almacén para formularios. Para filtrar listados, `FilterSelect` con `warehouseFilterOptions`. */
 export function WarehouseSelect({
   warehouses,
   value,
   onChange,
-  allowAll = false,
   exclude,
   placeholder = "Seleccionar almacén",
   className,
@@ -23,7 +24,6 @@ export function WarehouseSelect({
   warehouses: WarehouseOption[];
   value: string;
   onChange: (id: string) => void;
-  allowAll?: boolean;
   exclude?: string;
   placeholder?: string;
   className?: string;
@@ -36,7 +36,6 @@ export function WarehouseSelect({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {allowAll && <SelectItem value={ALL_WAREHOUSES}>Todos los almacenes</SelectItem>}
         {options.map((w) => (
           <SelectItem key={w.id} value={w.id}>
             {w.name}

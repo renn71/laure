@@ -3,7 +3,7 @@
 import { fold } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
 import {
-  ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
+  FilterBar, FilterMultiSelect, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
 } from "@/components/ds";
 import { useState, useMemo } from "react";
 import {
@@ -237,7 +237,6 @@ export function EnvironmentsView() {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
   const [filterTypes, setFilterTypes] = useState<EnvironmentType[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [confirmDel, setConfirmDel] = useState<EnvironmentSummary | null>(null);
   const [editing, setEditing] = useState<EnvironmentSummary | null>(null);
@@ -290,7 +289,7 @@ export function EnvironmentsView() {
     manualPagination: false,
   });
 
-  const activeFilterCount = filterTypes.length;
+  const activeFilterCount = filterTypes.length > 0 ? 1 : 0;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
 
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
@@ -318,8 +317,9 @@ export function EnvironmentsView() {
       {/* Toolbar */}
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar ambientes…" />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterMultiSelect label="Tipo" allLabel="Todos" selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} options={envTypes} labels={ENV_TYPE_LABELS} />
+        </FilterBar>
         <div className="flex-1" />
         <ViewToggle value={viewMode} onChange={setViewMode} />
       </Toolbar>
@@ -392,9 +392,6 @@ export function EnvironmentsView() {
       )}
 
       {/* Filter drawer */}
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterTypes([]); resetPage(); }}>
-        <FilterGroup title="Tipo de ambiente" options={envTypes} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(type) => <Badge variant={TYPE_VARIANT[type]}>{ENV_TYPE_LABELS[type]}</Badge>} />
-      </FilterDrawer>
 
       {/* Confirm delete */}
       {editing && (

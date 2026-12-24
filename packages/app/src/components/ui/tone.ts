@@ -6,7 +6,7 @@ export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'i
 export function toneColors(c: Palette, tone: Tone): { fg: string; bg: string } {
   switch (tone) {
     case 'primary':
-      return { fg: c.primary, bg: c.primarySoft };
+      return { fg: c.primaryStrong, bg: c.primarySoft };
     case 'success':
       return { fg: c.success, bg: c.successSoft };
     case 'warning':

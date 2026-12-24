@@ -2,7 +2,7 @@
 
 import { matchesSearch } from "@/lib/search";
 import { LoginRedirect } from "@/components/login-redirect";
-import { PageHeader, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
+import { FilterBar, FilterSelect, PageHeader, SearchField, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -115,7 +115,7 @@ export function CountsPage() {
   const canManage = canMe(me, "warehouse.manage");
   const [newOpen, setNewOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<CountStatus | "all">("all");
+  const [status, setStatus] = useState<CountStatus | "">("");
 
   const { data: counts = [], isLoading } = useQuery({
     enabled: !!farmId,
@@ -123,8 +123,9 @@ export function CountsPage() {
     queryFn: () => listCounts(farmId!),
   });
 
-  const filtered = counts.filter((c) => (status === "all" || c.status === status) && matchesSearch(search, `C-${c.number}`, c.warehouse.name, c.notes));
-  const hasFilters = !!search.trim() || status !== "all";
+  const filtered = counts.filter((c) => (!status || c.status === status) && matchesSearch(search, `C-${c.number}`, c.warehouse.name, c.notes));
+  const hasFilters = !!search.trim() || !!status;
+  const clearAll = () => { setSearch(""); setStatus(""); };
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -141,12 +142,9 @@ export function CountsPage() {
       {counts.length > 0 && (
         <Toolbar>
           <SearchField value={search} onChange={setSearch} placeholder="Buscar por número o almacén…" />
-          <SegmentedFilter
-            label="Estado del conteo"
-            value={status}
-            onChange={setStatus}
-            options={[{ value: "all", label: "Todos" }, ...(Object.keys(COUNT_STATUS_LABELS) as CountStatus[]).map((s) => ({ value: s, label: COUNT_STATUS_LABELS[s] }))]}
-          />
+          <FilterBar count={status ? 1 : 0} canClear={hasFilters} onClear={clearAll}>
+            <FilterSelect label="Estado" allLabel="Todos" value={status} onChange={setStatus} options={(Object.keys(COUNT_STATUS_LABELS) as CountStatus[]).map((s) => ({ value: s, label: COUNT_STATUS_LABELS[s] }))} />
+          </FilterBar>
         </Toolbar>
       )}
 
@@ -158,7 +156,7 @@ export function CountsPage() {
           title="Sin conteos"
           description="Haz un conteo físico para cuadrar el stock del sistema con lo que realmente hay en el almacén."
           hasFilters={hasFilters}
-          onClear={() => { setSearch(""); setStatus("all"); }}
+          onClear={clearAll}
           action={canManage && <Button type="button" variant="outline" size="sm" onClick={() => setNewOpen(true)}><Plus className="size-3.5" />Nuevo conteo</Button>}
         />
       ) : (

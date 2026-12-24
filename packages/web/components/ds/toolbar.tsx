@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
+import { LayoutGrid, List, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -40,26 +40,11 @@ export function SearchField({
   );
 }
 
-/** Botón "Filtros" con contador de filtros activos. */
-export function FilterButton({ count = 0, onClick }: { count?: number; onClick: () => void }) {
-  return (
-    <Button type="button" variant="outline" onClick={onClick} className="shrink-0 px-2.5 sm:px-3" aria-label="Filtros">
-      <SlidersHorizontal className="size-3.5" />
-      <span className="hidden sm:inline">Filtros</span>
-      {count > 0 && (
-        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium text-primary-foreground">
-          {count}
-        </span>
-      )}
-    </Button>
-  );
-}
-
 export function ClearFiltersButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button type="button" variant="ghost" onClick={onClick} className="shrink-0">
+    <Button type="button" variant="ghost" onClick={onClick} aria-label="Limpiar filtros" className="shrink-0 px-2.5 sm:px-3.5">
       <X className="size-3.5" />
-      Limpiar
+      <span className="hidden sm:inline">Limpiar</span>
     </Button>
   );
 }

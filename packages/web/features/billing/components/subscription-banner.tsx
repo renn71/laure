@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+// import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAccess } from "@/features/access/hooks/use-access";
@@ -14,7 +14,7 @@ function dueSoon(i: FarmInvoice): boolean {
 
 /**
  * Franja arriba del panel cuando la suscripción necesita atención: prueba por terminar, factura vencida
- * o granja en solo lectura. Al administrador lo lleva a Mi plan; al resto solo le avisa.
+ * o granja en solo lectura. A quien no es administrador le pide que le avise.
  */
 export function SubscriptionBanner() {
   const { user } = useAuth();
@@ -53,11 +53,9 @@ export function SubscriptionBanner() {
       }`}
     >
       <span>{text}</span>
-      {isAdmin ? (
-        <Link href="/configuracion/plan" className="font-medium underline underline-offset-2">Ver Mi plan</Link>
-      ) : (
-        <span className="opacity-80">Avisá al administrador de la granja.</span>
-      )}
+      {/* Mi plan está oculto por ahora (ver lib/settings-tabs.ts):
+      {isAdmin && <Link href="/configuracion/plan" className="font-medium underline underline-offset-2">Ver Mi plan</Link>} */}
+      {!isAdmin && <span className="opacity-80">Avisá al administrador de la granja.</span>}
     </div>
   );
 }

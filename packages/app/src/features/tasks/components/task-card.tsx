@@ -85,7 +85,7 @@ export function TaskCard({
     <View style={[s.card, done && s.done]}>
       <View style={s.head}>
         <View style={s.icon}>
-          <Icon name={done ? 'check' : TASK_TYPE_ICON[task.type]} size={16} color={done ? c.success : c.primary} strokeWidth={2.3} />
+          <Icon name={done ? 'check' : TASK_TYPE_ICON[task.type]} size={16} color={done ? c.success : c.primaryStrong} strokeWidth={2.3} />
         </View>
         <View style={s.body}>
           <Text style={[s.title, done && { textDecorationLine: 'line-through' }]}>{task.title}</Text>

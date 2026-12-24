@@ -14,6 +14,7 @@ module.exports = {
         primary: {
           DEFAULT: 'hsl(var(--primary))',
           foreground: 'hsl(var(--primary-foreground))',
+          strong: 'hsl(var(--primary-strong))',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
@@ -58,6 +59,7 @@ module.exports = {
         'mono-medium': ['Montserrat_600SemiBold'],
         'mono-semibold': ['Montserrat_700Bold'],
         'mono-bold': ['Montserrat_700Bold'],
+        'display': ['SpaceGrotesk_700Bold'],
       },
     },
   },

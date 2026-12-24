@@ -3,7 +3,7 @@
 import { fmtQty } from "@/lib/format";
 import { StockSectionTabs } from "./stock-section-tabs";
 import { LoginRedirect } from "@/components/login-redirect";
-import { Callout, ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, SearchField, StatusBadge, Toolbar, ViewToggle, type Tone, type ViewMode, RowActions } from "@/components/ds";
+import { Callout, ClearFiltersButton, PageHeader, RowActions, SearchField, StatusBadge, type Tone, Toolbar, type ViewMode, ViewToggle } from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
 import { Fragment, useMemo, useState } from "react";
 import {
@@ -15,20 +15,15 @@ import { Archive, Eye, Loader2, PackagePlus, Pencil, Trash2 } from "lucide-react
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
 
 import { fetchMe } from "@/features/auth/lib/fetch-me";
-import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, MOVEMENT_TYPE_LABELS, MOVEMENT_TYPE_STYLES } from "../types";
+import { INVENTORY_CATEGORY_LABELS, MOVEMENT_TYPE_LABELS, MOVEMENT_TYPE_STYLES } from "../types";
 import type { InventoryCategory, InventoryItem } from "../types";
 import { deleteInventoryItem, listInventory, listMovements } from "../lib/api";
 import { AddMovementDialog } from "./add-movement-dialog";
@@ -206,8 +201,6 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
-  const [filterCategories, setFilterCategories] = useState<InventoryCategory[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InventoryItem | null>(null);
@@ -228,9 +221,8 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
       const q = search.toLowerCase();
       rows = rows.filter((i) => i.name.toLowerCase().includes(q) || (i.notes ?? "").toLowerCase().includes(q));
     }
-    if (filterCategories.length > 0) rows = rows.filter((i) => filterCategories.includes(i.category));
     return rows;
-  }, [items, search, filterCategories]);
+  }, [items, search]);
 
   const columns = useMemo<ColumnDef<InventoryItem>[]>(() => [
     {
@@ -285,10 +277,9 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterCategories.length;
-  const hasFilters = !!search.trim() || activeFilterCount > 0;
+  const hasFilters = !!search.trim();
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
-  function clearAll() { setSearch(""); setFilterCategories([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  function clearAll() { setSearch(""); setPagination((p) => ({ ...p, pageIndex: 0 })); }
 
   const sortedRows = table.getRowModel().rows;
 
@@ -314,7 +305,6 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
       <StockSectionTabs category={category}>
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por nombre o notas…" />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
         {hasFilters && <ClearFiltersButton onClick={clearAll} />}
         <div className="flex-1" />
         <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
@@ -383,19 +373,6 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
 
       </StockSectionTabs>
 
-      <FilterDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        onClear={() => { setFilterCategories([]); resetPage(); }}
-      >
-        <FilterGroup
-          title="Categoría"
-          options={INVENTORY_CATEGORIES}
-          selected={filterCategories}
-          onChange={(v) => { setFilterCategories(v); resetPage(); }}
-          renderLabel={(c) => <StatusBadge tone={CATEGORY_TONE[c]}>{INVENTORY_CATEGORY_LABELS[c]}</StatusBadge>}
-        />
-      </FilterDrawer>
 
       {movementTarget && (
         <AddMovementDialog open onOpenChange={(v) => { if (!v) setMovementTarget(null); }} farmId={farmId} item={movementTarget} isAdmin={isAdmin} />

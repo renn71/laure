@@ -153,7 +153,7 @@ export function FarmView3D({
   if (!plan || !interiors) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={c.primary} size="large" />
+        <ActivityIndicator color={c.primaryStrong} size="large" />
         <Text style={{ color: c.textMuted }}>Armando tu granja…</Text>
       </View>
     );
@@ -217,7 +217,7 @@ export function FarmView3D({
           <View style={[styles.place, { backgroundColor: c.surface }]}>
             {item ? (
               <Pressable accessibilityLabel="Volver" hitSlop={6} onPress={back} style={styles.back}>
-                <Icon name="arrow-left" size={18} color={c.primary} strokeWidth={2.5} />
+                <Icon name="arrow-left" size={18} color={c.primaryStrong} strokeWidth={2.5} />
               </Pressable>
             ) : null}
             <Pressable
@@ -283,10 +283,10 @@ export function FarmView3D({
           ) : <View style={{ flex: 1 }} pointerEvents="none" />}
           <View style={[styles.camera, { backgroundColor: c.surface }]}>
             <Pressable accessibilityLabel="Girar la vista" onPress={() => setTurn((n) => n + 1)} style={styles.tool}>
-              <Icon name="rotate-cw" size={16} color={c.primary} strokeWidth={2.4} />
+              <Icon name="rotate-cw" size={16} color={c.primaryStrong} strokeWidth={2.4} />
             </Pressable>
             <Pressable accessibilityLabel="Volver a centrar" onPress={() => setReframe((n) => n + 1)} style={styles.tool}>
-              <Icon name="maximize" size={16} color={c.primary} strokeWidth={2.4} />
+              <Icon name="maximize" size={16} color={c.primaryStrong} strokeWidth={2.4} />
             </Pressable>
           </View>
         </View>
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   tool: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center' },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, padding: 10, borderRadius: Radius.lg, ...lift },
   stripe: { width: 4, alignSelf: 'stretch', borderRadius: 3 },
-  cardTitle: { fontSize: 15, lineHeight: 19, fontFamily: Fonts.black },
+  cardTitle: { fontSize: 15, lineHeight: 19, fontFamily: Fonts.display },
   cardLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   status: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
   statusText: { color: '#0F172A', fontSize: 11, lineHeight: 15, fontFamily: Fonts.semibold },

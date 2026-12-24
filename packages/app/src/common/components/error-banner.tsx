@@ -49,6 +49,6 @@ const styles = StyleSheet.create({
   retryText: {
     fontSize: 11,
     fontFamily: Fonts.semibold,
-    color: C.onPrimary,
+    color: C.onAccent,
   },
 });

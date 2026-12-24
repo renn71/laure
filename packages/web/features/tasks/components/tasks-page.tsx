@@ -3,7 +3,8 @@
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
 import {
-  ClearFiltersButton, ConfirmDialog, FilterButton, FilterDrawer, FilterGroup, FilterSelect, MobileList, PageHeader, RowActions, SearchField, SegmentedFilter, StatGrid, StatTile, StatusBadge, type Tone, Toolbar, usePagedRows,
+  ConfirmDialog, FilterBar, FilterMultiSelect, FilterSelect, MobileList, PageHeader, RowActions, SearchField,
+  StatGrid, StatTile, StatusBadge, type Tone, Toolbar, usePagedRows,
 } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,13 +29,17 @@ import { usersCollectionPath } from "@/features/users/lib/paths";
 import type { FarmMembershipRowDto } from "@/features/auth/types";
 import { shortDate, todayInput, dateInputToIso } from "@/features/finance/lib/format";
 import {
-  completeTask, createTask, deleteTask, fetchTaskSummary, listTasks, taskNeedsTreatment, type TaskTreatment,
+  createTask, deleteTask, fetchTaskSummary, listTasks,
   TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS,
   type FarmTask as Task, type TaskPriority, type TaskStatus, type TaskType,
 } from "../lib/api";
+import { useCompleteTask } from "./use-complete-task";
 
 const TYPES = Object.keys(TASK_TYPE_LABELS) as TaskType[];
 const PRIORITIES = Object.keys(TASK_PRIORITY_LABELS) as TaskPriority[];
+
+// La pantalla abre con lo que falta hacer.
+const DEFAULT_STATUS: TaskStatus = "PENDING";
 
 const PRIORITY_TONE: Record<TaskPriority, Tone> = {
   LOW: "neutral",
@@ -60,12 +65,11 @@ export function TasksPage() {
   const farmId = user?.activeFarmId ?? "";
   const qc = useQueryClient();
 
-  const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("PENDING");
+  const [statusFilter, setStatusFilter] = useState<TaskStatus | "">(DEFAULT_STATUS);
   const [search, setSearch] = useState("");
   const [person, setPerson] = useState("");
   const [types, setTypes] = useState<TaskType[]>([]);
   const [priorities, setPriorities] = useState<TaskPriority[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -78,7 +82,7 @@ export function TasksPage() {
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ["tasks", farmId, statusFilter],
-    queryFn: () => listTasks(farmId, { status: statusFilter === "all" ? undefined : statusFilter }),
+    queryFn: () => listTasks(farmId, { status: statusFilter || undefined }),
     enabled: Boolean(farmId),
   });
 
@@ -106,9 +110,9 @@ export function TasksPage() {
       (priorities.length === 0 || priorities.includes(t.priority)),
   );
   const { pageRows, pager } = usePagedRows(filtered);
-  const drawerCount = types.length + priorities.length;
-  const hasFilters = !!(search.trim() || person || drawerCount);
-  const clearAll = () => { setSearch(""); setPerson(""); setTypes([]); setPriorities([]); };
+  const filterCount = [statusFilter !== DEFAULT_STATUS, person, types.length, priorities.length].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
+  const clearAll = () => { setSearch(""); setStatusFilter(DEFAULT_STATUS); setPerson(""); setTypes([]); setPriorities([]); };
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["tasks"] });
 
@@ -134,23 +138,7 @@ export function TasksPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const [treatTask, setTreatTask] = useState<Task | null>(null);
-  const [treatQty, setTreatQty] = useState("");
-  const completeMutation = useMutation({
-    mutationFn: ({ id, treatment }: { id: string; treatment?: TaskTreatment }) => completeTask(farmId, id, undefined, treatment),
-    onSuccess: (_d, v) => {
-      toast.success(v.treatment ? "Tarea completada y tratamiento registrado" : "Tarea completada");
-      setTreatTask(null);
-      setTreatQty("");
-      invalidate();
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const onCompleteTask = (t: Task) => {
-    if (!taskNeedsTreatment(t)) return completeMutation.mutate({ id: t.id });
-    setTreatQty(t.dose ? String(t.dose) : "");
-    setTreatTask(t);
-  };
+  const { complete: onCompleteTask, dialog: completeDialog } = useCompleteTask(farmId);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteTask(farmId, id),
@@ -176,20 +164,25 @@ export function TasksPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por tarea, lote o arete…" />
-        <SegmentedFilter
-          label="Estado de la tarea"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[...(Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((s) => ({ value: s, label: TASK_STATUS_LABELS[s] })), { value: "all" as const, label: "Todas" }]}
-        />
-        <FilterSelect
-          allLabel="Todo el equipo"
-          value={person}
-          onChange={setPerson}
-          options={[{ value: "me", label: "Mis tareas" }, ...members.filter((m) => m.userId !== user?.id).map((m) => ({ value: m.userId, label: `${m.firstName} ${m.lastName}` }))]}
-        />
-        <FilterButton count={drawerCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterSelect
+            label="Estado"
+            allLabel="Todos"
+            defaultValue={DEFAULT_STATUS}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={(Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((s) => ({ value: s, label: TASK_STATUS_LABELS[s] }))}
+          />
+          <FilterSelect
+            label="Responsable"
+            allLabel="Todos"
+            value={person}
+            onChange={setPerson}
+            options={[{ value: "me", label: "Yo" }, ...members.filter((m) => m.userId !== user?.id).map((m) => ({ value: m.userId, label: `${m.firstName} ${m.lastName}` }))]}
+          />
+          <FilterMultiSelect label="Prioridad" allLabel="Todas" selected={priorities} onChange={setPriorities} options={PRIORITIES} labels={TASK_PRIORITY_LABELS} />
+          <FilterMultiSelect label="Tipo" allLabel="Todos" selected={types} onChange={setTypes} options={TYPES} labels={TASK_TYPE_LABELS} />
+        </FilterBar>
       </Toolbar>
 
       {summary ? (
@@ -277,10 +270,6 @@ export function TasksPage() {
         </>
       )}
 
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setTypes([]); setPriorities([]); }}>
-        <FilterGroup title="Prioridad" options={PRIORITIES} selected={priorities} onChange={setPriorities} renderLabel={(p) => <StatusBadge tone={PRIORITY_TONE[p]}>{TASK_PRIORITY_LABELS[p]}</StatusBadge>} />
-        <FilterGroup title="Tipo" options={TYPES} selected={types} onChange={setTypes} renderLabel={(t) => TASK_TYPE_LABELS[t]} />
-      </FilterDrawer>
 
       {deleteTarget && (
         <ConfirmDialog
@@ -365,34 +354,7 @@ export function TasksPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!treatTask} onOpenChange={(v) => { if (!v) setTreatTask(null); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Registrar vacunación</DialogTitle></DialogHeader>
-          {treatTask && (
-            <div className="space-y-3 text-sm">
-              <p className="text-muted-foreground">
-                {treatTask.inventoryItem?.name} en {treatTask.batch ? `el lote ${treatTask.batch.code}` : `el animal ${treatTask.animal?.earTag}`}.
-                Se descuenta del almacén y queda en el historial sanitario.
-              </p>
-              <div className="space-y-1.5">
-                <Label htmlFor="treat-qty">Cantidad aplicada ({treatTask.inventoryItem?.unit}) *</Label>
-                <Input id="treat-qty" type="number" min="0" step="any" value={treatQty} onChange={(e) => setTreatQty(e.target.value)} />
-              </div>
-            </div>
-          )}
-          <DialogFooter className="gap-2">
-            <Button variant="outline" disabled={completeMutation.isPending} onClick={() => treatTask && completeMutation.mutate({ id: treatTask.id })}>
-              Completar sin registrar
-            </Button>
-            <Button
-              disabled={!(Number(treatQty) > 0) || completeMutation.isPending}
-              onClick={() => treatTask && completeMutation.mutate({ id: treatTask.id, treatment: { quantity: Number(treatQty) } })}
-            >
-              {completeMutation.isPending ? "Guardando…" : "Completar y registrar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {completeDialog}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { matchesSearch } from "@/lib/search";
 import { PageTabs } from "@/components/page-tabs";
-import { PageHeader, RowActions, SearchField, SegmentedFilter, StatGrid, StatTile, StatusBadge, type Tone, Toolbar, usePagedRows } from "@/components/ds";
+import { FilterBar, FilterSelect, PageHeader, RowActions, SearchField, StatGrid, StatTile, StatusBadge, type Tone, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Eye } from "lucide-react";
@@ -45,7 +45,7 @@ export function PayablesPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const [search, setSearch] = useState("");
-  const [due, setDue] = useState<"all" | "overdue" | "current">("all");
+  const [due, setDue] = useState<"overdue" | "current" | "">("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["finance", "payables", farmId],
@@ -53,7 +53,7 @@ export function PayablesPage() {
     enabled: Boolean(farmId),
   });
   const all = data?.rows ?? [];
-  const rows = all.filter((r) => matchesSearch(search, r.supplierName, r.documentRef) && (due === "all" || (due === "overdue" ? r.daysOverdue > 0 : r.daysOverdue <= 0)));
+  const rows = all.filter((r) => matchesSearch(search, r.supplierName, r.documentRef) && (!due || (due === "overdue" ? r.daysOverdue > 0 : r.daysOverdue <= 0)));
   const { pageRows, pager } = usePagedRows(rows);
 
   return (
@@ -74,16 +74,18 @@ export function PayablesPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por proveedor o documento…" />
-        <SegmentedFilter
-          label="Vencimiento"
-          value={due}
-          onChange={setDue}
-          options={[
-            { value: "all", label: "Todas" },
-            { value: "overdue", label: "Vencidas", count: all.filter((r) => r.daysOverdue > 0).length },
-            { value: "current", label: "Al día" },
-          ]}
-        />
+        <FilterBar count={due ? 1 : 0} canClear={!!search.trim() || !!due} onClear={() => { setSearch(""); setDue(""); }}>
+          <FilterSelect
+            label="Vencimiento"
+            allLabel="Todos"
+            value={due}
+            onChange={setDue}
+            options={[
+              { value: "overdue", label: "Vencido", count: all.filter((r) => r.daysOverdue > 0).length },
+              { value: "current", label: "Al día" },
+            ]}
+          />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (
@@ -127,7 +129,7 @@ export function ReceivablesAgingPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const [search, setSearch] = useState("");
-  const [due, setDue] = useState<"all" | "overdue" | "current">("all");
+  const [due, setDue] = useState<"overdue" | "current" | "">("");
   const [statementFor, setStatementFor] = useState<{ id: string; name: string } | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -136,7 +138,7 @@ export function ReceivablesAgingPage() {
     enabled: Boolean(farmId),
   });
   const all = data?.rows ?? [];
-  const rows = all.filter((r) => matchesSearch(search, r.customerName) && (due === "all" || (due === "overdue" ? r.daysOverdue > 0 : r.daysOverdue <= 0)));
+  const rows = all.filter((r) => matchesSearch(search, r.customerName) && (!due || (due === "overdue" ? r.daysOverdue > 0 : r.daysOverdue <= 0)));
   const { pageRows, pager } = usePagedRows(rows);
 
   const statement = useQuery({
@@ -170,16 +172,18 @@ export function ReceivablesAgingPage() {
             content: <>
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por cliente…" />
-        <SegmentedFilter
-          label="Vencimiento"
-          value={due}
-          onChange={setDue}
-          options={[
-            { value: "all", label: "Todas" },
-            { value: "overdue", label: "Vencidas", count: all.filter((r) => r.daysOverdue > 0).length },
-            { value: "current", label: "Al día" },
-          ]}
-        />
+        <FilterBar count={due ? 1 : 0} canClear={!!search.trim() || !!due} onClear={() => { setSearch(""); setDue(""); }}>
+          <FilterSelect
+            label="Vencimiento"
+            allLabel="Todos"
+            value={due}
+            onChange={setDue}
+            options={[
+              { value: "overdue", label: "Vencido", count: all.filter((r) => r.daysOverdue > 0).length },
+              { value: "current", label: "Al día" },
+            ]}
+          />
+        </FilterBar>
       </Toolbar>
       {isLoading ? (
         <LoadingTable />

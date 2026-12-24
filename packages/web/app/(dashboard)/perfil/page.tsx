@@ -24,7 +24,7 @@ export default function PerfilPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-xl font-bold">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted font-brand text-xl font-bold">
               {`${user.firstName?.[0] ?? ""}${user.lastName?.[0] ?? ""}`.toUpperCase() || "?"}
             </div>
             <div>

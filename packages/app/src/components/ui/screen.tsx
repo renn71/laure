@@ -76,7 +76,7 @@ export function Screen({
       keyboardDismissMode="on-drag"
       refreshControl={
         onRefresh ? (
-          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.primary} colors={[c.primary]} />
+          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.primaryStrong} colors={[c.primaryStrong]} />
         ) : undefined
       }>
       {content}

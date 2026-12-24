@@ -45,10 +45,10 @@ export function SidebarUserMenu() {
           >
             {avatar("size-8")}
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[12px] font-medium leading-tight text-sidebar-accent-foreground">
+              <span className="truncate text-[13px] font-medium leading-tight text-sidebar-accent-foreground">
                 {displayName || "Usuario"}
               </span>
-              <span className="truncate text-[10.5px] leading-tight opacity-60">{roles || user?.email || ""}</span>
+              <span className="truncate mt-0.5 text-[11.5px] leading-tight opacity-80">{roles || user?.email || ""}</span>
             </div>
             <ChevronsUpDown className="size-3.5 opacity-40 group-data-[collapsible=icon]:hidden" />
           </SidebarMenuButton>

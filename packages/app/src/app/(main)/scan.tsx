@@ -122,8 +122,8 @@ const styles = StyleSheet.create({
     height: FRAME,
   },
   corner: { position: 'absolute', width: 44, height: 44, borderColor: '#fff' },
-  hint: { marginTop: 28, paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: C.primary, color: '#fff', fontFamily: Fonts.semibold, fontSize: 13, lineHeight: 17 },
-  title: { fontFamily: Fonts.black, fontSize: 20, lineHeight: 26, textAlign: 'center', color: C.text },
+  hint: { marginTop: 28, paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: C.primary, color: C.onPrimary, fontFamily: Fonts.semibold, fontSize: 13, lineHeight: 17 },
+  title: { fontFamily: Fonts.display, fontSize: 20, lineHeight: 26, textAlign: 'center', color: C.text },
   sub: { fontFamily: Fonts.sans, fontSize: 13.5, lineHeight: 19, textAlign: 'center', color: C.textMuted, maxWidth: 300 },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,

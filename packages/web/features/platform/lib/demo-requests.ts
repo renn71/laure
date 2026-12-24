@@ -35,23 +35,6 @@ export type DemoRequest = {
   createdAt: string;
 };
 
-export type DemoRequestPayload = {
-  name: string;
-  email: string;
-  phone: string;
-  farmName: string;
-  city?: string;
-  herdSize?: string;
-  message?: string;
-  website?: string;
-};
-
-
-/** Formulario público de la landing (no requiere sesión). */
-export async function submitDemoRequest(body: DemoRequestPayload): Promise<{ ok: true }> {
-  return json(await apiFetch("/public/demo-requests", { method: "POST", json: body }));
-}
-
 export async function listDemoRequests(): Promise<{ items: DemoRequest[]; counts: Partial<Record<DemoRequestStatus, number>> }> {
   return json(await apiFetch("/admin/demo-requests"));
 }

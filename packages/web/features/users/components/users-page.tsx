@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { LoginRedirect } from "@/components/login-redirect";
-import { Callout, FilterSelect, PageHeader, RowActions, SearchField, SegmentedFilter, StatusBadge, Toolbar } from "@/components/ds";
+import { Callout, FilterBar, FilterSelect, PageHeader, RowActions, SearchField, StatusBadge, Toolbar } from "@/components/ds";
 import type { ColumnDef } from "@tanstack/react-table";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { Loader2, Pencil, Plus, UserCheck, UserX } from "lucide-react";
@@ -135,7 +135,7 @@ export function UsersPage() {
   const [searchText, setSearchText] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [editing, setEditing] = useState<FarmMembershipRowDto | null>(null);
-  const [activeFilter, setActiveFilter] = useState<"all" | "true" | "false">("all");
+  const [activeFilter, setActiveFilter] = useState<"true" | "false" | "">("");
 
   const roleNames = useMemo(() => [...new Set((membersRaw ?? []).flatMap((m) => m.roles.map((r) => r.name)))].sort(), [membersRaw]);
 
@@ -249,13 +249,10 @@ export function UsersPage() {
 
       <Toolbar>
         <SearchField value={searchText} onChange={setSearchText} placeholder="Buscar por nombre o correo…" />
-        <FilterSelect allLabel="Todos los roles" value={roleFilter} onChange={setRoleFilter} options={roleNames.map((r) => ({ value: r, label: r }))} />
-        <SegmentedFilter
-          label="Estado del usuario"
-          value={activeFilter}
-          onChange={setActiveFilter}
-          options={[{ value: "all", label: "Todos" }, { value: "true", label: "Activos" }, { value: "false", label: "Inactivos" }]}
-        />
+        <FilterBar count={[roleFilter, activeFilter].filter(Boolean).length} canClear={!!(searchText.trim() || roleFilter || activeFilter)} onClear={() => { setSearchText(""); setRoleFilter(""); setActiveFilter(""); }}>
+          <FilterSelect label="Rol" allLabel="Todos" value={roleFilter} onChange={setRoleFilter} options={roleNames.map((r) => ({ value: r, label: r }))} />
+          <FilterSelect label="Estado" allLabel="Todos" value={activeFilter} onChange={setActiveFilter} options={[{ value: "true", label: "Activos" }, { value: "false", label: "Inactivos" }]} />
+        </FilterBar>
       </Toolbar>
 
       <Card>

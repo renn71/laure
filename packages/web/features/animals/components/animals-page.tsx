@@ -16,9 +16,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
-  ClearFiltersButton, ConfirmDialog, FilterButton, FilterDrawer, FilterGroup, MobileList,
-  Page, PageHeader, RowActions, SearchField, StatusBadge, Toolbar, ViewToggle,
-  type RowAction, type Tone, type ViewMode,
+  ConfirmDialog, FilterBar, FilterMultiSelect, MobileList, Page, PageHeader, type RowAction, RowActions,
+  SearchField, StatusBadge, type Tone, Toolbar, type ViewMode, ViewToggle,
 } from "@/components/ds";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -276,7 +275,6 @@ export function AnimalsPage() {
   const [filterTypes, setFilterTypes] = useState<AnimalType[]>([]);
   const [filterStatuses, setFilterStatuses] = useState<AnimalStatus[]>([]);
   const [filterStage, setFilterStage] = useState<"GILT"[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
 
   const [editTarget, setEditTarget] = useState<AnimalRow | null>(null);
@@ -393,10 +391,10 @@ export function AnimalsPage() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterTypes.length + filterStatuses.length + filterStage.length;
+  const activeFilterCount = [filterTypes, filterStatuses, filterStage].filter((f) => f.length > 0).length;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
-  function clearAll() { setSearch(""); setFilterTypes([]); setFilterStatuses([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
+  function clearAll() { setSearch(""); setFilterTypes([]); setFilterStatuses([]); setFilterStage([]); setPagination((p) => ({ ...p, pageIndex: 0 })); }
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -421,8 +419,11 @@ export function AnimalsPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por oreja, raza, jaula…" />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterMultiSelect label="Tipo" allLabel="Todos" selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} options={ANIMAL_TYPES} labels={ANIMAL_TYPE_LABELS} />
+          <FilterMultiSelect label="Estado" allLabel="Todos" selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} options={ANIMAL_STATUSES} labels={ANIMAL_STATUS_LABELS} />
+          <FilterMultiSelect label="Etapa" allLabel="Todas" selected={filterStage} onChange={(v) => { setFilterStage(v); resetPage(); }} options={["GILT"]} labels={{ GILT: "Primerizas (sin servicio)" }} />
+        </FilterBar>
         <div className="hidden flex-1 md:block" />
         <ViewToggle value={viewMode} onChange={setViewMode} />
       </Toolbar>
@@ -531,15 +532,6 @@ export function AnimalsPage() {
         />
       )}
 
-      <FilterDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        onClear={() => { setFilterTypes([]); setFilterStatuses([]); setFilterStage([]); resetPage(); }}
-      >
-        <FilterGroup title="Tipo" options={ANIMAL_TYPES} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(t) => ANIMAL_TYPE_LABELS[t]} />
-        <FilterGroup title="Estado" options={ANIMAL_STATUSES} selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} renderLabel={(st) => <StatusLabel status={st} />} />
-        <FilterGroup title="Etapa" options={["GILT"]} selected={filterStage} onChange={(v) => { setFilterStage(v); resetPage(); }} renderLabel={() => "Primerizas (sin servicio)"} />
-      </FilterDrawer>
 
       {/* Dialogs */}
       {motherTarget && <MotherDetailDialog animal={motherTarget} farmId={farmId} onClose={() => setMotherTarget(null)} />}

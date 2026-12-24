@@ -1,6 +1,4 @@
-import { setStatusBarStyle } from 'expo-status-bar';
-import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback } from 'react';
+import { router, type Href } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -46,14 +44,6 @@ export default function HomeScreen() {
   const farm = useFarmData(canMonitor);
   const { offline, pending, failed } = useOfflineStatus();
 
-  // La hora y la batería van en blanco sobre la cabecera azul; el resto de la app es clara.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle('light');
-      return () => setStatusBarStyle('dark');
-    }, []),
-  );
-
   const pendingWeanings = (weanings.data ?? []).filter((w) => w.remainingCount > 0);
   const urgentAlerts = [...alerts.unread].sort(
     (a, b) => ALERT_SEVERITY_ORDER.indexOf(a.severity) - ALERT_SEVERITY_ORDER.indexOf(b.severity),
@@ -92,7 +82,7 @@ export default function HomeScreen() {
     <View style={s.actions}>
       {actions.map((a) => (
         <Pressable key={a.key} accessibilityRole="button" onPress={a.onPress} style={({ pressed }) => [s.action, pressed && { backgroundColor: C.surfaceMuted }]}>
-          <Icon name={a.icon} size={16} color={C.primary} strokeWidth={2.3} />
+          <Icon name={a.icon} size={16} color={C.primaryStrong} strokeWidth={2.3} />
           <Text style={s.actionLabel} numberOfLines={1}>{a.label}</Text>
         </Pressable>
       ))}
@@ -129,16 +119,16 @@ export default function HomeScreen() {
     <View style={{ flex: 1, backgroundColor: C.background }}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: Spacing.five }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" colors={[C.primary]} />}>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.onPrimary} colors={[C.primaryStrong]} />}>
         {/* Azul por encima del contenido al tirar para actualizar (iOS) */}
         <View style={{ position: 'absolute', top: -600, left: 0, right: 0, height: 600, backgroundColor: C.primary }} />
         <View style={[s.hero, { paddingTop: insets.top + 10 }]}>
           <View style={inner}>
             <View style={s.top}>
-              <LogoMark size={26} onDark />
+              <LogoMark size={26} />
               <Pressable accessibilityRole="button" disabled={!canSwitchFarm(user)} onPress={go('/select-farm')} style={s.farm} hitSlop={8}>
                 <Text style={s.farmName} numberOfLines={1}>{farmName ?? 'Sin granja activa'}</Text>
-                {canSwitchFarm(user) ? <Icon name="chevron-down" size={14} color="#fff" /> : null}
+                {canSwitchFarm(user) ? <Icon name="chevron-down" size={14} color={C.onPrimary} /> : null}
               </Pressable>
               {offline || pending || failed.length ? <SyncIndicator /> : null}
             </View>
@@ -160,7 +150,7 @@ export default function HomeScreen() {
         <View style={[inner, s.body]}>
           {canMonitor ? (
             <Pressable accessibilityRole="search" onPress={() => router.push({ pathname: '/monitor', params: { openSearch: '1' } })} style={s.search}>
-              <Icon name="search" size={16} color={C.primary} strokeWidth={2.4} />
+              <Icon name="search" size={16} color={C.primaryStrong} strokeWidth={2.4} />
               <Text style={s.searchText}>Buscar arete o lote</Text>
             </Pressable>
           ) : null}
@@ -196,14 +186,14 @@ const s = StyleSheet.create({
   hero: { backgroundColor: C.primary, paddingBottom: 36, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   farm: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  farmName: { fontFamily: Fonts.semibold, fontSize: 13, lineHeight: 17, color: '#fff', flexShrink: 1 },
-  hello: { ...Type.display, color: '#fff', marginTop: 10 },
+  farmName: { fontFamily: Fonts.semibold, fontSize: 13, lineHeight: 17, color: C.onPrimary, flexShrink: 1 },
+  hello: { ...Type.display, color: C.onPrimary, marginTop: 10 },
   numbers: { flexDirection: 'row', marginTop: 14 },
   number: { flex: 1, paddingRight: 8 },
-  numberLine: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.28)', paddingLeft: 14 },
-  numberValue: { fontFamily: Fonts.black, fontSize: 30, lineHeight: 35, letterSpacing: -1, color: '#fff' },
-  numberLabel: { fontFamily: Fonts.semibold, fontSize: 11.5, lineHeight: 15, color: '#fff' },
-  numberNote: { fontFamily: Fonts.bold, fontSize: 11, lineHeight: 15, color: '#FFD9A0' },
+  numberLine: { borderLeftWidth: 1, borderLeftColor: 'rgba(10,31,61,0.2)', paddingLeft: 14 },
+  numberValue: { fontFamily: Fonts.display, fontSize: 30, lineHeight: 35, letterSpacing: -1, color: C.onPrimary },
+  numberLabel: { fontFamily: Fonts.semibold, fontSize: 11.5, lineHeight: 15, color: C.onPrimary },
+  numberNote: { fontFamily: Fonts.bold, fontSize: 11, lineHeight: 15, color: '#7A3F00' },
   body: { marginTop: -22, gap: Spacing.four },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, paddingHorizontal: 14, borderRadius: Radius.lg, backgroundColor: C.surface, shadowColor: C.shadow, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   searchText: { fontFamily: Fonts.sans, fontSize: 13.5, lineHeight: 18, color: C.textMuted },

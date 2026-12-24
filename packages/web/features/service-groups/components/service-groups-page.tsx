@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarRange } from "lucide-react";
 
-import { Page, PageHeader, SearchField, SegmentedFilter, StatGrid, StatTile, StatusBadge, type Tone, Toolbar } from "@/components/ds";
+import { FilterBar, FilterSelect, Page, PageHeader, SearchField, StatGrid, StatTile, StatusBadge, type Tone, Toolbar } from "@/components/ds";
 import { EmptyState } from "@/components/ui/data-table-helpers";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
@@ -88,8 +88,9 @@ export function ServiceGroupsPage() {
   });
 
   const [search, setSearch] = useState("");
-  const [stage, setStage] = useState<"all" | "gestating" | "lactating">("all");
-  const groups = data.filter((g) => (stage === "all" || g[stage] > 0) && matchesSearch(search, g.code, ...g.mothers.map((m) => m.earTag)));
+  const [stage, setStage] = useState<"gestating" | "lactating" | "">("");
+  const clearAll = () => { setSearch(""); setStage(""); };
+  const groups = data.filter((g) => (!stage || g[stage] > 0) && matchesSearch(search, g.code, ...g.mothers.map((m) => m.earTag)));
 
   const totals = data.reduce(
     (acc, g) => ({ served: acc.served + g.served, gestating: acc.gestating + g.gestating, lactating: acc.lactating + g.lactating }),
@@ -127,15 +128,12 @@ export function ServiceGroupsPage() {
           </StatGrid>
           <Toolbar>
             <SearchField value={search} onChange={setSearch} placeholder="Buscar por grupo o arete…" />
-            <SegmentedFilter
-              label="Etapa del grupo"
-              value={stage}
-              onChange={setStage}
-              options={[{ value: "all", label: "Todos" }, { value: "gestating", label: "Con gestantes" }, { value: "lactating", label: "Con lactantes" }]}
-            />
+            <FilterBar count={stage ? 1 : 0} canClear={!!search.trim() || !!stage} onClear={clearAll}>
+              <FilterSelect label="Etapa" allLabel="Todas" value={stage} onChange={setStage} options={[{ value: "gestating", label: "Con gestantes" }, { value: "lactating", label: "Con lactantes" }]} />
+            </FilterBar>
           </Toolbar>
           {groups.length === 0 ? (
-            <EmptyState icon={CalendarRange} title="Sin resultados" description="" hasFilters onClear={() => { setSearch(""); setStage("all"); }} />
+            <EmptyState icon={CalendarRange} title="Sin resultados" description="" hasFilters onClear={clearAll} />
           ) : (
             <div className="flex flex-col gap-3">
               {groups.map((g) => <GroupCard key={g.id} g={g} />)}

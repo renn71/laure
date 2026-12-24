@@ -22,7 +22,7 @@ const useStyles = makeStyles((c) => ({
   section: { gap: Spacing.two },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 22 },
   sectionTitle: { ...Type.heading, color: c.text },
-  sectionAction: { fontFamily: Fonts.semibold, fontSize: 12.5, color: c.primary },
+  sectionAction: { fontFamily: Fonts.semibold, fontSize: 12.5, color: c.primaryStrong },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

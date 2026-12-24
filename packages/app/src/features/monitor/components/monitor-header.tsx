@@ -54,8 +54,8 @@ const s = StyleSheet.create({
   lift: { shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
   btn: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center' },
   wide: { width: 'auto', paddingHorizontal: 12 },
-  switch: { fontFamily: Fonts.bold, fontSize: 12.5, lineHeight: 17, color: C.primary },
+  switch: { fontFamily: Fonts.bold, fontSize: 12.5, lineHeight: 17, color: C.primaryStrong },
   line: { width: 1, height: 18, backgroundColor: C.border },
   badge: { position: 'absolute', top: 1, right: 1, minWidth: 16, height: 16, borderRadius: 6, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent },
-  badgeText: { fontFamily: Fonts.bold, fontSize: 9.5, lineHeight: 13, color: C.onPrimary },
+  badgeText: { fontFamily: Fonts.bold, fontSize: 9.5, lineHeight: 13, color: C.onAccent },
 });

@@ -133,11 +133,11 @@ export default function SalesScreen() {
 
 const s = StyleSheet.create({
   hero: { backgroundColor: C.primary, borderRadius: Radius.xl, padding: 16, gap: 2 },
-  heroLabel: { fontFamily: Fonts.semibold, fontSize: 12.5, lineHeight: 17, color: '#fff' },
-  heroValue: { fontFamily: Fonts.black, fontSize: 30, lineHeight: 36, letterSpacing: -1, color: '#fff' },
-  heroUnit: { fontFamily: Fonts.bold, fontSize: 15, letterSpacing: 0, color: '#fff' },
+  heroLabel: { fontFamily: Fonts.semibold, fontSize: 12.5, lineHeight: 17, color: C.onPrimary },
+  heroValue: { fontFamily: Fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -1, color: C.onPrimary },
+  heroUnit: { fontFamily: Fonts.display, fontSize: 15, letterSpacing: 0, color: C.onPrimary },
   heroNote: { fontFamily: Fonts.semibold, fontSize: 12.5, lineHeight: 17, color: '#FFD9CF' },
   amount: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text },
-  status: { fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16, color: C.primary },
+  status: { fontFamily: Fonts.semibold, fontSize: 12, lineHeight: 16, color: C.primaryStrong },
   note: { fontFamily: Fonts.sans, fontSize: 12, lineHeight: 17, color: C.textMuted },
 });

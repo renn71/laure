@@ -3,7 +3,7 @@
 import { fold } from "@/lib/search";
 import { Can } from "@/components/can";
 import {
-  ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
+  FilterBar, FilterMultiSelect, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
 } from "@/components/ds";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -141,7 +141,6 @@ export function CustomersPage() {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
   const [filterTypes, setFilterTypes] = useState<CustomerType[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
 
   const { data: customers = [], isLoading } = useQuery({
@@ -234,7 +233,7 @@ export function CustomersPage() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterTypes.length;
+  const activeFilterCount = filterTypes.length > 0 ? 1 : 0;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterTypes([]); resetPage(); }
@@ -255,8 +254,9 @@ export function CustomersPage() {
       {/* Toolbar */}
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por nombre, NIT, contacto…" />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterMultiSelect label="Tipo" allLabel="Todos" selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} options={CUSTOMER_TYPES} labels={CUSTOMER_TYPE_LABELS} />
+        </FilterBar>
         <div className="flex-1" />
         <ViewToggle value={viewMode} onChange={setViewMode} />
       </Toolbar>
@@ -310,9 +310,6 @@ export function CustomersPage() {
       )}
 
       {/* Filter drawer */}
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterTypes([]); resetPage(); }}>
-        <FilterGroup title="Tipo de cliente" options={CUSTOMER_TYPES} selected={filterTypes} onChange={(v) => { setFilterTypes(v); resetPage(); }} renderLabel={(type) => <Badge variant={TYPE_VARIANT[type]}>{CUSTOMER_TYPE_LABELS[type]}</Badge>} />
-      </FilterDrawer>
 
       <CustomerDialog
         open={open}

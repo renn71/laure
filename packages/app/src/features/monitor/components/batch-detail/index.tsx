@@ -63,7 +63,7 @@ export function BatchDetail({
         onClose={onClose}
         title={basic.code}
         subtitle={`Jaula ${pen.code} · fila ${pen.row}, columna ${pen.col}`}
-        badge={<Badge label="Lote activo" bg={C.primarySoft} text={C.primary} />}
+        badge={<Badge label="Lote activo" bg={C.primarySoft} text={C.primaryStrong} />}
       />
 
       {successMsg && <SuccessBanner msg={successMsg} />}

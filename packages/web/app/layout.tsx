@@ -14,6 +14,13 @@ const montserrat = localFont({
   weight: "100 900",
 });
 
+// Títulos y cifras grandes; el texto va en Montserrat.
+const spaceGrotesk = localFont({
+  src: "./fonts/space-grotesk.woff2",
+  variable: "--font-space-grotesk",
+  weight: "300 700",
+});
+
 const geistMono = localFont({
   src: "./fonts/geist-mono.woff2",
   variable: "--font-geist-mono",
@@ -34,7 +41,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${montserrat.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${montserrat.variable} ${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">

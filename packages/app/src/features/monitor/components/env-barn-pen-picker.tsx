@@ -470,7 +470,7 @@ const styles = StyleSheet.create({
   },
   hint: { fontSize: 13, fontFamily: Fonts.sans, color: C.textSubtle, lineHeight: 20 },
   breadcrumb: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  breadcrumbActive: { fontSize: 12, color: C.primary, fontFamily: Fonts.semibold },
+  breadcrumbActive: { fontSize: 12, color: C.primaryStrong, fontFamily: Fonts.semibold },
   breadcrumbSep: { fontSize: 12, color: C.textSubtle },
   emptyText: { fontSize: 13, color: C.textSubtle, fontFamily: Fonts.sans, paddingVertical: Spacing.one },
   list: { maxHeight: 160, borderRadius: 10, borderWidth: 1, borderColor: C.border, marginBottom: Spacing.one },

@@ -103,9 +103,30 @@ async function deleteHandler(req: FastifyRequest<{ Params: IdParams }>, reply: F
   return reply.code(204).send();
 }
 
+/**
+ * Aplicaciones que vienen después de la ventana en la que ya se crean tareas: fechas calculadas con los protocolos
+ * activos, para el calendario. No guarda nada. De un protocolo que se repite solo trae la próxima de cada animal o lote.
+ */
+async function upcomingHandler(req: FastifyRequest<{ Params: FarmParams }>, reply: FastifyReply) {
+  const { farmId } = req.params;
+  if (!(await assertTenant(reply, req.claims!, farmId))) return;
+  const now = new Date();
+  const window = { from: addDays(now, LOOKAHEAD_DAYS), to: addDays(now, UPCOMING_DAYS) };
+  const protocols = await prisma.healthProtocol.findMany({ where: { farmId, isActive: true } });
+  const rows = await Promise.all(
+    protocols.map(async (p) =>
+      (await collectDue(farmId, p, now, window))
+        .filter((d) => d.due > window.from && d.due <= window.to)
+        .map((d) => ({ protocolId: p.id, name: p.name, label: d.label, dueDate: d.due })),
+    ),
+  );
+  return rows.flat().sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime());
+}
+
 export const healthProtocolsModule: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", requireAuth);
   fastify.get("/:farmId/health-protocols", listHandler);
+  fastify.get("/:farmId/health-protocols/upcoming", upcomingHandler);
   fastify.post("/:farmId/health-protocols", createHandler);
   fastify.patch("/:farmId/health-protocols/:id", updateHandler);
   fastify.delete("/:farmId/health-protocols/:id", deleteHandler);
@@ -118,20 +139,28 @@ const DAY_MS = 86400000;
 const LOOKAHEAD_DAYS = 7;
 /** …y mientras no haya pasado más de N días desde ella (después se considera omitida). */
 const LOOKBEHIND_DAYS = 30;
+/** Hasta dónde mira el calendario. */
+const UPCOMING_DAYS = 90;
 
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY_MS);
 
+type Window = { from: Date; to: Date };
 type Due = { due: Date; label: string; suffix: string; animalId?: string; batchId?: string };
 
-/** Primer múltiplo del intervalo, contado desde `from`, que cae dentro de la ventana de generación. */
-function nextRecurring(from: Date, everyDays: number, now: Date): Date | null {
-  const k = Math.max(1, Math.ceil((now.getTime() - from.getTime() - LOOKBEHIND_DAYS * DAY_MS) / (everyDays * DAY_MS)));
+/** Primer múltiplo del intervalo, contado desde `from`, que cae dentro de la ventana. */
+function nextRecurring(from: Date, everyDays: number, window: Window): Date | null {
+  const k = Math.max(1, Math.ceil((window.from.getTime() - from.getTime()) / (everyDays * DAY_MS)));
   const due = addDays(from, k * everyDays);
-  return due.getTime() <= now.getTime() + LOOKAHEAD_DAYS * DAY_MS ? due : null;
+  return due <= window.to ? due : null;
 }
 
-async function collectDue(farmId: string, p: { targetType: HealthTargetType; anchor: HealthAnchor; offsetDays: number }, now: Date): Promise<Due[]> {
+async function collectDue(
+  farmId: string,
+  p: { targetType: HealthTargetType; anchor: HealthAnchor; offsetDays: number },
+  now: Date,
+  window: Window = { from: addDays(now, -LOOKBEHIND_DAYS), to: addDays(now, LOOKAHEAD_DAYS) },
+): Promise<Due[]> {
   const out: Due[] = [];
 
   if (p.targetType === HealthTargetType.BATCH) {
@@ -140,7 +169,7 @@ async function collectDue(farmId: string, p: { targetType: HealthTargetType; anc
       select: { id: true, code: true, entryDate: true },
     });
     for (const b of batches) {
-      const due = p.anchor === HealthAnchor.BATCH_AGE_DAYS ? addDays(b.entryDate, p.offsetDays) : nextRecurring(b.entryDate, p.offsetDays, now);
+      const due = p.anchor === HealthAnchor.BATCH_AGE_DAYS ? addDays(b.entryDate, p.offsetDays) : nextRecurring(b.entryDate, p.offsetDays, window);
       if (due) out.push({ due, label: `lote ${b.code}`, suffix: p.anchor === HealthAnchor.BATCH_AGE_DAYS ? "" : ` [${dayKey(due)}]`, batchId: b.id });
     }
     return out;
@@ -152,7 +181,7 @@ async function collectDue(farmId: string, p: { targetType: HealthTargetType; anc
       select: { id: true, earTag: true, createdAt: true },
     });
     for (const b of boars) {
-      const due = nextRecurring(b.createdAt, p.offsetDays, now);
+      const due = nextRecurring(b.createdAt, p.offsetDays, window);
       if (due) out.push({ due, label: `verraco ${b.earTag}`, suffix: ` [${dayKey(due)}]`, animalId: b.id });
     }
     return out;
@@ -165,7 +194,7 @@ async function collectDue(farmId: string, p: { targetType: HealthTargetType; anc
       select: { id: true, earTag: true, createdAt: true },
     });
     for (const m of mothers) {
-      const due = nextRecurring(m.createdAt, p.offsetDays, now);
+      const due = nextRecurring(m.createdAt, p.offsetDays, window);
       if (due) out.push({ due, label: `madre ${m.earTag}`, suffix: ` [${dayKey(due)}]`, animalId: m.id });
     }
     return out;

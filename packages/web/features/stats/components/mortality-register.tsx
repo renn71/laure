@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 
-import { Panel, SegmentedFilter } from "@/components/ds";
+import { FilterSelect, Panel } from "@/components/ds";
 import { MORTALITY_CAUSE_LABELS, type MortalityCause } from "@/features/animals/lib/api";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -68,9 +68,9 @@ export function MortalityRegister() {
   return (
     <>
       <div className="flex">
-        <SegmentedFilter<Days>
-          label="Periodo" value={days} onChange={setDays}
-          options={[{ value: "30", label: "Últimos 30 días" }, { value: "90", label: "90 días" }, { value: "365", label: "Un año" }]}
+        <FilterSelect
+          label="Período" value={days} onChange={(v) => v && setDays(v)}
+          options={[{ value: "30", label: "Últimos 30 días" }, { value: "90", label: "Últimos 90 días" }, { value: "365", label: "Último año" }]}
         />
       </div>
       {!data || data.totalHeads === 0 ? (

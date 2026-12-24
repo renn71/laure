@@ -22,10 +22,15 @@ export type Palette = {
   text: string;
   textMuted: string;
   textSubtle: string;
+  /** Celeste pastel, solo de fondo: encima va `onPrimary`. */
   primary: string;
   primaryPressed: string;
+  /** Azul para texto, íconos, bordes activos e indicadores. */
+  primaryStrong: string;
   primarySoft: string;
   onPrimary: string;
+  /** Texto sobre coral o rojo. */
+  onAccent: string;
   success: string;
   successSoft: string;
   warning: string;
@@ -59,10 +64,12 @@ const light: Palette = {
   text: '#0A1F3D',
   textMuted: '#4F627B',
   textSubtle: '#72849B',
-  primary: '#0066D6',
-  primaryPressed: '#0052AE',
-  primarySoft: '#E3F0FD',
-  onPrimary: '#FFFFFF',
+  primary: '#A8CFF5',
+  primaryPressed: '#8FBFEE',
+  primaryStrong: '#2A6BB0',
+  primarySoft: '#EAF4FD',
+  onPrimary: '#0A1F3D',
+  onAccent: '#FFFFFF',
   success: '#0B8F55',
   successSoft: '#DDF7EA',
   warning: '#B45F00',
@@ -141,20 +148,20 @@ export const Fonts = {
   semibold: 'Montserrat_600SemiBold',
   bold: 'Montserrat_700Bold',
   /** Títulos y números grandes. */
-  black: 'Montserrat_800ExtraBold',
+  display: 'SpaceGrotesk_700Bold',
 } as const;
 
-/** Escala tipográfica. Montserrat es ancha: con estos tamaños entra más sin perder lectura. */
+/** Escala tipográfica: títulos y cifras en Space Grotesk, texto en Montserrat. Montserrat es ancha: con estos tamaños entra más sin perder lectura. */
 export const Type = {
-  display: { fontSize: 24, lineHeight: 29, fontFamily: Fonts.black, letterSpacing: -0.6 },
-  title: { fontSize: 20, lineHeight: 25, fontFamily: Fonts.black, letterSpacing: -0.4 },
-  heading: { fontSize: 15, lineHeight: 20, fontFamily: Fonts.bold, letterSpacing: -0.2 },
+  display: { fontSize: 24, lineHeight: 29, fontFamily: Fonts.display, letterSpacing: -0.6 },
+  title: { fontSize: 20, lineHeight: 25, fontFamily: Fonts.display, letterSpacing: -0.4 },
+  heading: { fontSize: 15, lineHeight: 20, fontFamily: Fonts.display, letterSpacing: -0.2 },
   body: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.sans },
   bodyStrong: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.semibold },
   label: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.medium },
   caption: { fontSize: 11, lineHeight: 15, fontFamily: Fonts.medium },
   /** Números grandes (pesos, conteos). */
-  metric: { fontSize: 24, lineHeight: 28, fontFamily: Fonts.black, letterSpacing: -0.6 },
+  metric: { fontSize: 24, lineHeight: 28, fontFamily: Fonts.display, letterSpacing: -0.6 },
   code: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.semibold },
 } as const;
 

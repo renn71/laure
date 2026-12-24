@@ -2,7 +2,7 @@
 
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, Toolbar } from "@/components/ds";
+import { DateRangeFilter, FilterBar, FilterSelect, PageHeader, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +20,7 @@ import { MOVEMENT_TYPE_LABELS, type MovementType } from "@/features/inventory/ty
 import { downloadKardexCsv, listKardex } from "../lib/api";
 import { useWarehouses } from "../hooks/use-warehouses";
 import { isTransfer, movementDirection, type KardexMovement } from "../types";
-import { ALL_WAREHOUSES, WarehouseSelect } from "./warehouse-select";
+import { warehouseFilterOptions } from "./warehouse-select";
 import { TransferDialog } from "./transfer-dialog";
 
 const PAGE_SIZE = 50;
@@ -77,7 +77,7 @@ export function KardexPage() {
   const canManage = canMe(me, "warehouse.manage");
   const { warehouses, active } = useWarehouses(farmId);
 
-  const [warehouseId, setWarehouseId] = useState(params.get("almacen") ?? ALL_WAREHOUSES);
+  const [warehouseId, setWarehouseId] = useState(params.get("almacen") ?? "");
   const [itemId, setItemId] = useState(params.get("insumo") ?? "");
   const [type, setType] = useState<MovementType | "">("");
   const [from, setFrom] = useState("");
@@ -86,7 +86,7 @@ export function KardexPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const whFilter = warehouseId === ALL_WAREHOUSES ? undefined : warehouseId;
+  const whFilter = warehouseId || undefined;
   const itemFilter = itemId || undefined;
   const filters = {
     warehouseId: whFilter,
@@ -109,11 +109,11 @@ export function KardexPage() {
     queryFn: () => listInventory(farmId!),
   });
 
-  const hasFilters = !!(whFilter || itemFilter || filters.type || from || to);
+  const filterCount = [whFilter, itemFilter, filters.type, from || to].filter(Boolean).length;
   function setFilter<T>(setter: (v: T) => void) {
     return (v: T) => { setter(v); setPage(1); };
   }
-  function clearAll() { setWarehouseId(ALL_WAREHOUSES); setItemId(""); setType(""); setFrom(""); setTo(""); setPage(1); }
+  function clearAll() { setWarehouseId(""); setItemId(""); setType(""); setFrom(""); setTo(""); setPage(1); }
 
   async function exportCsv() {
     if (!farmId) return;
@@ -149,11 +149,12 @@ export function KardexPage() {
 
       {/* Filtros */}
       <Toolbar>
-        <FilterSelect allLabel="Todos los insumos" value={itemId} onChange={setFilter(setItemId)} options={items.map((i) => ({ value: i.id, label: i.name }))} />
-        <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setFilter(setWarehouseId)} allowAll className="w-auto min-w-40 shrink-0" />
-        <FilterSelect allLabel="Todos los movimientos" value={type} onChange={setFilter(setType)} options={FILTER_TYPES.map((t) => ({ value: t, label: MOVEMENT_TYPE_LABELS[t] }))} />
-        <DateRangeFilter optional from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setPage(1); }} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} onClear={clearAll}>
+          <FilterSelect label="Insumo" allLabel="Todos" value={itemId} onChange={setFilter(setItemId)} options={items.map((i) => ({ value: i.id, label: i.name }))} />
+          <FilterSelect label="Almacén" allLabel="Todos" value={warehouseId} onChange={setFilter(setWarehouseId)} options={warehouseFilterOptions(warehouses, warehouseId)} />
+          <FilterSelect label="Tipo" allLabel="Todos" value={type} onChange={setFilter(setType)} options={FILTER_TYPES.map((t) => ({ value: t, label: MOVEMENT_TYPE_LABELS[t] }))} />
+          <DateRangeFilter optional from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setPage(1); }} />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (
@@ -163,7 +164,7 @@ export function KardexPage() {
           icon={History}
           title="Sin movimientos"
           description="Aquí aparecerán las entradas, salidas, ajustes y transferencias de inventario."
-          hasFilters={hasFilters}
+          hasFilters={filterCount > 0}
           onClear={clearAll}
         />
       ) : (

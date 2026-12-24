@@ -3,7 +3,7 @@
 import { fold } from "@/lib/search";
 import { Can } from "@/components/can";
 import {
-  ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
+  FilterBar, FilterMultiSelect, PageHeader, RowActions, SearchField, Toolbar, type ViewMode, ViewToggle,
 } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
@@ -123,7 +123,6 @@ export function SalesOrdersPage() {
   const [search, setSearch] = useState("");
   const [filterStatuses, setFilterStatuses] = useState<SalesOrderStatus[]>([]);
   const [filterTriggers, setFilterTriggers] = useState<PaymentTrigger[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
 
   const { data: orders = [], isLoading } = useQuery({
@@ -213,7 +212,7 @@ export function SalesOrdersPage() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterStatuses.length + filterTriggers.length;
+  const activeFilterCount = [filterStatuses, filterTriggers].filter((f) => f.length > 0).length;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterStatuses([]); setFilterTriggers([]); resetPage(); }
@@ -234,8 +233,10 @@ export function SalesOrdersPage() {
       {/* Toolbar */}
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por cliente, ambiente…" />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterMultiSelect label="Estado" allLabel="Todos" selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} options={ORDER_STATUSES} labels={ORDER_STATUS_LABELS} />
+          <FilterMultiSelect label="Cobro" allLabel="Todos" selected={filterTriggers} onChange={(v) => { setFilterTriggers(v); resetPage(); }} options={PAYMENT_TRIGGERS} labels={PAYMENT_TRIGGER_LABELS} />
+        </FilterBar>
         <div className="flex-1" />
         <ViewToggle value={viewMode} onChange={setViewMode} />
       </Toolbar>
@@ -282,10 +283,6 @@ export function SalesOrdersPage() {
       )}
 
       {/* Filter drawer */}
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterStatuses([]); setFilterTriggers([]); resetPage(); }}>
-        <FilterGroup title="Estado" options={ORDER_STATUSES} selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} renderLabel={(status) => <Badge variant={STATUS_VARIANT[status]}>{ORDER_STATUS_LABELS[status]}</Badge>} />
-        <FilterGroup title="Forma de pago" options={PAYMENT_TRIGGERS} selected={filterTriggers} onChange={(v) => { setFilterTriggers(v); resetPage(); }} renderLabel={(trigger) => PAYMENT_TRIGGER_LABELS[trigger]} />
-      </FilterDrawer>
 
       <NewOrderWizard open={wizardOpen} onOpenChange={setWizardOpen} farmId={farmId} />
       {detailOrder && <OrderDetailDialog order={detailOrder} farmId={farmId} onClose={() => setDetailOrder(null)} />}

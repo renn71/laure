@@ -1,4 +1,4 @@
-/** Campo de formulario de la landing (login y solicitud de demo). */
+/** Campo de formulario de la landing (login). */
 export function Field({
   id, label, icon: Icon, value, onChange, invalid, trailing, hint, ...input
 }: {
@@ -18,9 +18,9 @@ export function Field({
         {hint && <span className="text-[11px] font-normal text-[#8393A5]">{hint}</span>}
       </span>
       <span
-        className={`group flex h-12 items-center gap-2.5 rounded-xl border bg-white px-3.5 transition-all focus-within:border-[#0066D6] focus-within:shadow-[0_0_0_4px_rgb(0_102_214/0.12)] ${invalid ? "border-[#f0583a]" : "border-[#DDE5ED]"}`}
+        className={`group flex h-12 items-center gap-2.5 rounded-xl border bg-white px-3.5 transition-all focus-within:border-[#2A6BB0] focus-within:shadow-[0_0_0_4px_rgb(42_107_176/0.12)] ${invalid ? "border-[#f0583a]" : "border-[#DDE5ED]"}`}
       >
-        {Icon && <Icon className="size-4 shrink-0 text-[#8393A5] transition-colors group-focus-within:text-[#0066D6]" />}
+        {Icon && <Icon className="size-4 shrink-0 text-[#8393A5] transition-colors group-focus-within:text-[#2A6BB0]" />}
         <input
           id={id}
           value={value}

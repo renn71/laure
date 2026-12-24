@@ -26,8 +26,8 @@ const KPIS = [
 const BARS = [42, 58, 51, 66, 72, 61, 78, 84, 70, 88, 92, 86];
 
 const ROWS = [
-  { lote: "L-08", fase: "Engorde", cerdos: 42, peso: "98.4 kg", estado: "Listo venta", tone: "bg-[#E6F1FD] text-[#0066D6]" },
-  { lote: "L-09", fase: "Recría", cerdos: 38, peso: "31.2 kg", estado: "En curso", tone: "bg-[#EAF3FD] text-[#0B74E5]" },
+  { lote: "L-08", fase: "Engorde", cerdos: 42, peso: "98.4 kg", estado: "Listo venta", tone: "bg-[#EAF4FD] text-[#2A6BB0]" },
+  { lote: "L-09", fase: "Recría", cerdos: 38, peso: "31.2 kg", estado: "En curso", tone: "bg-[#EAF4FD] text-[#2A6BB0]" },
   { lote: "L-10", fase: "Destete", cerdos: 51, peso: "7.8 kg", estado: "Vacuna hoy", tone: "bg-[#fff0ec] text-[#c2513b]" },
 ];
 
@@ -98,7 +98,7 @@ export function WebPreview() {
             <div className="rounded-lg border border-black/5 bg-white p-3">
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-[10px] font-semibold">Producción mensual · lechones destetados</p>
-                <span className="rounded bg-[#E6F1FD] px-1.5 py-0.5 text-[9px] text-[#0066D6]">+12%</span>
+                <span className="rounded bg-[#EAF4FD] px-1.5 py-0.5 text-[9px] text-[#2A6BB0]">+12%</span>
               </div>
               <div className="flex h-24 items-end gap-1.5">
                 {BARS.map((b, i) => (
@@ -119,7 +119,7 @@ export function WebPreview() {
               {[
                 { icon: CalendarHeart, t: "Parto · Madre 07", s: "Hoy · Maternidad J-02", c: "#ff8f7a" },
                 { icon: Syringe, t: "Vacuna Mycoplasma", s: "Mañana · Lote L-10", c: "#f0583a" },
-                { icon: Truck, t: "Despacho pedido #128", s: "Vie · 20 cerdos", c: "#0B74E5" },
+                { icon: Truck, t: "Despacho pedido #128", s: "Vie · 20 cerdos", c: "#2A6BB0" },
               ].map((e) => (
                 <div key={e.t} className="flex items-center gap-2 border-t border-black/5 py-1.5 first:border-0">
                   <span className="grid size-6 place-items-center rounded-md" style={{ background: `${e.c}22`, color: e.c }}>
@@ -174,7 +174,7 @@ export function PhonePreview({ offline = false }: { offline?: boolean }) {
             <LogoMark size={26} tone="dark" />
           </div>
 
-          <div className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[9px] ${offline ? "bg-[#fff3d6] text-[#8a5a00]" : "bg-[#E6F1FD] text-[#0066D6]"}`}>
+          <div className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[9px] ${offline ? "bg-[#fff3d6] text-[#8a5a00]" : "bg-[#EAF4FD] text-[#2A6BB0]"}`}>
             {offline ? <WifiOff className="size-3" /> : <Wifi className="size-3" />}
             {offline ? "Sin señal · 5 registros en cola" : "Sincronizado hace 1 min"}
           </div>
@@ -194,7 +194,7 @@ export function PhonePreview({ offline = false }: { offline?: boolean }) {
             {[
               { icon: CalendarHeart, l: "Parto", c: "#ff8f7a" },
               { icon: Scale, l: "Pesaje", c: "#f0583a" },
-              { icon: Syringe, l: "Sanidad", c: "#0B74E5" },
+              { icon: Syringe, l: "Sanidad", c: "#2A6BB0" },
             ].map((a) => (
               <div key={a.l} className="flex flex-col items-center gap-1 rounded-xl bg-white py-2.5 shadow-sm">
                 <span className="grid size-7 place-items-center rounded-lg" style={{ background: `${a.c}22`, color: a.c }}>

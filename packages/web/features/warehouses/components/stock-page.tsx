@@ -3,7 +3,7 @@
 import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { ClearFiltersButton, FilterSelect, PageHeader, RowActions, SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
+import { FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, Eye, Package, PackagePlus } from "lucide-react";
@@ -22,7 +22,7 @@ import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, type InventoryCategory
 import { useInventoryContext, useWarehouses } from "../hooks/use-warehouses";
 import { getValuation } from "../lib/api";
 import { bob } from "../types";
-import { ALL_WAREHOUSES, WarehouseSelect } from "./warehouse-select";
+import { warehouseFilterOptions } from "./warehouse-select";
 import { TransferDialog } from "./transfer-dialog";
 
 
@@ -63,14 +63,14 @@ export function StockPage() {
     queryFn: () => getValuation(farmId!),
   });
 
-  const [warehouseId, setWarehouseId] = useState(ALL_WAREHOUSES);
+  const [warehouseId, setWarehouseId] = useState("");
   const [category, setCategory] = useState<InventoryCategory | "">("");
   const [search, setSearch] = useState("");
   const [onlyAlerts, setOnlyAlerts] = useState(false);
   const [movementItem, setMovementItem] = useState<InventoryItem | null>(null);
   const [transfer, setTransfer] = useState<{ from?: string; itemId?: string } | null>(null);
 
-  const whFilter = warehouseId === ALL_WAREHOUSES ? undefined : warehouseId;
+  const whFilter = warehouseId || undefined;
 
   const { data: items = [], isLoading } = useQuery({
     enabled: !!farmId,
@@ -101,8 +101,9 @@ export function StockPage() {
     [items],
   );
 
-  const hasFilters = !!(whFilter || category || search.trim() || onlyAlerts);
-  function clearAll() { setWarehouseId(ALL_WAREHOUSES); setCategory(""); setSearch(""); setOnlyAlerts(false); }
+  const filterCount = [whFilter, category, onlyAlerts].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
+  function clearAll() { setWarehouseId(""); setCategory(""); setSearch(""); setOnlyAlerts(false); }
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -173,15 +174,17 @@ export function StockPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar insumo…" />
-        {multi && <WarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} allowAll className="w-auto min-w-40 shrink-0" />}
-        <FilterSelect allLabel="Todas las categorías" value={category} onChange={setCategory} options={INVENTORY_CATEGORIES.map((c) => ({ value: c, label: INVENTORY_CATEGORY_LABELS[c] }))} />
-        <SegmentedFilter
-          label="Nivel de stock"
-          value={onlyAlerts ? "low" : "all"}
-          onChange={(v) => setOnlyAlerts(v === "low")}
-          options={[{ value: "all", label: "Todo" }, { value: "low", label: "Por reponer", count: alertCount }]}
-        />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          {multi && <FilterSelect label="Almacén" allLabel="Todos" value={warehouseId} onChange={setWarehouseId} options={warehouseFilterOptions(warehouses, warehouseId)} />}
+          <FilterSelect label="Categoría" allLabel="Todas" value={category} onChange={setCategory} options={INVENTORY_CATEGORIES.map((c) => ({ value: c, label: INVENTORY_CATEGORY_LABELS[c] }))} />
+          <FilterSelect
+            label="Stock"
+            allLabel="Todos"
+            value={onlyAlerts ? "low" : ""}
+            onChange={(v) => setOnlyAlerts(v === "low")}
+            options={[{ value: "low", label: "Por reponer", count: alertCount }]}
+          />
+        </FilterBar>
       </Toolbar>
 
       {isLoading ? (

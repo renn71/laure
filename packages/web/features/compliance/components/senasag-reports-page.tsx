@@ -66,7 +66,7 @@ export function SenasagReportsPage() {
               {ROWS.map(([k, label]) => (
                 <div key={k} className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">{label}</p>
-                  <p className="text-xl font-semibold tabular-nums">{data[k]}</p>
+                  <p className="font-brand text-xl font-semibold tabular-nums">{data[k]}</p>
                 </div>
               ))}
             </div>

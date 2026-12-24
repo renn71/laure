@@ -52,13 +52,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 48,
-    fontFamily: Fonts.bold,
+    fontFamily: Fonts.display,
     lineHeight: 52,
   },
   subtitle: {
     fontSize: 32,
     lineHeight: 44,
-    fontFamily: Fonts.semibold,
+    fontFamily: Fonts.display,
   },
   link: {
     lineHeight: 30,
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     lineHeight: 30,
     fontSize: 14,
     fontFamily: Fonts.sans,
-    color: C.primary,
+    color: C.primaryStrong,
   },
   code: {
     fontFamily: Fonts.medium,

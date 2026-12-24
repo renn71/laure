@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { fold } from "@/lib/search";
-import { ClearFiltersButton, FilterButton, FilterDrawer, FilterGroup, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
+import { FilterBar, FilterMultiSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
 import { useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
@@ -51,7 +51,6 @@ export function ReceivablesPage() {
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [search, setSearch] = useState("");
   const [filterStatuses, setFilterStatuses] = useState<PaymentInstallmentStatus[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const { data: rows = [], isLoading } = useQuery<ReceivableRow[]>({
     queryKey: ["sales-receivables", farmId],
@@ -128,7 +127,7 @@ export function ReceivablesPage() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const activeFilterCount = filterStatuses.length;
+  const activeFilterCount = filterStatuses.length > 0 ? 1 : 0;
   const hasFilters = !!search.trim() || activeFilterCount > 0;
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   function clearAll() { setSearch(""); setFilterStatuses([]); resetPage(); }
@@ -146,8 +145,9 @@ export function ReceivablesPage() {
       {/* Toolbar */}
       <Toolbar>
         <SearchField value={search} onChange={(v) => { setSearch(v); resetPage(); }} placeholder="Buscar por cliente…" />
-        <FilterButton count={activeFilterCount} onClick={() => setDrawerOpen(true)} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={activeFilterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterMultiSelect label="Estado" allLabel="Todos" selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} options={INSTALLMENT_STATUSES} labels={INSTALLMENT_STATUS_LABELS} />
+        </FilterBar>
       </Toolbar>
 
       {/* Content */}
@@ -187,9 +187,6 @@ export function ReceivablesPage() {
       )}
 
       {/* Filter drawer */}
-      <FilterDrawer open={drawerOpen} onOpenChange={setDrawerOpen} onClear={() => { setFilterStatuses([]); resetPage(); }}>
-        <FilterGroup title="Estado" options={INSTALLMENT_STATUSES} selected={filterStatuses} onChange={(v) => { setFilterStatuses(v); resetPage(); }} renderLabel={(status) => <Badge variant={STATUS_VARIANT[status]}>{INSTALLMENT_STATUS_LABELS[status]}</Badge>} />
-      </FilterDrawer>
 
       {payTarget && (
         <PaymentDialog

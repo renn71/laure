@@ -7,7 +7,8 @@ import { LogOut, MailCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  ClearFiltersButton, DateRangeFilter, FilterSelect, inDateRange, RowActions, SearchField, SegmentedFilter, StatusBadge, Toolbar, usePagedRows,
+  DateRangeFilter, FilterBar, FilterSelect, inDateRange, RowActions, SearchField, StatusBadge, Toolbar,
+  usePagedRows,
 } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,16 +30,17 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
   const [v, setV] = useState(EMPTY_VISITOR);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [where, setWhere] = useState<"all" | "inside">("all");
+  const [where, setWhere] = useState<"inside" | "">("");
   const [range, setRange] = useState({ from: "", to: "" });
   const refresh = () => qc.invalidateQueries({ queryKey: ["visitors", farmId] });
   const { data = [] } = useQuery({ queryKey: ["visitors", farmId], queryFn: () => listVisitors(farmId), enabled: !!farmId });
   const rows = data.filter(
-    (x) => matchesSearch(search, x.visitorName, x.company, x.purpose, x.vehiclePlate) && (where === "all" || !x.exitedAt) && inDateRange(x.enteredAt, range.from, range.to),
+    (x) => matchesSearch(search, x.visitorName, x.company, x.purpose, x.vehiclePlate) && (!where || !x.exitedAt) && inDateRange(x.enteredAt, range.from, range.to),
   );
   const { pageRows, pager } = usePagedRows(rows);
-  const hasFilters = !!(search.trim() || range.from || range.to || where !== "all");
-  const clearAll = () => { setSearch(""); setWhere("all"); setRange({ from: "", to: "" }); };
+  const filterCount = [where, range.from || range.to].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
+  const clearAll = () => { setSearch(""); setWhere(""); setRange({ from: "", to: "" }); };
 
   const add = useMutation({
     mutationFn: () => createVisitor(farmId, { ...v, lastPigContact: v.lastPigContact ? new Date(v.lastPigContact).toISOString() : null }),
@@ -64,14 +66,16 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
     <div className="space-y-4">
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por nombre, empresa o placa…" />
-        <SegmentedFilter
-          label="Visitas"
-          value={where}
-          onChange={setWhere}
-          options={[{ value: "all", label: "Todas" }, { value: "inside", label: "Dentro ahora", count: data.filter((x) => !x.exitedAt).length }]}
-        />
-        <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterSelect
+            label="Estado"
+            allLabel="Todas"
+            value={where}
+            onChange={setWhere}
+            options={[{ value: "inside", label: "Dentro ahora", count: data.filter((x) => !x.exitedAt).length }]}
+          />
+          <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
+        </FilterBar>
         {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}>Registrar ingreso</Button>}
       </Toolbar>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -158,7 +162,8 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
     (x) => matchesSearch(search, x.area, x.method, x.description, x.responsible) && (!type || x.type === type) && inDateRange(x.occurredAt, range.from, range.to),
   );
   const { pageRows, pager } = usePagedRows(rows);
-  const hasFilters = !!(search.trim() || type || range.from || range.to);
+  const filterCount = [type, range.from || range.to].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
   const clearAll = () => { setSearch(""); setType(""); setRange({ from: "", to: "" }); };
   const onError = (e: Error) => toast.error(e.message);
   const add = useMutation({
@@ -185,9 +190,10 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
     <div className="space-y-4">
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por zona, producto o detalle…" />
-        <FilterSelect allLabel="Todas las actividades" value={type} onChange={setType} options={(Object.keys(LOG_TYPES) as LogType[]).map((t) => ({ value: t, label: LOG_TYPES[t] }))} />
-        <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <FilterSelect label="Actividad" allLabel="Todas" value={type} onChange={setType} options={(Object.keys(LOG_TYPES) as LogType[]).map((t) => ({ value: t, label: LOG_TYPES[t] }))} />
+          <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
+        </FilterBar>
         {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}>Registrar actividad</Button>}
       </Toolbar>
       <Dialog open={open} onOpenChange={setOpen}>

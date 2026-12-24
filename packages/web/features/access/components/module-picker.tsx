@@ -61,7 +61,7 @@ export function ModulePicker({
                   key={m.key}
                   className={cn(
                     "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
-                    on ? "border-primary/40 bg-primary/5" : "hover:bg-muted/50",
+                    on ? "border-primary-strong/40 bg-primary/20" : "hover:bg-muted/50",
                     (m.core || disabled) && "cursor-default",
                   )}
                 >

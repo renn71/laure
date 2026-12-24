@@ -171,7 +171,7 @@ function WeightsTab({ farmId, animalId }: { farmId: string; animalId: string }) 
               )}
             </div>
             <div className="text-right shrink-0">
-              <p className="text-xl font-bold leading-none">
+              <p className="font-brand text-xl font-bold leading-none">
                 {w.weight} <span className="text-sm font-normal text-muted-foreground">kg</span>
               </p>
               {delta !== null && (
@@ -351,7 +351,7 @@ function FoodTab({ farmId, penId }: { farmId: string; penId: string | null }) {
               </div>
             </div>
             <div className="shrink-0 text-right">
-              <p className="text-xl font-bold leading-none">
+              <p className="font-brand text-xl font-bold leading-none">
                 {fmtQty(c.quantityKg)} <span className="text-sm font-normal text-muted-foreground">kg</span>
               </p>
             </div>
@@ -511,8 +511,8 @@ export function MotherDetailDialog({
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <DialogHeader className="px-3 pt-2.5 pb-2 border-b shrink-0 space-y-0">
           <div className="flex items-start gap-3">
-            <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <Baby className="size-4 text-primary" />
+            <div className="size-8 rounded-full bg-primary/30 flex items-center justify-center shrink-0">
+              <Baby className="size-4 text-primary-strong" />
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle className="flex flex-wrap items-center gap-2 text-base leading-tight">
@@ -557,7 +557,7 @@ export function MotherDetailDialog({
                   key={value}
                   value={value}
                   className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-none border-b-2 border-transparent
-                    data-[state=active]:border-primary data-[state=active]:bg-transparent
+                    data-[state=active]:border-primary-strong data-[state=active]:bg-transparent
                     data-[state=active]:shadow-none data-[state=active]:font-semibold
                     whitespace-nowrap text-muted-foreground data-[state=active]:text-foreground"
                 >

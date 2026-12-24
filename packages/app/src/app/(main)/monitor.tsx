@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { ErrorBanner } from '@/common/components/error-banner';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
-import { C, SHEET_LAYER, Spacing, Type } from '@/common/constants/theme';
+import { C, Fonts, SHEET_LAYER, Spacing, Type } from '@/common/constants/theme';
 import { canPerform, useActiveRole, useAuth } from '@/features/auth';
 import { FarmView3D } from '@/features/farm3d/farm-view';
 import { useFarmData, type PenOwner } from '@/features/farm3d/use-farm-data';
@@ -426,7 +426,7 @@ function MonitorScreenInner() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[C.primary]} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[C.primaryStrong]} />
         }
         showsVerticalScrollIndicator={false}>
 
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   sectionLabel: { ...Type.heading, color: C.text },
-  link: { ...Type.heading, fontSize: 12.5, color: C.primary, paddingVertical: 8, paddingLeft: 16 },
+  link: { ...Type.heading, fontFamily: Fonts.bold, fontSize: 12.5, color: C.primaryStrong, paddingVertical: 8, paddingLeft: 16 },
 
   barnHeader: {
     flexDirection: 'row',

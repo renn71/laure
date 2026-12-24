@@ -17,10 +17,10 @@ const textVariants = cva(
     variants: {
       variant: {
         default: '',
-        h1: 'font-sans-bold text-3xl leading-9 tracking-tight',
-        h2: 'font-sans-bold text-2xl leading-8 tracking-tight',
-        h3: 'font-sans-semibold text-xl leading-7',
-        h4: 'font-sans-semibold text-lg leading-6',
+        h1: 'font-display text-3xl leading-9 tracking-tight',
+        h2: 'font-display text-2xl leading-8 tracking-tight',
+        h3: 'font-display text-xl leading-7',
+        h4: 'font-display text-lg leading-6',
         p: 'mt-3 leading-7',
         blockquote: 'border-border mt-4 border-l-2 pl-3 italic',
         code: 'bg-muted relative rounded px-[0.3rem] py-[0.2rem] font-mono-medium text-sm',

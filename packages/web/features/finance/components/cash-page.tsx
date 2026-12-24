@@ -2,7 +2,7 @@
 
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
-import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, SearchField, StatGrid, StatTile, Toolbar, usePagedRows } from "@/components/ds";
+import { DateRangeFilter, FilterBar, FilterSelect, PageHeader, SearchField, StatGrid, StatTile, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Download, Landmark, Plus, SlidersHorizontal, Wallet } from "lucide-react";
@@ -134,7 +134,8 @@ export function CashPage() {
 
   const filtered = movements.filter((m) => matchesSearch(search, m.concept, CASH_SOURCE_LABELS[m.source]) && (!directionFilter || m.direction === directionFilter));
   const { pageRows, pager } = usePagedRows(filtered);
-  const hasFilters = !!(search.trim() || accountFilter || directionFilter);
+  const filterCount = [accountFilter, directionFilter].filter(Boolean).length;
+  const hasFilters = !!search.trim() || filterCount > 0;
   const clearAll = () => { setSearch(""); setAccountFilter(""); setDirectionFilter(""); };
 
   const totalBalance = accounts.filter((a) => a.isActive).reduce((acc, a) => acc + a.balanceBob, 0);
@@ -189,10 +190,11 @@ export function CashPage() {
 
       <Toolbar>
         <SearchField value={search} onChange={setSearch} placeholder="Buscar por concepto…" />
-        <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
-        <FilterSelect allLabel="Todas las cuentas" value={accountFilter} onChange={setAccountFilter} options={accounts.map((a) => ({ value: a.id, label: a.name }))} />
-        <FilterSelect allLabel="Ingresos y egresos" value={directionFilter} onChange={setDirectionFilter} options={[{ value: "IN", label: "Ingresos" }, { value: "OUT", label: "Egresos" }]} />
-        {hasFilters && <ClearFiltersButton onClick={clearAll} />}
+        <FilterBar count={filterCount} canClear={hasFilters} onClear={clearAll}>
+          <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+          <FilterSelect label="Cuenta" allLabel="Todas" value={accountFilter} onChange={setAccountFilter} options={accounts.map((a) => ({ value: a.id, label: a.name }))} />
+          <FilterSelect label="Tipo" allLabel="Todos" value={directionFilter} onChange={setDirectionFilter} options={[{ value: "IN", label: "Ingresos" }, { value: "OUT", label: "Egresos" }]} />
+        </FilterBar>
         <Button
           variant="outline"
           className="sm:ml-auto"

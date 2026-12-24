@@ -1,6 +1,6 @@
 "use client";
 
-import { SearchField, SegmentedFilter, Toolbar } from "@/components/ds";
+import { FilterBar, FilterSelect, SearchField, Toolbar } from "@/components/ds";
 import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
@@ -23,7 +23,7 @@ import { applyCount, cancelCount, getCount, saveCountLines } from "../lib/api";
 import { COUNT_STATUS_LABELS } from "../types";
 import { COUNT_STATUS_STYLE } from "./counts-page";
 
-type Filter = "all" | "pending" | "diff";
+type Filter = "pending" | "diff" | "";
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 export function CountDetailPage({ id }: { id: string }) {
@@ -42,7 +42,7 @@ export function CountDetailPage({ id }: { id: string }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const dirty = Object.keys(edits).length > 0;
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("");
   const [confirm, setConfirm] = useState<"apply" | "cancel" | null>(null);
 
   const draft = useMemo(() => {
@@ -62,7 +62,7 @@ export function CountDetailPage({ id }: { id: string }) {
         return { ...l, raw, counted, diff };
       })
       .filter((r) => matchesSearch(search, r.item.name))
-      .filter((r) => filter === "all" || (filter === "pending" ? r.counted == null : r.diff != null && r.diff !== 0));
+      .filter((r) => !filter || (filter === "pending" ? r.counted == null : r.diff != null && r.diff !== 0));
   }, [count, draft, search, filter]);
 
   const totals = useMemo(() => {
@@ -178,12 +178,9 @@ export function CountDetailPage({ id }: { id: string }) {
 
           <Toolbar>
             <SearchField value={search} onChange={setSearch} placeholder="Buscar insumo…" />
-            <SegmentedFilter
-              label="Avance del conteo"
-              value={filter}
-              onChange={setFilter}
-              options={[{ value: "all", label: "Todos" }, { value: "pending", label: "Pendientes" }, { value: "diff", label: "Con diferencia", count: totals.diffs }]}
-            />
+            <FilterBar count={filter ? 1 : 0} canClear={!!search.trim() || !!filter} onClear={() => { setSearch(""); setFilter(""); }}>
+              <FilterSelect label="Avance" allLabel="Todos" value={filter} onChange={setFilter} options={[{ value: "pending", label: "Pendientes" }, { value: "diff", label: "Con diferencia", count: totals.diffs }]} />
+            </FilterBar>
           </Toolbar>
 
           {/* Móvil */}

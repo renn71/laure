@@ -228,7 +228,7 @@ export function NumberField({
                 tick();
                 set(sg.value);
               }}>
-              <Text style={[s.quickText, { color: c.primary }]}>{sg.label}</Text>
+              <Text style={[s.quickText, { color: c.primaryStrong }]}>{sg.label}</Text>
             </Pressable>
           ))}
           {quick?.map((q) => (

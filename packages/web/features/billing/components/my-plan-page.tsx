@@ -38,7 +38,7 @@ function UsageRow({ label, used, limit }: { label: string; used: number; limit: 
       </div>
       {limit ? (
         <div className="h-1.5 rounded-full bg-muted">
-          <div className={`h-1.5 rounded-full ${used > limit ? "bg-destructive" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+          <div className={`h-1.5 rounded-full ${used > limit ? "bg-destructive" : "bg-primary-strong"}`} style={{ width: `${pct}%` }} />
         </div>
       ) : null}
     </div>

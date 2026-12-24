@@ -112,7 +112,7 @@ const s = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: C.primary,
+    backgroundColor: C.primaryStrong,
     marginTop: 6,
   },
   listText: {

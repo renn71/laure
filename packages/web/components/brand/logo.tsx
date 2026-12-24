@@ -59,7 +59,7 @@ export function LogoMark({
 /** Logotipo "desa". */
 export function Wordmark({ size = 24, tone = "auto", className }: { size?: number; tone?: Tone; className?: string }) {
   return (
-    <span className={cn("font-sans font-bold leading-none tracking-[-0.045em]", INK[tone], className)} style={{ fontSize: size }}>
+    <span className={cn("font-brand font-bold leading-none tracking-[-0.045em]", INK[tone], className)} style={{ fontSize: size }}>
       desa
     </span>
   );

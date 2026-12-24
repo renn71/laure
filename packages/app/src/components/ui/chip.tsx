@@ -59,7 +59,7 @@ const useStyles = makeStyles((c) => ({
     elevation: 1,
   },
   segmentText: { fontFamily: Fonts.semibold, fontSize: 12.5, color: c.textMuted },
-  segmentTextActive: { color: c.primary, fontFamily: Fonts.bold },
+  segmentTextActive: { color: c.primaryStrong, fontFamily: Fonts.bold },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -111,7 +111,7 @@ export function Chip({
         s.chip,
         {
           backgroundColor: selected ? c.primary : pressed ? c.surfacePressed : c.surface,
-          borderColor: selected ? c.primary : c.border,
+          borderColor: selected ? c.primaryStrong : c.border,
           opacity: disabled ? 0.45 : 1,
         },
       ]}>
@@ -121,7 +121,7 @@ export function Chip({
         {label}
       </Text>
       {count != null ? (
-        <View style={[s.count, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : c.surfaceMuted }]}>
+        <View style={[s.count, { backgroundColor: selected ? 'rgba(255,255,255,0.55)' : c.surfaceMuted }]}>
           <Text style={[s.countText, { color: fg }]}>{count}</Text>
         </View>
       ) : null}
@@ -205,7 +205,7 @@ export function SegmentedControl<T extends string>({
               onChange(o.value);
             }}
             style={[s.segmentItem, active && s.segmentActive]}>
-            {o.icon ? <Icon name={o.icon} size={14} color={active ? c.primary : c.textMuted} /> : null}
+            {o.icon ? <Icon name={o.icon} size={14} color={active ? c.primaryStrong : c.textMuted} /> : null}
             <Text style={[s.segmentText, active && s.segmentTextActive]} numberOfLines={1}>
               {o.label}
             </Text>

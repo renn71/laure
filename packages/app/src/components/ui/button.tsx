@@ -67,8 +67,8 @@ function Button({
     outline: { bg: c.surface, pressed: c.surfaceMuted, fg: c.text, border: c.borderStrong },
     ghost: { bg: 'transparent', pressed: c.surfaceMuted, fg: c.text },
     destructive: { bg: c.danger, pressed: c.danger, fg: C.surface },
-    soft: { bg: c.primarySoft, pressed: c.surfacePressed, fg: c.primary },
-    link: { bg: 'transparent', pressed: 'transparent', fg: c.primary },
+    soft: { bg: c.primarySoft, pressed: c.surfacePressed, fg: c.primaryStrong },
+    link: { bg: 'transparent', pressed: 'transparent', fg: c.primaryStrong },
   };
   const p = palette[v];
   const isDisabled = disabled || loading;
@@ -78,7 +78,7 @@ function Button({
     v === 'default' || v === 'destructive'
       ? 'text-primary-foreground font-sans-semibold text-base'
       : v === 'soft' || v === 'link'
-        ? 'text-primary font-sans-semibold text-base'
+        ? 'text-primary-strong font-sans-semibold text-base'
         : 'text-foreground font-sans-semibold text-base';
 
   return (

@@ -10,7 +10,6 @@ import {
 
 import { Logo, LogoMark } from "@/components/brand/logo";
 
-import { DemoDialog } from "./landing/demo-dialog";
 import { Farm3D } from "./landing/farm-3d";
 import { useCountUp, useInView, useScrollProgress } from "./landing/hooks";
 import { LoginDialog } from "./landing/login-dialog";
@@ -20,7 +19,10 @@ import "./landing/landing.css";
 /* ─── Contenido ─────────────────────────────────────────────── */
 
 const SALES_WHATSAPP = "59167749450";
-const WHATSAPP_URL = `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más sobre Desa para mi granja.")}`;
+const whatsapp = (text: string) => `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(text)}`;
+const WHATSAPP_URL = whatsapp("Hola, quiero saber más sobre Desa para mi granja.");
+/** Los botones de demo abren WhatsApp directo, con el pedido ya escrito. */
+const DEMO_URL = whatsapp("Hola, quiero solicitar una demo de Desa para mi granja.");
 
 const ROTATING = ["bajo control.", "en tu celular.", "sin cuadernos.", "al día."];
 
@@ -48,7 +50,7 @@ const LEVELS = [
 ];
 
 const DEMO_STEPS = [
-  { icon: CalendarCheck, title: "Pides tu demo", desc: "Completas el formulario en un minuto. Te escribimos para coordinar día y hora." },
+  { icon: CalendarCheck, title: "Pides tu demo", desc: "Nos escribes por WhatsApp y coordinamos día y hora." },
   { icon: Video, title: "Te lo mostramos", desc: "Recorremos el sistema con el flujo de tu granja: tus galpones, tus fases, tus ventas." },
   { icon: Rocket, title: "Empiezas a usarlo", desc: "Configuramos tu granja y tu equipo arranca con la app en el galpón." },
 ];
@@ -111,7 +113,7 @@ function Eyebrow({ children, light = false }: { children: ReactNode; light?: boo
   return (
     <p
       className={`mb-5 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium ${
-        light ? "bg-white/15 text-white" : "bg-[#DCEBFB] text-[#0066D6]"
+        light ? "bg-white/45 text-[#0A1F3D]" : "bg-[#EAF4FD] text-[#2A6BB0]"
       }`}
     >
       {children}
@@ -119,15 +121,17 @@ function Eyebrow({ children, light = false }: { children: ReactNode; light?: boo
   );
 }
 
-function DemoButton({ onClick, className = "", children = "Solicitar demo" }: { onClick: () => void; className?: string; children?: ReactNode }) {
+function DemoButton({ className = "", children = "Solicitar demo" }: { className?: string; children?: ReactNode }) {
   return (
-    <button
-      onClick={onClick}
-      className={`lp-shine group inline-flex items-center justify-center gap-2 rounded-xl bg-[#0066D6] font-semibold text-white transition-all hover:bg-[#004A9C] hover:shadow-[0_16px_36px_-14px_rgb(0_102_214/0.7)] active:scale-[0.98] ${className}`}
+    <a
+      href={DEMO_URL}
+      target="_blank"
+      rel="noreferrer"
+      className={`lp-shine group inline-flex items-center justify-center gap-2 rounded-xl bg-[#A8CFF5] font-semibold text-[#0A1F3D] transition-all hover:bg-[#8FBFEE] hover:shadow-[0_16px_36px_-14px_rgb(42_107_176/0.7)] active:scale-[0.98] ${className}`}
     >
       {children}
       <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-1" />
-    </button>
+    </a>
   );
 }
 
@@ -141,7 +145,7 @@ function Rotator() {
   return (
     <span className="lp-rotator">
       {ROTATING.map((w, k) => (
-        <span key={w} data-state={k === i ? "in" : k === prev ? "out" : "idle"} className="whitespace-nowrap pr-2 text-[#0B74E5]">
+        <span key={w} data-state={k === i ? "in" : k === prev ? "out" : "idle"} className="whitespace-nowrap pr-2 text-[#2A6BB0]">
           {w}
         </span>
       ))}
@@ -182,7 +186,7 @@ function BentoCard({ className = "", children, delay = 0 }: { className?: string
 function CardHead({ icon: Icon, title, desc }: { icon: React.ComponentType<{ className?: string }>; title: string; desc: string }) {
   return (
     <div>
-      <span className="mb-4 grid size-11 place-items-center rounded-2xl bg-[#DCEBFB] text-[#0066D6] transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110">
+      <span className="mb-4 grid size-11 place-items-center rounded-2xl bg-[#EAF4FD] text-[#2A6BB0] transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110">
         <Icon className="size-5" />
       </span>
       <h3 className="font-brand text-xl font-semibold tracking-[-0.02em]">{title}</h3>
@@ -194,7 +198,7 @@ function CardHead({ icon: Icon, title, desc }: { icon: React.ComponentType<{ cla
 function AlertStack() {
   const items = [
     { icon: CalendarHeart, t: "Parto esperado · Madre 07", s: "Hoy · Maternidad", c: "#f0583a" },
-    { icon: Syringe, t: "Vacuna pendiente · L-10", s: "Mañana · 51 cerdos", c: "#0B74E5" },
+    { icon: Syringe, t: "Vacuna pendiente · L-10", s: "Mañana · 51 cerdos", c: "#2A6BB0" },
     { icon: DoorOpen, t: "Destete listo · Madre 12", s: "Día 24 de lactancia", c: "#3f6fb5" },
     { icon: Wheat, t: "Stock bajo · Iniciador", s: "Quedan 4 días", c: "#c79a1e" },
   ];
@@ -242,9 +246,9 @@ function GestationRing() {
     <div ref={ref} className="mt-8 grid items-center gap-8 sm:grid-cols-[auto_1fr]">
       <div className="relative mx-auto size-40">
         <svg viewBox="0 0 120 120" className="size-full -rotate-90">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="#EAF3FD" strokeWidth="10" />
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#EAF4FD" strokeWidth="10" />
           <circle
-            cx="60" cy="60" r="52" fill="none" stroke="#0B74E5" strokeWidth="10" strokeLinecap="round"
+            cx="60" cy="60" r="52" fill="none" stroke="#2A6BB0" strokeWidth="10" strokeLinecap="round"
             strokeDasharray={C} strokeDashoffset={C * (1 - day / 114)}
           />
         </svg>
@@ -261,7 +265,7 @@ function GestationRing() {
           { t: "Parto estimado", d: "18 nov", done: false, hot: true },
         ].map((e) => (
           <div key={e.t} className="flex items-center gap-3 rounded-xl bg-[#F5F9FD] px-3 py-2.5">
-            <span className={`grid size-5 place-items-center rounded-full ${e.done ? "bg-[#0B74E5] text-white" : e.hot ? "bg-[#f0583a]/20 ring-2 ring-[#f0583a]" : "bg-black/5"}`}>
+            <span className={`grid size-5 place-items-center rounded-full ${e.done ? "bg-[#A8CFF5] text-[#0A1F3D]" : e.hot ? "bg-[#f0583a]/20 ring-2 ring-[#f0583a]" : "bg-black/5"}`}>
               {e.done && <Check className="size-3" />}
             </span>
             <span className="text-[13px] font-medium">{e.t}</span>
@@ -282,12 +286,12 @@ function OfflineSync() {
   return (
     <div className={`mt-6 flex items-center gap-3 rounded-2xl px-4 py-3 transition-colors duration-700 ${online ? "bg-[#DCEBFB]" : "bg-[#fbefd2]"}`}>
       {online ? (
-        <RefreshCw className="size-4 animate-spin text-[#0066D6] [animation-duration:1.4s]" />
+        <RefreshCw className="size-4 animate-spin text-[#2A6BB0] [animation-duration:1.4s]" />
       ) : (
         <CloudOff className="size-4 text-[#8a5a00]" />
       )}
       <div>
-        <p className={`text-[13px] font-semibold ${online ? "text-[#0066D6]" : "text-[#8a5a00]"}`}>
+        <p className={`text-[13px] font-semibold ${online ? "text-[#2A6BB0]" : "text-[#8a5a00]"}`}>
           {online ? "Señal recuperada · sincronizando" : "Sin señal en el galpón"}
         </p>
         <p className="text-[11px] text-[#536479]">{online ? "5 registros enviados al servidor" : "5 registros guardados en el teléfono"}</p>
@@ -301,7 +305,7 @@ function StockBars() {
   return (
     <div ref={ref} className="mt-6 space-y-3">
       {[
-        { n: "Almacén central · Iniciador", v: 72, c: "#0B74E5" },
+        { n: "Almacén central · Iniciador", v: 72, c: "#2A6BB0" },
         { n: "Galpón Norte · Gestación", v: 46, c: "#7fae6a" },
         { n: "Botiquín · Vacunas", v: 18, c: "#f0583a" },
       ].map((s, i) => (
@@ -310,7 +314,7 @@ function StockBars() {
             <span className="font-medium">{s.n}</span>
             <span className="tabular-nums text-[#536479]">{s.v}%</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[#EAF3FD]">
+          <div className="h-2 overflow-hidden rounded-full bg-[#EAF4FD]">
             <div
               className="h-full rounded-full transition-[width] duration-[1400ms] ease-out"
               style={{ width: inView ? `${s.v}%` : "0%", background: s.c, transitionDelay: `${i * 150}ms` }}
@@ -328,11 +332,11 @@ function SalesSpark() {
     <div ref={ref} className={`mt-6 ${inView ? "is-in" : ""}`}>
       <div className="flex items-baseline gap-2">
         <span className="font-brand text-3xl font-semibold tracking-tight">Bs 184.200</span>
-        <span className="text-xs font-medium text-[#0B74E5]">+18% mes</span>
+        <span className="text-xs font-medium text-[#2A6BB0]">+18% mes</span>
       </div>
       <svg viewBox="0 0 300 80" className="mt-3 h-20 w-full overflow-visible">
         <path d="M0 62 L30 58 L60 64 L90 46 L120 50 L150 34 L180 40 L210 24 L240 30 L270 14 L300 8 L300 80 L0 80Z" fill="#DCEBFB" className={`transition-opacity duration-1000 ${inView ? "opacity-70" : "opacity-0"}`} />
-        <path className="lp-draw" d="M0 62 L30 58 L60 64 L90 46 L120 50 L150 34 L180 40 L210 24 L240 30 L270 14 L300 8" fill="none" stroke="#0B74E5" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+        <path className="lp-draw" d="M0 62 L30 58 L60 64 L90 46 L120 50 L150 34 L180 40 L210 24 L240 30 L270 14 L300 8" fill="none" stroke="#2A6BB0" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
       </svg>
     </div>
   );
@@ -345,7 +349,7 @@ function Stat({ to, suffix = "", label }: { to: number; suffix?: string; label: 
     <div ref={ref} className="border-t border-[#0A1F3D]/10 pt-6">
       <p className="font-brand text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
         {v.toFixed(0)}
-        <span className="text-[#0B74E5]">{suffix}</span>
+        <span className="text-[#2A6BB0]">{suffix}</span>
       </p>
       <p className="mt-2 max-w-[16rem] text-sm text-[#536479]">{label}</p>
     </div>
@@ -369,9 +373,9 @@ function InfraLayers({ active, onHover }: { active: number; onHover: (i: number)
               style={{
                 transform: `translateZ(${i * gap}px) ${on ? "translateZ(16px)" : ""}`,
                 transitionDelay: inView ? `${i * 90}ms` : "0ms",
-                background: on ? "rgb(0 102 214 / 0.95)" : i === 0 ? "#BFDCF9" : "rgb(255 255 255 / 0.85)",
-                borderColor: on ? "#0066D6" : "rgb(10 31 61 / 0.12)",
-                boxShadow: on ? "0 30px 60px -20px rgb(0 102 214 / 0.55)" : "0 20px 40px -24px rgb(10 31 61 / 0.35)",
+                background: on ? "rgb(168 207 245 / 0.95)" : i === 0 ? "#DCEBFB" : "rgb(255 255 255 / 0.85)",
+                borderColor: on ? "#2A6BB0" : "rgb(10 31 61 / 0.12)",
+                boxShadow: on ? "0 30px 60px -20px rgb(42 107 176 / 0.55)" : "0 20px 40px -24px rgb(10 31 61 / 0.35)",
               }}
             >
               <LayerArt level={i} on={on} />
@@ -384,8 +388,8 @@ function InfraLayers({ active, onHover }: { active: number; onHover: (i: number)
 }
 
 function LayerArt({ level, on }: { level: number; on: boolean }) {
-  const ink = on ? "#F5F9FD" : "#0066D6";
-  const soft = on ? "rgb(246 248 252 / 0.25)" : "rgb(0 102 214 / 0.12)";
+  const ink = on ? "#0A1F3D" : "#2A6BB0";
+  const soft = on ? "rgb(10 31 61 / 0.16)" : "rgb(42 107 176 / 0.12)";
   if (level === 0)
     return (
       <div className="absolute inset-6 grid grid-cols-3 grid-rows-3 gap-3">
@@ -420,10 +424,10 @@ function LayerArt({ level, on }: { level: number; on: boolean }) {
 
 function FaqItem({ q, a, open, onToggle }: { q: string; a: string; open: boolean; onToggle: () => void }) {
   return (
-    <div className={`rounded-2xl border transition-colors duration-300 ${open ? "border-[#0066D6]/20 bg-white" : "border-[#DDE5ED] bg-white/60 hover:bg-white"}`}>
+    <div className={`rounded-2xl border transition-colors duration-300 ${open ? "border-[#2A6BB0]/20 bg-white" : "border-[#DDE5ED] bg-white/60 hover:bg-white"}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left md:px-6 md:py-5">
         <span className="font-brand text-[17px] font-semibold tracking-[-0.01em] md:text-lg">{q}</span>
-        <span className={`grid size-8 shrink-0 place-items-center rounded-full transition-all duration-300 ${open ? "rotate-180 bg-[#0066D6] text-white" : "bg-[#EAF3FD] text-[#0066D6]"}`}>
+        <span className={`grid size-8 shrink-0 place-items-center rounded-full transition-all duration-300 ${open ? "rotate-180 bg-[#A8CFF5] text-[#0A1F3D]" : "bg-[#EAF4FD] text-[#2A6BB0]"}`}>
           <ChevronDown className="size-4" />
         </span>
       </button>
@@ -438,11 +442,10 @@ function FaqItem({ q, a, open, onToggle }: { q: string; a: string; open: boolean
 
 /* ─── Página ────────────────────────────────────────────────── */
 
-interface Props { openLogin: boolean; openDemo?: boolean; redirectTo: string }
+interface Props { openLogin: boolean; redirectTo: string }
 
-export default function LandingPage({ openLogin, openDemo = false, redirectTo }: Props) {
+export default function LandingPage({ openLogin, redirectTo }: Props) {
   const [loginOpen, setLoginOpen] = useState(openLogin);
-  const [demoOpen, setDemoOpen] = useState(openDemo);
   const [scrolled, setScrolled] = useState(false);
   const [surface, setSurface] = useState<"web" | "app">("web");
   const [level, setLevel] = useState(2);
@@ -459,7 +462,6 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
   }, []);
 
   const openLoginDialog = () => setLoginOpen(true);
-  const openDemoDialog = () => setDemoOpen(true);
 
   // Etapa del flujo activa según el scroll.
   const flowP = Math.min(1, Math.max(0, (flowProgress - 0.2) / 0.6));
@@ -495,7 +497,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             <button onClick={openLoginDialog} className="hidden h-10 rounded-xl px-4 text-[14px] font-medium text-[#0A1F3D] transition-colors hover:bg-[#0A1F3D]/5 sm:block">
               Ingresar
             </button>
-            <DemoButton onClick={openDemoDialog} className="h-10 px-5 text-[14px]" />
+            <DemoButton className="h-10 px-5 text-[14px]" />
           </div>
         </div>
       </header>
@@ -509,7 +511,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
         <div className="relative mx-auto grid min-h-[100svh] max-w-7xl items-center gap-4 px-5 pb-16 pt-32 lg:grid-cols-[1.05fr_1fr] lg:pb-10 lg:pt-24">
           <div className="relative z-10">
             <div className="lp-rise mb-7 inline-flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3.5 text-[13px] text-[#3D5068] shadow-sm" style={{ animationDelay: "100ms" }}>
-              <span className="rounded-full bg-[#DCEBFB] px-2.5 py-0.5 text-[12px] font-semibold text-[#0066D6]">Nuevo</span>
+              <span className="rounded-full bg-[#EAF4FD] px-2.5 py-0.5 text-[12px] font-semibold text-[#2A6BB0]">Nuevo</span>
               App de campo que funciona sin señal
             </div>
 
@@ -524,14 +526,14 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             </p>
 
             <div className="lp-rise mt-10 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: "700ms" }}>
-              <DemoButton onClick={openDemoDialog} className="h-14 px-8 text-[15px]">Solicitar una demo gratis</DemoButton>
+              <DemoButton className="h-14 px-8 text-[15px]">Solicitar una demo gratis</DemoButton>
               <a
                 href={WHATSAPP_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-[#0A1F3D]/15 bg-white px-7 text-[15px] font-medium text-[#0A1F3D] transition-colors hover:border-[#0066D6]/40"
+                className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-[#0A1F3D]/15 bg-white px-7 text-[15px] font-medium text-[#0A1F3D] transition-colors hover:border-[#2A6BB0]/40"
               >
-                <MessageCircle className="size-[18px] text-[#0B74E5]" />
+                <MessageCircle className="size-[18px] text-[#2A6BB0]" />
                 Escríbenos por WhatsApp
               </a>
             </div>
@@ -544,7 +546,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
                 { icon: ShieldCheck, t: "Roles y permisos" },
               ].map((c) => (
                 <span key={c.t} className="inline-flex items-center gap-2">
-                  <c.icon className="size-4 text-[#0B74E5]" /> {c.t}
+                  <c.icon className="size-4 text-[#2A6BB0]" /> {c.t}
                 </span>
               ))}
             </div>
@@ -575,14 +577,14 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
                   <p className="font-brand text-2xl font-semibold tracking-tight">98.4 <span className="text-sm text-[#536479]">kg prom.</span></p>
                   <div className="mt-2 flex h-8 items-end gap-1">
                     {[30, 42, 50, 61, 70, 82, 96].map((h, k) => (
-                      <span key={k} className="w-3 rounded-sm" style={{ height: `${h}%`, background: k === 6 ? "#0B74E5" : "#DCEBFB" }} />
+                      <span key={k} className="w-3 rounded-sm" style={{ height: `${h}%`, background: k === 6 ? "#2A6BB0" : "#DCEBFB" }} />
                     ))}
                   </div>
                 </div>
               </div>
               <div className="lp-pop absolute bottom-[6%] left-[8%]" style={{ ["--d" as string]: "2000ms" } as CSSProperties}>
                 <div className="lp-float flex items-center gap-2.5 rounded-full bg-white py-2 pl-2 pr-4 text-[13px] shadow-[0_20px_50px_-20px_rgb(10_31_61/0.35)]" style={{ ["--d" as string]: "-4s" } as CSSProperties}>
-                  <span className="grid size-6 place-items-center rounded-full bg-[#0B74E5] text-white">
+                  <span className="grid size-6 place-items-center rounded-full bg-[#A8CFF5] text-[#0A1F3D]">
                     <Check className="size-3.5" />
                   </span>
                   Lote L-10 vacunado · 51 cerdos
@@ -616,7 +618,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             <Reveal>
               <Eyebrow>El ciclo completo</Eyebrow>
               <h2 className="font-brand text-[clamp(1.9rem,4vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.04em]">
-                Del servicio a la venta, <span className="text-[#0B74E5]">sin perder el hilo.</span>
+                Del servicio a la venta, <span className="text-[#2A6BB0]">sin perder el hilo.</span>
               </h2>
             </Reveal>
             <Reveal delay={120}>
@@ -628,7 +630,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
 
           <div ref={flowRef} className="relative mt-20">
             <div className="absolute left-0 right-0 top-[27px] hidden h-[3px] rounded-full bg-[#0A1F3D]/[0.07] md:block">
-              <div className="h-full rounded-full bg-[#0B74E5] transition-[width] duration-300 ease-out" style={{ width: `${(activeStage / (FLOW.length - 1)) * 100}%` }} />
+              <div className="h-full rounded-full bg-[#2A6BB0] transition-[width] duration-300 ease-out" style={{ width: `${(activeStage / (FLOW.length - 1)) * 100}%` }} />
             </div>
             <ol className="relative grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-4 md:grid-cols-8">
               {FLOW.map((s, i) => {
@@ -638,10 +640,10 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
                   <li key={s.name} className="flex flex-col items-start md:items-center md:text-center">
                     <span
                       className={`relative grid size-14 place-items-center rounded-2xl border transition-all duration-500 ${
-                        on ? "border-[#0066D6] bg-[#0066D6] text-white" : "border-[#DDE5ED] bg-white text-[#9AA9B9]"
-                      } ${current ? "scale-110 shadow-[0_15px_35px_-12px_rgb(0_102_214/0.6)]" : ""}`}
+                        on ? "border-[#2A6BB0] bg-[#A8CFF5] text-[#0A1F3D]" : "border-[#DDE5ED] bg-white text-[#9AA9B9]"
+                      } ${current ? "scale-110 shadow-[0_15px_35px_-12px_rgb(42_107_176/0.6)]" : ""}`}
                     >
-                      {current && <span className="lp-ping absolute inset-0 rounded-2xl bg-[#0B74E5]/25" />}
+                      {current && <span className="lp-ping absolute inset-0 rounded-2xl bg-[#2A6BB0]/25" />}
                       <s.icon className="relative size-5" />
                     </span>
                     <p className={`mt-4 font-brand text-lg font-semibold tracking-tight transition-colors ${on ? "text-[#0A1F3D]" : "text-[#9AA9B9]"}`}>{s.name}</p>
@@ -711,7 +713,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
               <CardHead icon={Stethoscope} title="Sanidad" desc="Calendario de vacunas, tratamientos y un asistente de diagnóstico." />
               <div className="mt-6 flex flex-wrap gap-2">
                 {[
-                  { t: "Mycoplasma", s: "L-10 · mañana", c: "#0B74E5" },
+                  { t: "Mycoplasma", s: "L-10 · mañana", c: "#2A6BB0" },
                   { t: "Circovirus", s: "L-11 · 3 días", c: "#3f6fb5" },
                   { t: "Hierro", s: "Camada M-07 · hoy", c: "#f0583a" },
                   { t: "Desparasitación", s: "Recría · vie", c: "#c79a1e" },
@@ -734,22 +736,22 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
         <div className="mx-auto max-w-7xl px-5">
           <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
             <Reveal className="max-w-2xl">
-              <p className="mb-5 inline-flex rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#0066D6]">Una plataforma, dos herramientas</p>
+              <p className="mb-5 inline-flex rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#2A6BB0]">Una plataforma, dos herramientas</p>
               <h2 className="font-brand text-[clamp(1.9rem,4vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.04em]">
-                La oficina decide. <span className="text-[#0B74E5]">El galpón registra.</span>
+                La oficina decide. <span className="text-[#2A6BB0]">El galpón registra.</span>
               </h2>
             </Reveal>
             <Reveal delay={120}>
               <div className="relative inline-flex rounded-xl bg-white p-1 text-sm shadow-sm">
                 <span
-                  className="absolute inset-y-1 w-[calc(50%-4px)] rounded-lg bg-[#0066D6] transition-transform duration-500 ease-[cubic-bezier(.7,0,.2,1)]"
+                  className="absolute inset-y-1 w-[calc(50%-4px)] rounded-lg bg-[#A8CFF5] transition-transform duration-500 ease-[cubic-bezier(.7,0,.2,1)]"
                   style={{ transform: surface === "web" ? "translateX(0)" : "translateX(100%)" }}
                 />
                 {(["web", "app"] as const).map((s) => (
                   <button
                     key={s}
                     onClick={() => setSurface(s)}
-                    className={`relative z-10 inline-flex w-36 items-center justify-center gap-2 rounded-lg py-2.5 font-medium transition-colors ${surface === s ? "text-white" : "text-[#3D5068] hover:text-[#0A1F3D]"}`}
+                    className={`relative z-10 inline-flex w-36 items-center justify-center gap-2 rounded-lg py-2.5 font-medium transition-colors ${surface === s ? "text-[#0A1F3D]" : "text-[#3D5068] hover:text-[#0A1F3D]"}`}
                   >
                     {s === "web" ? <LayoutDashboard className="size-4" /> : <Smartphone className="size-4" />}
                     {s === "web" ? "Panel web" : "App móvil"}
@@ -802,16 +804,16 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
               <Reveal key={col.key} delay={i * 120}>
                 <div
                   onMouseEnter={() => setSurface(col.key as "web" | "app")}
-                  className={`h-full rounded-[28px] border p-7 transition-all duration-500 ${surface === col.key ? "border-[#0066D6]/25 bg-white shadow-[0_24px_60px_-36px_rgb(10_31_61/0.45)]" : "border-transparent bg-white/55"}`}
+                  className={`h-full rounded-[28px] border p-7 transition-all duration-500 ${surface === col.key ? "border-[#2A6BB0]/25 bg-white shadow-[0_24px_60px_-36px_rgb(10_31_61/0.45)]" : "border-transparent bg-white/55"}`}
                 >
-                  <span className="mb-5 grid size-11 place-items-center rounded-2xl bg-[#0066D6] text-white">
+                  <span className="mb-5 grid size-11 place-items-center rounded-2xl bg-[#A8CFF5] text-[#0A1F3D]">
                     <col.icon className="size-5" />
                   </span>
                   <h3 className="font-brand text-2xl font-semibold tracking-[-0.02em]">{col.title}</h3>
                   <ul className="mt-5 space-y-3">
                     {col.items.map((it) => (
                       <li key={it} className="flex items-center gap-3 text-[15px] text-[#3D5068]">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#DCEBFB] text-[#0066D6]">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#EAF4FD] text-[#2A6BB0]">
                           <Check className="size-3" />
                         </span>
                         {it}
@@ -839,7 +841,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             <Reveal>
               <Eyebrow>Tu granja, ordenada</Eyebrow>
               <h2 className="font-brand text-[clamp(1.9rem,4vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.04em]">
-                Cada jaula tiene su lugar. <span className="text-[#0B74E5]">Y su historia.</span>
+                Cada jaula tiene su lugar. <span className="text-[#2A6BB0]">Y su historia.</span>
               </h2>
               <p className="mt-6 max-w-md text-lg leading-relaxed text-[#536479]">
                 Arma la estructura real de tu granja y mírala en 3D. Sabes qué hay en cada jaula, qué está libre y qué toca limpiar.
@@ -854,7 +856,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
                     onClick={() => setLevel(i)}
                     className={`flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition-all duration-300 ${level === i ? "border-[#DDE5ED] bg-white shadow-[0_20px_50px_-30px_rgb(10_31_61/0.45)]" : "border-transparent hover:bg-white/60"}`}
                   >
-                    <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${level === i ? "bg-[#0066D6] text-white" : "bg-[#0A1F3D]/5 text-[#536479]"}`}>
+                    <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${level === i ? "bg-[#A8CFF5] text-[#0A1F3D]" : "bg-[#0A1F3D]/5 text-[#536479]"}`}>
                       <lv.icon className="size-[18px]" />
                     </span>
                     <span>
@@ -878,31 +880,33 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
       {/* ─── DEMO ─── */}
       <section id="demo" className="px-4">
         <Reveal>
-          <div className="relative isolate mx-auto max-w-7xl overflow-hidden rounded-[40px] bg-[#0066D6] px-6 py-20 text-white md:px-14 md:py-24">
-            <div className="absolute -right-24 -top-24 -z-10 size-96 rounded-full bg-[#0B74E5]" />
-            <div className="absolute -bottom-40 -left-24 -z-10 size-80 rounded-full bg-white/10" />
+          <div className="relative isolate mx-auto max-w-7xl overflow-hidden rounded-[40px] bg-[#A8CFF5] px-6 py-20 text-[#0A1F3D] md:px-14 md:py-24">
+            <div className="absolute -right-24 -top-24 -z-10 size-96 rounded-full bg-[#BFDCF9]" />
+            <div className="absolute -bottom-40 -left-24 -z-10 size-80 rounded-full bg-white/25" />
             <div className="grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
               <div>
                 <Eyebrow light>Demo personalizada · sin costo</Eyebrow>
                 <h2 className="font-brand text-[clamp(2rem,4.4vw,3.6rem)] font-bold leading-[0.98] tracking-[-0.045em]">
                   Mira Desa funcionando con tu granja.
                 </h2>
-                <p className="mt-6 max-w-md text-lg leading-relaxed text-white/75">
+                <p className="mt-6 max-w-md text-lg leading-relaxed text-[#0A1F3D]/80">
                   Te mostramos el sistema con tus galpones, tus fases y tu forma de trabajar. Sin compromiso.
                 </p>
                 <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-                  <button
-                    onClick={openDemoDialog}
+                  <a
+                    href={DEMO_URL}
+                    target="_blank"
+                    rel="noreferrer"
                     className="lp-shine group inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-[#F5F9FD] px-8 text-[15px] font-semibold text-[#0A1F3D] transition-transform hover:scale-[1.03] active:scale-95"
                   >
                     Solicitar mi demo
                     <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-1" />
-                  </button>
+                  </a>
                   <a
                     href={WHATSAPP_URL}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-white/25 px-7 text-[15px] font-medium text-white transition-colors hover:bg-white/10"
+                    className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-[#0A1F3D]/25 px-7 text-[15px] font-medium text-[#0A1F3D] transition-colors hover:bg-white/30"
                   >
                     <MessageCircle className="size-[18px]" /> WhatsApp
                   </a>
@@ -912,14 +916,14 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
               <ol className="space-y-3">
                 {DEMO_STEPS.map((s, i) => (
                   <Reveal key={s.title} as="li" delay={i * 120}>
-                    <div className="flex gap-4 rounded-3xl bg-white/[0.08] p-5 backdrop-blur-sm transition-colors hover:bg-white/[0.12]">
-                      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#F5F9FD] text-[#0066D6]">
+                    <div className="flex gap-4 rounded-3xl bg-white/40 p-5 backdrop-blur-sm transition-colors hover:bg-white/55">
+                      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#F5F9FD] text-[#2A6BB0]">
                         <s.icon className="size-5" />
                       </span>
                       <div>
-                        <p className="text-[13px] text-white/60">Paso {i + 1}</p>
+                        <p className="text-[13px] text-[#0A1F3D]/75">Paso {i + 1}</p>
                         <p className="font-brand text-xl font-semibold tracking-tight">{s.title}</p>
-                        <p className="mt-1 text-[14px] leading-relaxed text-white/70">{s.desc}</p>
+                        <p className="mt-1 text-[14px] leading-relaxed text-[#0A1F3D]/80">{s.desc}</p>
                       </div>
                     </div>
                   </Reveal>
@@ -947,11 +951,11 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-[#0A1F3D]/15 bg-white px-5 text-[14px] font-medium transition-colors hover:border-[#0066D6]/40"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-[#0A1F3D]/15 bg-white px-5 text-[14px] font-medium transition-colors hover:border-[#2A6BB0]/40"
                 >
-                  <MessageCircle className="size-4 text-[#0B74E5]" /> WhatsApp
+                  <MessageCircle className="size-4 text-[#2A6BB0]" /> WhatsApp
                 </a>
-                <DemoButton onClick={openDemoDialog} className="h-12 px-6 text-[14px]" />
+                <DemoButton className="h-12 px-6 text-[14px]" />
               </div>
             </div>
           </Reveal>
@@ -987,12 +991,8 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
         open={loginOpen}
         onOpenChange={setLoginOpen}
         redirectTo={redirectTo}
-        onRequestDemo={() => {
-          setLoginOpen(false);
-          setDemoOpen(true);
-        }}
+        demoUrl={DEMO_URL}
       />
-      <DemoDialog open={demoOpen} onOpenChange={setDemoOpen} />
     </div>
   );
 }

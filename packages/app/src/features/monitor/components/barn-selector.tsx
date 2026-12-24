@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.three,
     gap: Spacing.two,
   },
-  sectionLabel: { fontFamily: Fonts.bold, fontSize: 14, lineHeight: 18, color: C.text },
+  sectionLabel: { fontFamily: Fonts.display, fontSize: 14, lineHeight: 18, color: C.text },
   refetchIndicator: {
     alignSelf: 'center',
     marginRight: Spacing.one,

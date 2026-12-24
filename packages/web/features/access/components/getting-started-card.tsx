@@ -57,13 +57,13 @@ export function GettingStartedCard({ farmId }: { farmId: string }) {
       </CardHeader>
       <CardContent>
         <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div className="h-full bg-primary transition-all" style={{ width: `${(done / data.steps.length) * 100}%` }} />
+          <div className="h-full bg-primary-strong transition-all" style={{ width: `${(done / data.steps.length) * 100}%` }} />
         </div>
         <ul className="grid gap-1 sm:grid-cols-2">
           {data.steps.map((s) => (
             <li key={s.key}>
               <Link href={s.href} className="flex items-start gap-2.5 rounded-md p-2 transition-colors hover:bg-accent">
-                {s.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" /> : <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+                {s.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary-strong" /> : <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
                 <span>
                   <span className={cn("block text-sm font-medium", s.done && "text-muted-foreground line-through")}>{s.label}</span>
                   <span className="block text-xs text-muted-foreground">{s.hint}</span>

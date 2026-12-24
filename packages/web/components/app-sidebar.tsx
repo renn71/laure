@@ -1,12 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  Building2,
-  Layers,
-  Grid3X3,
   ClipboardList,
   BookOpen,
   Archive,
@@ -21,7 +19,6 @@ import {
   Wallet,
   BarChart3,
   HelpCircle,
-  Send,
   Settings,
   Banknote,
   BookOpenCheck,
@@ -56,7 +53,6 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
@@ -64,12 +60,13 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { LogoMark } from "@/components/brand/logo";
+import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { SidebarUserMenu } from "@/components/sidebar-user-menu";
 import { useAuth } from "@/hooks/use-auth";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { featureForPath, permissionsForPath } from "@/lib/route-access";
 import { visibleSettingsTabs } from "@/lib/settings-tabs";
+import { cn } from "@/lib/utils";
 
 type SubNavItem = {
   title: string;
@@ -238,7 +235,11 @@ export function AppSidebar() {
 
   const groups = GROUPS.map((g) => ({ ...g, items: nav.filter((i) => i.group === g.id) })).filter((g) => g.items.length > 0);
 
-
+  // La sección abierta siempre queda a la vista, aunque el menú no entre completo.
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    content.current?.querySelector('[data-active="true"]:not([aria-expanded])')?.scrollIntoView({ block: "nearest" });
+  }, [pathname, nav.length]);
 
   function handleClick() {
     if (isMobile) setOpenMobile(false);
@@ -265,8 +266,8 @@ export function AppSidebar() {
         <Collapsible key={item.key} asChild defaultOpen={childActive} className="group/collapsible">
           <SidebarMenuItem>
             <CollapsibleTrigger asChild>
-              <SidebarMenuButton className="h-7 text-[13px] [&>svg]:size-3.5" isActive={childActive} tooltip={item.title}>
-                <item.icon className="size-3.5 shrink-0" strokeWidth={1.75} />
+              <SidebarMenuButton className="h-8 gap-2.5 px-2.5 text-[13px]" isActive={childActive} tooltip={item.title}>
+                <item.icon strokeWidth={1.75} />
                 <span className="flex-1">{item.title}</span>
                 <span className="group-data-[collapsible=icon]:hidden">
                   <ChevronRight className="h-3.5 w-3.5 opacity-40 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
@@ -274,10 +275,10 @@ export function AppSidebar() {
               </SidebarMenuButton>
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <SidebarMenuSub className="gap-0">
+              <SidebarMenuSub className="mx-4.5 my-0.5 gap-0.5 pr-0">
                 {item.children.map((child) => (
                   <SidebarMenuSubItem key={child.key}>
-                    <SidebarMenuSubButton className="h-6 text-[12.5px]"
+                    <SidebarMenuSubButton className="h-7 text-[13px]"
                       asChild
                       isActive={isChildActive(child.url, item.children!)}
                     >
@@ -301,9 +302,9 @@ export function AppSidebar() {
 
     return (
       <SidebarMenuItem key={item.key}>
-        <SidebarMenuButton className="h-7 text-[13px] [&>svg]:size-3.5" asChild isActive={isActive} tooltip={item.title}>
+        <SidebarMenuButton className="h-8 gap-2.5 px-2.5 text-[13px]" asChild isActive={isActive} tooltip={item.title}>
           <Link href={item.url} onClick={handleClick}>
-            <item.icon className="size-3.5 shrink-0" strokeWidth={1.75} />
+            <item.icon strokeWidth={1.75} />
             <span className="flex-1">{item.title}</span>
           </Link>
         </SidebarMenuButton>
@@ -313,32 +314,35 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader className="pb-2">
-        <Link href="/dashboard" onClick={handleClick} className="flex items-center gap-3 px-1 py-3">
-          <LogoMark size={32} />
+      <SidebarHeader className="px-2 pb-3 pt-2">
+        <Link
+          href={isPlatformAdmin ? "/plataforma" : "/dashboard"}
+          onClick={handleClick}
+          aria-label="Desa, ir al inicio"
+          className={cn("flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring", isCollapsed ? "justify-center py-1" : "px-2 py-1.5")}
+        >
+          <LogoMark size={isCollapsed ? 28 : 38} />
           {!isCollapsed && (
-            <div className="flex flex-col overflow-hidden">
-              <span className="text-[12px] font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">Desa</span>
-              <span className="text-[10px] leading-tight opacity-60 truncate">
-                {user?.activeFarm?.name ?? "Granja Porcina"}
-              </span>
-            </div>
+            <span className="flex min-w-0 flex-col gap-1">
+              <Wordmark size={23} />
+              <span className="truncate text-xs leading-tight">{isPlatformAdmin ? "Plataforma" : user?.activeFarm?.name ?? "Sin granja activa"}</span>
+            </span>
           )}
         </Link>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent ref={content} className="gap-0 [scrollbar-width:thin]">
         {groups.map((g, i) => (
-          <SidebarGroup key={g.id} className={g.id === "config" ? "mt-auto py-1" : "py-1"}>
-            {g.label && <SidebarGroupLabel className="h-6 text-[10px] uppercase tracking-wider">{g.label}</SidebarGroupLabel>}
-            <SidebarGroupContent className={i === 0 ? "mt-1" : undefined}>
-              <SidebarMenu className="gap-0">{g.items.map(renderItem)}</SidebarMenu>
+          <SidebarGroup key={g.id} className={cn("px-2 py-0", i > 0 && "pt-4", g.id === "config" && "mt-auto pb-2")}>
+            {g.label && <SidebarGroupLabel className="mb-0.5 h-6 px-2.5 text-xs font-medium text-sidebar-foreground/80">{g.label}</SidebarGroupLabel>}
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">{g.items.map(renderItem)}</SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="pb-3">
+      <SidebarFooter className="border-t px-2 pb-2 pt-2">
         <SidebarMenu>
           <SidebarUserMenu />
         </SidebarMenu>
