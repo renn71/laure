@@ -2,7 +2,7 @@
   "expo": {
     "name": "Desa",
     "slug": "greeet",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "greeet",
@@ -28,7 +28,8 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.braian7.greeet",
-      "versionCode": 8
+      "googleServicesFile": "./google-services.json",
+      "versionCode": 9
     },
     "web": {
       "output": "static",
@@ -76,6 +77,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "133356ff-15bf-4c55-937d-67cda5c2371f"
+      }
+    },
+    "owner": "braian7"
   }
 }

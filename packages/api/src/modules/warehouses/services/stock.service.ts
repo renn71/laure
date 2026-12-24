@@ -1,6 +1,7 @@
 import { prisma, Prisma } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
 import { fmtQty } from "../../../lib/format.js";
+import { planAlerts, type WantedAlert } from "../../alerts/lib/plan-alerts.js";
 
 /**
  * Núcleo de stock por almacén. Todo cambio de existencias pasa por aquí para mantener
@@ -97,47 +98,36 @@ export async function recomputeItemTotal(db: Db, itemId: string) {
   return total;
 }
 
-/**
- * Una sola alerta abierta por insumo/almacén: si ya hay una sin leer, se actualiza su texto y gravedad
- * en lugar de crear otra en cada movimiento.
- */
-async function raiseStockAlert(farmId: string, prefix: string, message: string, severity: "HIGH" | "MEDIUM") {
-  const open = await prisma.alert.findFirst({
-    where: { farmId, type: "STOCK_LOW", isRead: false, resolvedAt: null, message: { startsWith: prefix } },
-    select: { id: true },
-  });
-  if (open) {
-    await prisma.alert.update({ where: { id: open.id }, data: { message, severity } });
-  } else {
-    await prisma.alert.create({ data: { farmId, type: "STOCK_LOW", severity, message } });
-  }
+/** Avisos de stock bajo: el total del insumo contra su mínimo y cada almacén contra el suyo, si lo tiene. */
+export async function lowStockAlerts(farmId: string, itemId?: string): Promise<WantedAlert[]> {
+  const [items, rows] = await Promise.all([
+    prisma.inventoryItem.findMany({ where: { farmId, id: itemId, minStock: { not: null } }, select: { name: true, unit: true, stock: true, minStock: true } }),
+    prisma.warehouseStock.findMany({
+      where: { farmId, itemId, minStock: { not: null } },
+      select: { quantity: true, minStock: true, warehouse: { select: { name: true } }, item: { select: { name: true, unit: true } } },
+    }),
+  ]);
+  const wanted: WantedAlert[] = [];
+  const add = (prefix: string, quantity: number, min: number, unit: string, legacy: string[] = []) => {
+    if (quantity > min) return;
+    wanted.push({
+      type: "STOCK_LOW",
+      severity: quantity <= 0 ? "HIGH" : "MEDIUM",
+      match: [prefix, ...legacy],
+      message: `${prefix}${fmtQty(quantity)} ${unit} (mín: ${fmtQty(min)})`,
+    });
+  };
+  for (const i of items) add(`Stock bajo: ${i.name} — `, i.stock, i.minStock!, i.unit, [`${i.name}: stock bajo (`]);
+  for (const r of rows) add(`Stock bajo en ${r.warehouse.name}: ${r.item.name} — `, r.quantity, r.minStock!, r.item.unit);
+  return wanted;
 }
 
-/** Crea alertas de stock bajo: total del insumo contra su mínimo y, si lo tiene, el almacén contra el suyo. */
-export async function checkStockLow(farmId: string, itemId: string, warehouseId?: string | null) {
-  const item = await prisma.inventoryItem.findUnique({ where: { id: itemId } });
-  if (!item) return;
-
-  if (item.minStock != null && item.stock <= item.minStock) {
-    await raiseStockAlert(
-      farmId,
-      `Stock bajo: ${item.name} — `,
-      `Stock bajo: ${item.name} — ${fmtQty(item.stock)} ${item.unit} (mín: ${fmtQty(item.minStock)})`,
-      item.stock <= 0 ? "HIGH" : "MEDIUM",
-    );
-  }
-
-  if (!warehouseId) return;
-  const row = await prisma.warehouseStock.findUnique({
-    where: { warehouseId_itemId: { warehouseId, itemId } },
-    include: { warehouse: { select: { name: true } } },
-  });
-  if (row?.minStock != null && row.quantity <= row.minStock) {
-    await raiseStockAlert(
-      farmId,
-      `Stock bajo en ${row.warehouse.name}: ${item.name} — `,
-      `Stock bajo en ${row.warehouse.name}: ${item.name} — ${fmtQty(row.quantity)} ${item.unit} (mín: ${fmtQty(row.minStock)})`,
-      row.quantity <= 0 ? "HIGH" : "MEDIUM",
-    );
-  }
+/** Crea o actualiza los avisos de stock bajo de un insumo tras un movimiento (los que ya no van los cierra `generateAlerts`). */
+export async function checkStockLow(farmId: string, itemId: string) {
+  const wanted = await lowStockAlerts(farmId, itemId);
+  if (wanted.length === 0) return;
+  const open = await prisma.alert.findMany({ where: { farmId, type: "STOCK_LOW", resolvedAt: null }, orderBy: { createdAt: "asc" } });
+  const plan = planAlerts(open, wanted);
+  for (const u of plan.update) await prisma.alert.update({ where: { id: u.id }, data: u.data });
+  for (const w of plan.create) await prisma.alert.create({ data: { farmId, type: w.type, severity: w.severity, message: w.message } });
 }

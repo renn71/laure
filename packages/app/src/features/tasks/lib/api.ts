@@ -33,7 +33,7 @@ export type FarmTask = {
   dose?: number | null;
 };
 
-export type TaskTreatment = { itemId?: string; quantity: number };
+export type TaskTreatment = { itemId?: string; quantity: number; withoutStock?: boolean };
 
 export type TaskSummary = { pending: number; overdue: number; today: number; mine: number };
 

@@ -143,7 +143,7 @@ export async function createTransfer(farmId: string, userId: string, body: z.inf
     return tx.inventoryTransfer.findUniqueOrThrow({ where: { id: t.id }, include: transferInclude });
   });
 
-  for (const line of transfer.lines) await checkStockLow(farmId, line.itemId, transfer.fromWarehouseId);
+  for (const line of transfer.lines) await checkStockLow(farmId, line.itemId);
   return transfer;
 }
 

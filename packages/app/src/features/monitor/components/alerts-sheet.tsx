@@ -1,3 +1,4 @@
+import { groupAlerts } from '@greeet/shared/alerts';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,14 +9,11 @@ import { EmptyState, LoadingState } from '@/components/ui/feedback';
 import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { Fonts, C, AlertSeverityColors, Radius, Spacing, Type } from '@/common/constants/theme';
-import type { AlertRow, AlertSeverity, AlertType } from '../types';
-import { ALERT_SEVERITY_ORDER, ALERT_TYPE_LABELS, ALERT_TYPES, alertPenLocation } from '../types';
+import type { AlertRow, AlertType } from '../types';
+import { ALERT_TYPE_LABELS, ALERT_TYPES, alertPenLocation } from '../types';
 
-const SEVERITY_LABELS: Record<AlertSeverity, string> = {
-  HIGH: 'Urgente',
-  MEDIUM: 'Atención',
-  LOW: 'Informativo',
-};
+/** Cuántos avisos del mismo tipo se ven antes de "Ver más". */
+const COLLAPSED = 2;
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-BO', {
@@ -46,14 +44,7 @@ export function AlertsSheet({
 
   const unread = filteredAlerts.filter((a) => !a.isRead);
   const read = filteredAlerts.filter((a) => a.isRead);
-  const unreadBySeverity = useMemo(
-    () =>
-      ALERT_SEVERITY_ORDER.map((severity) => ({
-        severity,
-        items: unread.filter((a) => a.severity === severity),
-      })).filter((g) => g.items.length > 0),
-    [unread],
-  );
+  const [expanded, setExpanded] = useState<string[]>([]);
 
   return (
     <Sheet open onClose={onClose} title="Alertas" subtitle={unread.length > 0 ? `${unread.length} sin leer` : 'Todo leído'} snapPoints={['80%']}>
@@ -75,12 +66,22 @@ export function AlertsSheet({
           <EmptyState icon="bell" title={alerts.length === 0 ? 'Sin alertas activas' : 'Sin alertas de este tipo'} />
         ) : (
           <>
-            {unreadBySeverity.map(({ severity, items }) => (
-              <View key={severity}>
-                <Text style={[s.sectionLabel, { color: severityColors[severity].text }]}>
-                  {SEVERITY_LABELS[severity]} · {items.length}
-                </Text>
-                <View style={s.group}>{items.map((a, i) => (
+            {groupAlerts(unread).map(({ type, severity, items }) => {
+              // Elegir un tipo arriba muestra todos.
+              const open = typeFilter === type || expanded.includes(type);
+              return (
+              <View key={type}>
+                <View style={s.groupHead}>
+                  <Text style={[s.sectionLabel, { flex: 1, color: severityColors[severity].text }]}>
+                    {ALERT_TYPE_LABELS[type]} · {items.length}
+                  </Text>
+                  {items.length > 1 ? (
+                    <Text accessibilityRole="button" suppressHighlighting onPress={() => items.forEach((a) => onMarkRead(a.id))} style={s.rowRead}>
+                      Marcar leídas
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={s.group}>{(open ? items : items.slice(0, COLLAPSED)).map((a, i) => (
                   <AlertItem
                     key={a.id}
                     alert={a}
@@ -89,9 +90,16 @@ export function AlertsSheet({
                     onNavigate={onNavigate}
                     first={i === 0}
                   />
-                ))}</View>
+                ))}
+                  {!open && items.length > COLLAPSED ? (
+                    <Pressable accessibilityRole="button" onPress={() => setExpanded((e) => [...e, type])} style={[s.more, s.rowBorder]}>
+                      <Text style={s.moreText}>Ver {items.length - COLLAPSED} más</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
-            ))}
+              );
+            })}
             {read.length > 0 && (
               <>
                 <Text style={s.sectionLabel}>Leídas</Text>
@@ -163,6 +171,9 @@ const s = StyleSheet.create({
   sectionLabel: { ...Type.heading, color: C.text, marginBottom: Spacing.two },
 
 
+  groupHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  more: { alignItems: 'center', paddingVertical: 12, backgroundColor: C.surface },
+  moreText: { fontFamily: Fonts.semibold, fontSize: 13, lineHeight: 18, color: C.primaryStrong },
   group: { borderRadius: Radius.lg, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginBottom: Spacing.four },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: C.surface },
   rowBorder: { borderTopWidth: 1, borderTopColor: C.border },

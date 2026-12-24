@@ -135,7 +135,7 @@ export async function applyCount(farmId: string, id: string, userId: string) {
     return { warehouseId: c.warehouseId, itemIds: adjustments.map((a) => a.itemId) };
   });
 
-  for (const itemId of result.itemIds) await checkStockLow(farmId, itemId, result.warehouseId);
+  for (const itemId of result.itemIds) await checkStockLow(farmId, itemId);
   return getCount(farmId, id);
 }
 

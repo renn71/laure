@@ -264,7 +264,7 @@ export async function transitionStatus(
         },
       });
       await tx.alert.updateMany({
-        where: { farmId, animalId: id, isRead: false },
+        where: { farmId, animalId: id, resolvedAt: null },
         data: { isRead: true, resolvedAt: new Date() },
       });
     }

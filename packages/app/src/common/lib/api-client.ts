@@ -22,6 +22,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -93,11 +94,11 @@ export async function apiRequest<T>(token: string, path: string, init?: RequestO
 
   if (!res.ok) {
     if (res.status === 401) notifySessionExpired();
-    const j = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+    const j = (await res.json().catch(() => ({}))) as { error?: string; message?: string; code?: string };
     if (res.status === 402) {
       throw new ApiError('La granja está en solo lectura por una factura impaga. Avisá al administrador.', 402);
     }
-    throw new ApiError(j.error ?? j.message ?? `HTTP ${res.status}`, res.status);
+    throw new ApiError(j.error ?? j.message ?? `HTTP ${res.status}`, res.status, j.code);
   }
 
   markOnline();

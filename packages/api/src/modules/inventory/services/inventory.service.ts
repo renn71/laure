@@ -145,6 +145,8 @@ export async function addMovement(
   id: string,
   userId: string,
   data: z.infer<typeof createMovementSchema>,
+  /** `withoutStock`: tratamiento con producto que no está cargado en el almacén; queda en el historial (y cuenta el retiro) sin descontar. */
+  opts: { withoutStock?: boolean } = {},
 ) {
   const item = await prisma.inventoryItem.findFirst({ where: { id, farmId } });
   if (!item) throw new AppError(404, "Item not found");
@@ -180,12 +182,14 @@ export async function addMovement(
   const settings = await getInventorySettings(farmId);
   const movement = await prisma.$transaction(async (tx) => {
     // Almacén según lo pedido o la configuración de la granja (principal / asignado al usuario), con permisos por almacén.
-    const warehouse = await resolveUserWarehouse(tx, farmId, userId, warehouseId, settings);
+    const warehouse = opts.withoutStock ? null : await resolveUserWarehouse(tx, farmId, userId, warehouseId, settings);
 
     // ADJUSTMENT = conteo físico: `quantity` es el saldo real del almacén. El resto suma o resta.
-    let balanceAfter: number;
+    let balanceAfter: number | null = null;
     let used: LotUse = { lotNumber: lot?.lotNumber ?? null, detail: [] };
-    if (type === MovementType.ADJUSTMENT) {
+    if (!warehouse) {
+      // Sin almacén no hay existencias que mover.
+    } else if (type === MovementType.ADJUSTMENT) {
       await setStockAbsolute(tx, { farmId, warehouseId: warehouse.id, itemId: id, quantity });
       balanceAfter = quantity;
       await trimLots(tx, id, warehouse.id);
@@ -205,7 +209,7 @@ export async function addMovement(
       data: {
         farmId,
         itemId: id,
-        warehouseId: warehouse.id,
+        warehouseId: warehouse?.id ?? null,
         animalId: animalId ?? null,
         batchId: batchId ?? null,
         cycleId,
@@ -229,7 +233,7 @@ export async function addMovement(
       const bags = Array.from({ length: bagCount }, (_, i) => ({
         farmId,
         itemId: id,
-        warehouseId: warehouse.id,
+        warehouseId: mov.warehouseId,
         bagNumber: existingCount + i + 1,
         weightKg: weightPerBag,
       }));
@@ -289,7 +293,7 @@ export async function addMovement(
     });
   }
 
-  await checkStockLow(farmId, id, movement.warehouseId);
+  await checkStockLow(farmId, id);
 
   return movement;
 }

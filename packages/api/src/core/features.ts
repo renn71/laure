@@ -52,6 +52,8 @@ export const FEATURES: FeatureDef[] = [
   { key: "debts", module: "finance", label: "Cuentas por pagar y cobrar", description: "Deudas pendientes y su antigüedad." },
   { key: "senasag", module: "reports", label: "Reportes SENASAG", description: "Altas y bajas, libro sanitario y registro de servicios." },
 
+  { key: "visitAutoExit", module: "biosecurity", label: "Cierre de visitas al terminar el día", description: "Avisa a las 18:00 si alguien sigue dentro y, pasada la medianoche, cierra las visitas sin salida (quedan marcadas como cierre automático)." },
+
   { key: "pushTasks", module: "tasks", label: "Tareas al celular", description: "Aviso al teléfono cuando a alguien le asignan una tarea y un resumen cada mañana con lo que le toca hoy." },
   { key: "pushAlerts", module: "general", basic: true, label: "Alertas urgentes al celular", description: "Aviso al teléfono de los administradores ante alertas graves, y también del veterinario cuando hay una sospecha de enfermedad o muertes en una camada." },
   { key: "photos", module: "general", label: "Fotos", description: "Adjuntar fotos a observaciones y tratamientos.", blocks: [/^photos$/] },

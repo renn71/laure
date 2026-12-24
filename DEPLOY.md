@@ -44,7 +44,13 @@ Cloudflare Tunnel: agregar al `ingress` de `/etc/cloudflared/config.yml` (antes 
 
 y luego `cloudflared tunnel route dns server desa.lezzz.lol`, lo mismo para `desa-api`, y `sudo systemctl restart cloudflared`.
 
-Backups: `laure:laure` está en la lista de `~/apps/backup-dbs.sh` (diario, 7 días en el servidor y 30 en `D:\backups-server`).
+Backups: `laure:laure` está en la lista de `~/apps/backup-dbs.sh` (diario, 7 días en el servidor y 30 en `D:\backups-server`), junto con las fotos (`laure-fotos_AAAA-MM-DD.tar.gz`). Restauración probada el 2026-12-24.
+
+Restaurar fotos: `docker exec -i laure-api-1 tar -xzf - -C /app/uploads < laure-fotos_AAAA-MM-DD.tar.gz`
+
+## Avisos al celular
+
+Expo (`@braian7/greeet`) + Firebase (`desa-granja-porcina`), los dos gratis. `google-services.json` vive en `~/.laure` de la PC que compila, no en el repo. Para que lleguen a Android, la clave de cuenta de servicio de Firebase tiene que estar cargada en Expo (Credentials → Android → FCM V1).
 
 ## Demo
 

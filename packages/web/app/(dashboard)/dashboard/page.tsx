@@ -25,6 +25,7 @@ import { listPendingWeanings } from "@/features/batches/lib/api";
 import { fetchOverview } from "@/features/finance/lib/api";
 import { bob, shortDate } from "@/features/finance/lib/format";
 import { listInventory } from "@/features/inventory/lib/api";
+import { groupAlerts } from "@greeet/shared/alerts";
 import { listAlerts } from "@/features/observations/lib/api";
 import { ALERT_TYPE_LABELS, type AlertSeverity } from "@/features/observations/types";
 import { getFarmStats } from "@/features/stats/lib/api";
@@ -156,9 +157,7 @@ export default function DashboardHomePage() {
   const upcomingTasks = [...(tasks.data ?? [])]
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))
     .slice(0, 6);
-  const topAlerts = [...(alerts.data ?? [])]
-    .sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[a.severity] - { HIGH: 0, MEDIUM: 1, LOW: 2 }[b.severity]))
-    .slice(0, 6);
+  const topAlerts = groupAlerts(alerts.data ?? []).slice(0, 6);
   const pendingWeanings = weanings.data?.filter((w) => w.remainingCount > 0) ?? [];
 
   const today = new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
@@ -364,13 +363,16 @@ export default function DashboardHomePage() {
               <EmptyLine>Sin alertas pendientes.</EmptyLine>
             ) : (
               <ul className="divide-y">
-                {topAlerts.map((a) => (
-                  <ListRow key={a.id} right={<StatusBadge tone={SEVERITY_TONE[a.severity]}>{SEVERITY_LABEL[a.severity]}</StatusBadge>}>
-                    <p className="truncate text-[13px]">{a.message}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {ALERT_TYPE_LABELS[a.type] ?? a.type}
-                      {a.pen ? ` · Jaula ${a.pen.code}` : ""}
-                      {a.animal ? ` · ${a.animal.earTag}` : ""}
+                {topAlerts.map(({ type, severity, items: [first, ...rest] }) => (
+                  <ListRow key={type} right={<StatusBadge tone={SEVERITY_TONE[severity]}>{SEVERITY_LABEL[severity]}</StatusBadge>}>
+                    <p className="truncate text-[13px]">
+                      {ALERT_TYPE_LABELS[type] ?? type}
+                      {rest.length > 0 && <span className="ml-1.5 text-muted-foreground">{rest.length + 1}</span>}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {first.animal ? `${first.animal.earTag}: ` : first.pen ? `Jaula ${first.pen.code}: ` : ""}
+                      {first.message}
+                      {rest.length > 0 ? ` y ${rest.length} más` : ""}
                     </p>
                   </ListRow>
                 ))}

@@ -132,7 +132,9 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
               <TableCell>{x.purpose}</TableCell>
               <TableCell>{x.vehiclePlate || "—"}</TableCell>
               <TableCell>{x.disinfected ? "Sí" : "No"}</TableCell>
-              <TableCell>{x.exitedAt ? when(x.exitedAt) : <StatusBadge tone="info">Dentro</StatusBadge>}</TableCell>
+              <TableCell>
+                {!x.exitedAt ? <StatusBadge tone="info">Dentro</StatusBadge> : x.autoExit ? <span className="text-muted-foreground" title="Nadie marcó la salida: se cerró al terminar el día">Sin marcar</span> : when(x.exitedAt)}
+              </TableCell>
               <TableCell className="text-right">
                 <RowActions
                   actions={[

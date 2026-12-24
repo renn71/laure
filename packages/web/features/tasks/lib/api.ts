@@ -52,7 +52,8 @@ export type FarmTask = {
   dose?: number | null;
 };
 
-export type TaskTreatment = { itemId?: string; quantity: number };
+/** `withoutStock`: queda en el historial sin descontar (producto que no está cargado en el almacén). */
+export type TaskTreatment = { itemId?: string; quantity: number; withoutStock?: boolean };
 
 export type TaskSummary = { pending: number; overdue: number; today: number; mine: number };
 

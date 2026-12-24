@@ -5,7 +5,7 @@ import { getProductionSettings } from "../../../lib/production-settings.js";
 import { generateHealthTasks } from "../../health-protocols/index.js";
 import { reportError } from "../../../lib/report-error.js";
 import { featureOn, getFarmFeatures } from "../../../core/farm-features.js";
-import { sendDailyTaskSummaries } from "../../../lib/notify.js";
+import { closeForgottenVisits, sendDailyTaskSummaries, sendOpenVisitsReminder } from "../../../lib/notify.js";
 import { runBillingCycle } from "../../billing/services/billing-cycle.service.js";
 
 const DAY_MS = 86400000;
@@ -157,6 +157,10 @@ export async function runFarmAutomation(farmId: string): Promise<void> {
   if (modules.includes("tasks") && state.healthCalendar) await generateHealthTasks(farmId);
   await notifyNewAlerts(farmId, created);
   if (modules.includes("tasks")) await sendDailyTaskSummaries(farmId);
+  if (state.visitAutoExit) {
+    await closeForgottenVisits(farmId);
+    await sendOpenVisitsReminder(farmId);
+  }
 }
 
 const INTERVAL_MS = 30 * 60 * 1000;

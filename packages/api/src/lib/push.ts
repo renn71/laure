@@ -32,8 +32,15 @@ export async function sendPushToUsers(farmId: string, userIds: string[], payload
             devices.map((d) => ({ to: d.token, sound: "default", title: payload.title, body: payload.body, data: payload.data })),
           ),
         });
-        delivered = res.ok;
         if (!res.ok) error = `Expo push HTTP ${res.status}`;
+        else {
+          // Expo responde 200 aunque un teléfono falle: el resultado de cada uno viene en `data`, en el mismo orden.
+          const { data = [] } = (await res.json()) as { data?: { status: string; message?: string; details?: { error?: string } }[] };
+          delivered = data.some((t) => t.status === "ok");
+          error = data.find((t) => t.status !== "ok")?.message ?? null;
+          const gone = devices.filter((_, i) => data[i]?.details?.error === "DeviceNotRegistered").map((d) => d.token);
+          if (gone.length > 0) await prisma.deviceToken.updateMany({ where: { token: { in: gone } }, data: { isActive: false } });
+        }
       } catch (e) {
         error = e instanceof Error ? e.message : "push failed";
       }

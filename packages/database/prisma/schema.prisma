@@ -2306,6 +2306,8 @@ model VisitorLog {
   disinfected    Boolean   @default(false)
   enteredAt      DateTime  @default(now()) @map("entered_at")
   exitedAt       DateTime? @map("exited_at")
+  /// La cerró el sistema al terminar el día: nadie marcó la salida.
+  autoExit       Boolean   @default(false) @map("auto_exit")
   notes          String?
   userId         String?   @map("user_id")
   createdAt      DateTime  @default(now()) @map("created_at")

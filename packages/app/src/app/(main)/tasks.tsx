@@ -1,8 +1,9 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { Spacing } from '@/common/constants/theme';
-import { QueuedOfflineError } from '@/common/lib/api-client';
+import { ApiError, QueuedOfflineError } from '@/common/lib/api-client';
 import { useLayout } from '@/common/hooks/use-layout';
 import { Button } from '@/components/ui/button';
 import { Section } from '@/components/ui/card';
@@ -11,6 +12,7 @@ import { EmptyState, ErrorState, LoadingState, StatTile } from '@/components/ui/
 import { DateField, NumberField, TextField } from '@/components/ui/fields';
 import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Sheet } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { canPerform, useActiveRole } from '@/features/auth';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
@@ -48,6 +50,8 @@ export default function TasksScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [treatTask, setTreatTask] = useState<FarmTask | null>(null);
   const [treatQty, setTreatQty] = useState('');
+  /** Mensaje de la API cuando el almacén no tiene lo que se aplicó. */
+  const [shortage, setShortage] = useState<string | null>(null);
 
   const summary = useTaskSummary();
   // Quien no tiene tareas propias (p. ej. el administrador) entra viendo las de la granja.
@@ -78,19 +82,21 @@ export default function TasksScreen() {
 
   const shown = filter === 'today' ? groups.today : filter === 'overdue' ? groups.overdue : filter === 'open' ? groups.open : groups.done;
 
-  async function onComplete(t: FarmTask, quantity?: number) {
+  async function onComplete(t: FarmTask, quantity?: number, withoutStock = false) {
     if (quantity == null && taskNeedsTreatment(t) && treatTask?.id !== t.id) {
       setTreatQty(t.dose ? String(t.dose) : '');
+      setShortage(null);
       setTreatTask(t);
       return;
     }
     setBusyId(t.id);
     try {
-      await complete.mutateAsync({ id: t.id, ...(quantity ? { treatment: { quantity } } : {}) });
+      await complete.mutateAsync({ id: t.id, ...(quantity ? { treatment: { quantity, ...(withoutStock ? { withoutStock } : {}) } } : {}) });
       setTreatTask(null);
       toast.success(quantity ? 'Vacunación registrada' : 'Tarea completada', t.title);
     } catch (e) {
-      toast.fromError(e, 'No se pudo completar');
+      if (e instanceof ApiError && e.code === 'INSUFFICIENT_STOCK') setShortage(e.message);
+      else toast.fromError(e, 'No se pudo completar');
     } finally {
       setBusyId(null);
     }
@@ -182,14 +188,25 @@ export default function TasksScreen() {
           <View style={{ gap: Spacing.two }}>
             <Button
               size="lg"
-              label="Completar y registrar"
+              label={shortage ? 'Registrar sin descontar' : 'Completar y registrar'}
               icon="check"
               haptic
               block
               disabled={!(Number(treatQty.replace(',', '.')) > 0)}
               loading={!!treatTask && busyId === treatTask.id}
-              onPress={() => treatTask && onComplete(treatTask, Number(treatQty.replace(',', '.')))}
+              onPress={() => treatTask && onComplete(treatTask, Number(treatQty.replace(',', '.')), !!shortage)}
             />
+            {shortage && canPerform(role, 'operate_warehouse') ? (
+              <Button
+                variant="outline"
+                label="Ir al almacén a cargarlo"
+                block
+                onPress={() => {
+                  setTreatTask(null);
+                  router.push('/almacen');
+                }}
+              />
+            ) : null}
             <Button variant="ghost" label="Completar sin registrar" block onPress={() => treatTask && onComplete(treatTask, 0)} />
           </View>
         }>
@@ -198,11 +215,16 @@ export default function TasksScreen() {
             label={`${treatTask.inventoryItem?.name} · ${treatTask.batch ? `lote ${treatTask.batch.code}` : `animal ${treatTask.animal?.earTag}`}`}
             unit={treatTask.inventoryItem?.unit}
             value={treatQty}
-            onChangeText={setTreatQty}
+            onChangeText={(v) => {
+              setTreatQty(v);
+              setShortage(null);
+            }}
             decimals={2}
+            error={shortage}
             hint="Se descuenta del almacén y queda en el historial sanitario."
           />
         )}
+        {shortage ? <Text variant="muted">Si ya la aplicaste, regístrala sin descontar: queda en el historial y cuenta el tiempo de retiro.</Text> : null}
       </Sheet>
     </Screen>
   );

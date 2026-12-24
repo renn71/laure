@@ -44,6 +44,8 @@ const completeTaskSchema = z.object({
       itemId: z.string().optional(), // por defecto, el producto del protocolo
       quantity: z.number().positive().max(100000),
       warehouseId: z.string().optional(),
+      /** El producto no está cargado en el almacén: queda en el historial sin descontar. */
+      withoutStock: z.boolean().optional(),
     })
     .optional(),
 });
@@ -177,8 +179,8 @@ async function completeTaskHandler(req: FastifyRequest<{ Params: IdParams }>, re
       quantity: body.treatment.quantity,
       ...(task.batchId ? { batchId: task.batchId } : { animalId: task.animalId! }),
       ...(body.treatment.warehouseId ? { warehouseId: body.treatment.warehouseId } : {}),
-      notes: `Tarea: ${task.title}`,
-    });
+      notes: `Tarea: ${task.title}${body.treatment.withoutStock ? " (sin descontar del almacén)" : ""}`,
+    }, { withoutStock: body.treatment.withoutStock });
   }
 
   return reply.send(

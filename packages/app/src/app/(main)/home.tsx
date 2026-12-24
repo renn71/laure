@@ -1,3 +1,4 @@
+import { groupAlerts } from '@greeet/shared/alerts';
 import { router, type Href } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +15,7 @@ import { canPerform, canSwitchFarm, hasModule, isFeatureOn, useActiveRole } from
 import { useFarmData } from '@/features/farm3d/use-farm-data';
 import { PenMap } from '@/features/home/pen-map';
 import { usePendingWeanings, useUnreadAlerts } from '@/features/monitor/lib/queries';
-import { ALERT_SEVERITY_ORDER, ALERT_TYPE_LABELS, alertPenLocation } from '@/features/monitor/types';
+import { ALERT_TYPE_LABELS, alertPenLocation } from '@/features/monitor/types';
 import { OfflineBanner, useOfflineStatus } from '@/features/offline/components/offline-banner';
 import { SyncIndicator } from '@/features/offline/components/sync-indicator';
 import { useTaskSummary } from '@/features/tasks/lib/queries';
@@ -45,9 +46,7 @@ export default function HomeScreen() {
   const { offline, pending, failed } = useOfflineStatus();
 
   const pendingWeanings = (weanings.data ?? []).filter((w) => w.remainingCount > 0);
-  const urgentAlerts = [...alerts.unread].sort(
-    (a, b) => ALERT_SEVERITY_ORDER.indexOf(a.severity) - ALERT_SEVERITY_ORDER.indexOf(b.severity),
-  );
+  const alertGroups = groupAlerts(alerts.unread);
   const barns = (farm.model?.plan.items ?? []).flatMap((item) => {
     const inner = farm.model?.interiors.find((e) => e.itemId === item.id);
     return inner && inner.pens.length ? [{ item, inner }] : [];
@@ -90,22 +89,22 @@ export default function HomeScreen() {
   ) : null;
 
   const alertList = (
-    <Section title="Requiere atención" action={alerts.total > 4 ? `Ver las ${alerts.total}` : undefined} onAction={canMonitor ? openAlerts : go('/avisos')}>
+    <Section title="Requiere atención" action={alerts.total > 1 ? `Ver las ${alerts.total}` : undefined} onAction={canMonitor ? openAlerts : go('/avisos')}>
       <Card padded={false}>
-        {urgentAlerts.length === 0 ? (
+        {alertGroups.length === 0 ? (
           <Text style={s.calm}>Todo en orden por ahora.</Text>
         ) : (
-          urgentAlerts.slice(0, layout.splitView ? 8 : 4).map((a, i) => {
+          alertGroups.slice(0, layout.splitView ? 8 : 4).map(({ type, severity, items: [a, ...rest] }, i) => {
             const loc = alertPenLocation(a);
             return (
-              <Pressable key={a.id} accessibilityRole="button" onPress={canMonitor ? openAlerts : go('/avisos')} style={({ pressed }) => [s.alert, i > 0 && s.alertLine, pressed && { backgroundColor: C.surfaceMuted }]}>
-                <View style={[s.alertBar, { backgroundColor: SEVERITY_COLOR[a.severity] }]} />
+              <Pressable key={type} accessibilityRole="button" onPress={canMonitor ? openAlerts : go('/avisos')} style={({ pressed }) => [s.alert, i > 0 && s.alertLine, pressed && { backgroundColor: C.surfaceMuted }]}>
+                <View style={[s.alertBar, { backgroundColor: SEVERITY_COLOR[severity] }]} />
                 <View style={{ flex: 1 }}>
                   <View style={s.alertHead}>
-                    <Text style={s.alertTitle} numberOfLines={1}>{ALERT_TYPE_LABELS[a.type] ?? a.type}{loc ? ` · ${loc.code}` : ''}</Text>
+                    <Text style={s.alertTitle} numberOfLines={1}>{ALERT_TYPE_LABELS[type] ?? type}{rest.length ? ` · ${rest.length + 1}` : loc ? ` · ${loc.code}` : ''}</Text>
                     <Text style={s.alertDate}>{formatShortDate(a.createdAt)}</Text>
                   </View>
-                  <Text style={s.alertText} numberOfLines={2}>{a.message}</Text>
+                  <Text style={s.alertText} numberOfLines={2}>{rest.length && a.animal ? `${a.animal.earTag}: ` : ''}{a.message}{rest.length ? ` y ${rest.length} más` : ''}</Text>
                 </View>
               </Pressable>
             );

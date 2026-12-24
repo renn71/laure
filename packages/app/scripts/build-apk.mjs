@@ -88,6 +88,10 @@ function copyDir(src, dest, top = true) {
   }
 }
 copyDir(APP_DIR, BUILD_DIR);
+// Avisos al celular (Firebase): el archivo no va al repo porque es público.
+const googleServices = path.join(os.homedir(), '.laure', 'google-services.json');
+if (!fs.existsSync(googleServices)) throw new Error(`Falta ${googleServices} (consola de Firebase, proyecto desa-granja-porcina)`);
+fs.copyFileSync(googleServices, path.join(BUILD_DIR, 'google-services.json'));
 fs.rmSync(path.join(BUILD_DIR, 'vendor'), { recursive: true, force: true });
 copyDir(SHARED_DIR, path.join(BUILD_DIR, 'vendor', 'shared'));
 

@@ -47,6 +47,8 @@ export type Visitor = {
   disinfected: boolean;
   enteredAt: string;
   exitedAt: string | null;
+  /** La cerró el sistema al terminar el día. */
+  autoExit: boolean;
 };
 
 export const LOG_TYPES = {

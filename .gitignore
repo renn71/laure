@@ -45,3 +45,6 @@ backups/
 
 # Fotos subidas en desarrollo
 uploads/
+
+# Firebase (avisos al celular): vive en ~/.laure
+google-services.json

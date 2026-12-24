@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { groupAlerts } from "@greeet/shared/alerts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check, CheckCheck } from "lucide-react";
 import { useQuery as useAuthQuery } from "@tanstack/react-query";
@@ -9,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { listAlerts, markAlertRead } from "@/features/observations/lib/api";
-import { ALERT_SEVERITY_STYLES, ALERT_TYPE_LABELS } from "@/features/observations/types";
+import { ALERT_TYPE_LABELS } from "@/features/observations/types";
 import type { AlertRow } from "@/features/observations/types";
 
 const SEVERITY_DOT: Record<AlertRow["severity"], string> = {
@@ -17,6 +19,9 @@ const SEVERITY_DOT: Record<AlertRow["severity"], string> = {
   MEDIUM: "bg-warning-soft-foreground",
   LOW:    "bg-muted-foreground/40",
 };
+
+/** Cuántos avisos del mismo tipo se ven antes de "Ver más". */
+const COLLAPSED = 2;
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -41,18 +46,15 @@ export function NotificationBell() {
   });
 
   const read = useMutation({
-    mutationFn: (id: string) => markAlertRead(farmId!, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts", farmId] }),
-  });
-
-  const readAll = useMutation({
-    mutationFn: async () => {
-      await Promise.all(alerts.map((a) => markAlertRead(farmId!, a.id)));
+    mutationFn: async (rows: AlertRow[]) => {
+      await Promise.all(rows.map((a) => markAlertRead(farmId!, a.id)));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts", farmId] }),
   });
 
+  const [expanded, setExpanded] = useState<string[]>([]);
   const unread = alerts.length;
+  const groups = groupAlerts(alerts);
 
   return (
     <Popover>
@@ -78,8 +80,8 @@ export function NotificationBell() {
               variant="ghost"
               size="sm"
               className="h-7 gap-1 text-xs text-muted-foreground"
-              onClick={() => readAll.mutate()}
-              disabled={readAll.isPending}
+              onClick={() => read.mutate(alerts)}
+              disabled={read.isPending}
             >
               <CheckCheck className="size-3.5" />
               Marcar todas
@@ -95,29 +97,48 @@ export function NotificationBell() {
         ) : (
           <ScrollArea className="max-h-96">
             <div className="divide-y">
-              {alerts.map((a) => (
-                <div key={a.id} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/40 transition-colors">
-                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${SEVERITY_DOT[a.severity]}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold leading-snug">{ALERT_TYPE_LABELS[a.type]}</p>
-                    <p className="text-xs text-muted-foreground leading-snug mt-0.5 line-clamp-2">{a.message}</p>
-                    {a.animal && (
-                      <p className="font-mono text-[10px] text-muted-foreground mt-0.5">{a.animal.earTag}</p>
+              {groups.map((g) => {
+                const open = expanded.includes(g.type);
+                const label = ALERT_TYPE_LABELS[g.type] ?? g.type;
+                return (
+                  <section key={g.type} className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className={`size-2 shrink-0 rounded-full ${SEVERITY_DOT[g.severity]}`} />
+                      <p className="min-w-0 flex-1 truncate text-xs font-semibold">
+                        {label}
+                        {g.items.length > 1 && <span className="ml-1.5 font-normal text-muted-foreground">{g.items.length}</span>}
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                        title={g.items.length > 1 ? `Marcar como leídas: ${label}` : "Marcar como leída"}
+                        onClick={() => read.mutate(g.items)}
+                        disabled={read.isPending}
+                      >
+                        {g.items.length > 1 ? <CheckCheck className="size-3.5" /> : <Check className="size-3.5" />}
+                      </Button>
+                    </div>
+                    <ul className="mt-1 space-y-1.5 pl-4">
+                      {(open ? g.items : g.items.slice(0, COLLAPSED)).map((a) => (
+                        <li key={a.id} className="text-xs leading-snug text-muted-foreground">
+                          {a.animal && <span className="font-medium text-foreground">{a.animal.earTag} · </span>}
+                          {a.message} <span className="whitespace-nowrap text-[10px]">· {timeAgo(a.createdAt)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {g.items.length > COLLAPSED && (
+                      <button
+                        type="button"
+                        className="mt-1.5 pl-4 text-xs font-medium text-primary-strong hover:underline"
+                        onClick={() => setExpanded((e) => (open ? e.filter((t) => t !== g.type) : [...e, g.type]))}
+                      >
+                        {open ? "Ver menos" : `Ver ${g.items.length - COLLAPSED} más`}
+                      </button>
                     )}
-                    <p className="text-[10px] text-muted-foreground mt-1">{timeAgo(a.createdAt)}</p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
-                    title="Marcar como leída"
-                    onClick={() => read.mutate(a.id)}
-                    disabled={read.isPending}
-                  >
-                    <Check className="size-3.5" />
-                  </Button>
-                </div>
-              ))}
+                  </section>
+                );
+              })}
             </div>
           </ScrollArea>
         )}

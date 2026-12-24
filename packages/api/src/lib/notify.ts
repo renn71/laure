@@ -108,3 +108,42 @@ export async function sendDailyTaskSummaries(farmId: string, now = new Date()): 
   }
   return sent;
 }
+
+/** Desde qué hora local se avisa que alguien sigue dentro. */
+const VISITS_HOUR = 18;
+
+/** Fin del día local en que entró la visita (23:59 en Bolivia). */
+export function visitDayEnd(enteredAt: Date): Date {
+  return new Date(localDayStart(enteredAt).getTime() + 86_400_000 - 60_000);
+}
+
+/** Cierra las visitas de días anteriores a las que nadie les marcó la salida. */
+export async function closeForgottenVisits(farmId: string, now = new Date()): Promise<number> {
+  const rows = await prisma.visitorLog.findMany({
+    where: { farmId, exitedAt: null, enteredAt: { lt: localDayStart(now) } },
+    select: { id: true, enteredAt: true },
+  });
+  for (const v of rows) {
+    await prisma.visitorLog.updateMany({ where: { id: v.id, exitedAt: null }, data: { exitedAt: visitDayEnd(v.enteredAt), autoExit: true } });
+  }
+  return rows.length;
+}
+
+/** Al final de la tarde, una vez por día: recuerda a los administradores quién sigue dentro de la granja. */
+export async function sendOpenVisitsReminder(farmId: string, now = new Date()): Promise<void> {
+  if (localHour(now) < VISITS_HOUR || !(await featureOn(farmId, "pushAlerts"))) return;
+  const dayStart = localDayStart(now);
+  const inside = await prisma.visitorLog.findMany({ where: { farmId, exitedAt: null }, orderBy: { enteredAt: "asc" }, select: { visitorName: true } });
+  if (inside.length === 0) return;
+  const sent = await prisma.notificationLog.findFirst({
+    where: { farmId, sentAt: { gte: dayStart }, data: { path: ["type"], equals: "visits" } },
+    select: { id: true },
+  });
+  if (sent) return;
+  const names = inside.slice(0, 3).map((v) => v.visitorName).join(", ");
+  await sendPushToUsers(farmId, await usersWithRoles(farmId, [FarmRole.FARM_ADMIN]), {
+    title: inside.length === 1 ? "Una visita sigue dentro" : `${inside.length} visitas siguen dentro`,
+    body: `${names}${inside.length > 3 ? ` y ${inside.length - 3} más` : ""}. Marca la salida si ya se fueron.`,
+    data: { type: "visits" },
+  });
+}
