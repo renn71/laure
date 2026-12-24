@@ -3,8 +3,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight, Baby, Bell, BellRing, Boxes, Building2, CalendarCheck, CalendarHeart, Check, ChevronDown,
-  CloudOff, DoorOpen, Grid3x3, HeartPulse, LayoutDashboard, MapPin, MessageCircle, Monitor, PiggyBank,
-  RefreshCw, Rocket, Scale, ShieldCheck, ShoppingCart, Smartphone, Sprout, Stethoscope, Syringe, Truck,
+  CloudOff, DoorOpen, Grid3x3, HeartPulse, LayoutDashboard, MapPin, MessageCircle, PiggyBank,
+  RefreshCw, Rocket, Scale, ShoppingCart, Smartphone, Sprout, Stethoscope, Syringe, Truck,
   Video, Warehouse, Wheat,
 } from "lucide-react";
 
@@ -510,11 +510,6 @@ export default function LandingPage({ openLogin, redirectTo }: Props) {
 
         <div className="relative mx-auto grid min-h-[100svh] max-w-7xl items-center gap-4 px-5 pb-16 pt-32 lg:grid-cols-[1.05fr_1fr] lg:pb-10 lg:pt-24">
           <div className="relative z-10">
-            <div className="lp-rise mb-7 inline-flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3.5 text-[13px] text-[#3D5068] shadow-sm" style={{ animationDelay: "100ms" }}>
-              <span className="rounded-full bg-[#EAF4FD] px-2.5 py-0.5 text-[12px] font-semibold text-[#2A6BB0]">Nuevo</span>
-              App de campo que funciona sin señal
-            </div>
-
             <h1 className="font-brand text-[clamp(2.4rem,5.3vw,4.5rem)] font-bold leading-[0.98] tracking-[-0.045em]">
               <SplitWords text="Tu granja porcina," delay={150} />
               <br />
@@ -536,19 +531,6 @@ export default function LandingPage({ openLogin, redirectTo }: Props) {
                 <MessageCircle className="size-[18px] text-[#2A6BB0]" />
                 Escríbenos por WhatsApp
               </a>
-            </div>
-
-            <div className="lp-rise mt-12 flex flex-wrap gap-x-6 gap-y-3 text-[14px] text-[#536479]" style={{ animationDelay: "850ms" }}>
-              {[
-                { icon: Monitor, t: "Panel web" },
-                { icon: Smartphone, t: "App Android / iOS" },
-                { icon: Building2, t: "Multi-granja" },
-                { icon: ShieldCheck, t: "Roles y permisos" },
-              ].map((c) => (
-                <span key={c.t} className="inline-flex items-center gap-2">
-                  <c.icon className="size-4 text-[#2A6BB0]" /> {c.t}
-                </span>
-              ))}
             </div>
           </div>
 

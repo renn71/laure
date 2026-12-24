@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck, Smartphone, Wifi } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Logo, LogoMark } from "@/components/brand/logo";
@@ -89,17 +89,6 @@ export function LoginDialog({
             <p className="mt-3 text-sm leading-relaxed text-[#3D5068]">
               Partos, lotes, sanidad y ventas — todo sincronizado entre la oficina y el galpón.
             </p>
-            <div className="mt-6 flex flex-wrap gap-2 text-[11px] text-[#0A1F3D]">
-              {[
-                { icon: ShieldCheck, t: "Acceso por roles" },
-                { icon: Smartphone, t: "Misma cuenta en la app" },
-                { icon: Wifi, t: "Funciona sin señal" },
-              ].map((c) => (
-                <span key={c.t} className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1">
-                  <c.icon className="size-3 text-[#2A6BB0]" /> {c.t}
-                </span>
-              ))}
-            </div>
           </div>
         </div>
 
@@ -108,7 +97,6 @@ export function LoginDialog({
           <div className="mb-8 md:hidden">
             <Logo size={28} tone="dark" />
           </div>
-          <p className="mb-2 text-[13px] font-medium text-[#2A6BB0]">Panel administrativo</p>
           <DialogTitle className="font-brand text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#0A1F3D]">
             Inicia sesión
           </DialogTitle>
