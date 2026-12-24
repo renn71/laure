@@ -4,6 +4,7 @@ import type { FarmRole, SessionAccess } from '../types';
 const ACTION_PERMISSIONS = {
   create_mother: ['animals.mothers.create'],
   create_batch: ['batches.lots.create'],
+  record_cycles: ['animals.mothers.cycles'],
   weigh_animal: ['animals.mothers.weigh'],
   weigh_batch: ['batches.lots.weigh'],
   record_food: ['warehouse.food.feed'],
@@ -46,8 +47,8 @@ export function setCurrentAccess(access: SessionAccess | null | undefined): void
 
 const LEGACY_ACTIONS: Record<FarmRole, ActionKey[]> = {
   FARM_ADMIN: Object.keys(ACTION_PERMISSIONS) as ActionKey[],
-  CARETAKER: ['create_mother', 'create_batch', 'weigh_animal', 'weigh_batch', 'record_food', 'view_food', 'move_animal', 'move_batch', 'discard_animal', 'discard_batch', 'record_observation', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor', 'record_activity'],
-  VETERINARIAN: ['apply_treatment', 'weigh_animal', 'weigh_batch', 'record_observation', 'discard_animal', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor', 'record_activity'],
+  CARETAKER: ['create_mother', 'record_cycles', 'create_batch', 'weigh_animal', 'weigh_batch', 'record_food', 'view_food', 'move_animal', 'move_batch', 'discard_animal', 'discard_batch', 'record_observation', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor', 'record_activity'],
+  VETERINARIAN: ['apply_treatment', 'record_cycles', 'weigh_animal', 'weigh_batch', 'record_observation', 'discard_animal', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor', 'record_activity'],
   SECURITY: ['record_observation', 'view_tasks', 'complete_task', 'record_visitor', 'record_activity'],
   WAREHOUSE: ['view_food', 'view_tasks', 'complete_task', 'view_warehouse', 'operate_warehouse', 'view_transfers', 'receive_transfers'],
 };

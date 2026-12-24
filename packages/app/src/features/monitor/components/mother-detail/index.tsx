@@ -46,6 +46,7 @@ export function MotherDetail({
 }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
   const role = useActiveRole();
+  const seeFood = canPerform(role, 'view_food') && isFeatureOn('feedBags');
   const permissions = {
     weight: canPerform(role, 'weigh_animal'),
     food: canPerform(role, 'record_food') && isFeatureOn('feedBags'),
@@ -53,6 +54,7 @@ export function MotherDetail({
     observation: canPerform(role, 'record_observation'),
     move: canPerform(role, 'move_animal'),
     baja: canPerform(role, 'discard_animal'),
+    cycles: canPerform(role, 'record_cycles'),
   };
 
   const {
@@ -81,7 +83,7 @@ export function MotherDetail({
         <ActivityIndicator size="large" color={C.textSubtle} style={{ marginVertical: Spacing.five }} />
       ) : activeAction.kind === 'none' ? (
         <>
-          <DetailTabs<ActiveTab> active={activeTab} onChange={setActiveTab} tabs={TABS} />
+          <DetailTabs<ActiveTab> active={activeTab} onChange={setActiveTab} tabs={TABS.filter((t) => t.value !== 'alimento' || seeFood)} />
 
           {activeTab === 'resumen' && (
             <SummaryTab
