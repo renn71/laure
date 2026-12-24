@@ -112,7 +112,7 @@ export function CountsPage() {
   const router = useRouter();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const canManage = canMe(me, "warehouse.manage");
+  const canManage = canMe(me, "warehouse.counts.create");
   const [newOpen, setNewOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<CountStatus | "all">("all");

@@ -4,8 +4,8 @@ import { permissionsForPath } from "@/lib/route-access";
 export const SETTINGS_TABS = [
   { label: "Granja", href: "/configuracion/granja", base: "/configuracion/granja" },
   { label: "Funciones", href: "/configuracion/funciones", base: "/configuracion/funciones" },
-  { label: "Usuarios", href: "/configuracion/usuarios", base: "/configuracion/usuarios" },
-  { label: "Roles", href: "/configuracion/roles", base: "/configuracion/roles" },
+  { label: "Personal", href: "/configuracion/usuarios", base: "/configuracion/usuarios" },
+  { label: "Puestos y permisos", href: "/configuracion/roles", base: "/configuracion/roles" },
   { label: "Registros", href: "/configuracion/registros", base: "/configuracion/registros" },
   { label: "Inventario", href: "/configuracion/inventario", base: "/configuracion/inventario" },
   { label: "Infraestructura", href: "/configuracion/infraestructura/ambientes", base: "/configuracion/infraestructura" },

@@ -162,7 +162,8 @@ export type CashAccount = {
   bankName: string | null;
   accountNumber: string | null;
   openingBalanceBob: number;
-  balanceBob: number;
+  /** `null` si la persona no puede ver «Caja y bancos». */
+  balanceBob: number | null;
   isDefault: boolean;
   isActive: boolean;
   notes: string | null;

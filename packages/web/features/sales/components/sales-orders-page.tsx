@@ -95,9 +95,11 @@ function OrderCard({ order }: { order: SalesOrder }) {
           <span>{order.pricePerKgBob?.toFixed(2) ?? "—"}</span>
         </div>
         {canDispatch(order.status) && (
-          <Button size="sm" asChild className="mt-1 w-full">
-            <Link href={`/ventas/despachos?orderId=${order.id}`}>Despachar</Link>
-          </Button>
+          <Can permission="sales.dispatch.create">
+            <Button size="sm" asChild className="mt-1 w-full">
+              <Link href={`/ventas/despachos?orderId=${order.id}`}>Despachar</Link>
+            </Button>
+          </Can>
         )}
       </CardContent>
     </Card>
@@ -191,9 +193,9 @@ export function SalesOrdersPage() {
         <RowActions
           actions={[
             { label: "Ver pedido", icon: <Eye />, primary: true, onSelect: () => setDetailOrder(row.original) },
-            { label: "Despachar", icon: <Truck />, primary: true, permission: "sales.edit", hidden: !canDispatch(row.original.status), href: `/ventas/despachos?orderId=${row.original.id}` },
+            { label: "Despachar", icon: <Truck />, primary: true, permission: "sales.dispatch.create", hidden: !canDispatch(row.original.status), href: `/ventas/despachos?orderId=${row.original.id}` },
             {
-              label: "Cancelar pedido", icon: <Ban />, destructive: true, permission: "sales.edit", hidden: !canCancel(row.original),
+              label: "Cancelar pedido", icon: <Ban />, destructive: true, permission: "sales.orders.delete", hidden: !canCancel(row.original),
               onSelect: () => cancel(row.original.id),
               confirm: { title: "¿Cancelar este pedido?", description: "Esta acción no se puede deshacer." },
             },
@@ -226,7 +228,7 @@ export function SalesOrdersPage() {
       <PageHeader
         title="Pedidos de venta"
         description="Negociación comercial antes del despacho"
-        actions={<Can permission={"sales.create"}><Button onClick={() => setWizardOpen(true)}>
+        actions={<Can permission="sales.orders.create"><Button onClick={() => setWizardOpen(true)}>
           <Plus className="size-3.5" /> Nuevo pedido
         </Button></Can>}
       />
@@ -250,7 +252,7 @@ export function SalesOrdersPage() {
           description="Crea el primer pedido de venta para negociar con un cliente antes del despacho."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={<Button onClick={() => setWizardOpen(true)}><Plus className="size-3.5" /> Nuevo pedido</Button>}
+          action={<Can permission="sales.orders.create"><Button onClick={() => setWizardOpen(true)}><Plus className="size-3.5" /> Nuevo pedido</Button></Can>}
         />
       ) : viewMode === "table" ? (
         <Table className="min-w-[800px]">

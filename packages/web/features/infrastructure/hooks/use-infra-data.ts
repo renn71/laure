@@ -16,7 +16,7 @@ export function useInfraData() {
 
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
 
-  const isAdmin = canMe(me, "infrastructure.manage");
+  const canCreate = canMe(me, "infrastructure.setup.create");
 
-  return { me, farmId, isAdmin, loadingMe, qc, router };
+  return { me, farmId, canCreate, loadingMe, qc, router };
 }

@@ -631,10 +631,10 @@ export function BatchesPage() {
           <RowActions
             actions={[
               { label: "Ver lote", icon: <Eye />, primary: true, onSelect: () => setDialog({ type: "detail", batch: b }) },
-              { label: "Registrar peso", icon: <Scale />, primary: true, permission: "batches.weigh", hidden: closed, onSelect: () => setDialog({ type: "weight", batch: b }) },
-              { label: "Dividir lote", icon: <Scissors />, permission: "batches.transfer", hidden: closed, onSelect: () => setDialog({ type: "split", batch: b }) },
-              { label: "Transferir de sección", icon: <ArrowRightLeft />, permission: "batches.transfer", hidden: closed, onSelect: () => setDialog({ type: "transfer", batch: b }) },
-              { label: "Cerrar lote", icon: <X />, destructive: true, permission: "batches.close", hidden: closed, onSelect: () => setDialog({ type: "close", batch: b }) },
+              { label: "Registrar peso", icon: <Scale />, primary: true, permission: "batches.lots.weigh", hidden: closed, onSelect: () => setDialog({ type: "weight", batch: b }) },
+              { label: "Dividir lote", icon: <Scissors />, permission: "batches.lots.transfer", hidden: closed, onSelect: () => setDialog({ type: "split", batch: b }) },
+              { label: "Transferir de sección", icon: <ArrowRightLeft />, permission: "batches.lots.transfer", hidden: closed, onSelect: () => setDialog({ type: "transfer", batch: b }) },
+              { label: "Cerrar lote", icon: <X />, destructive: true, permission: "batches.lots.close", hidden: closed, onSelect: () => setDialog({ type: "close", batch: b }) },
             ]}
           />
         );
@@ -678,7 +678,7 @@ export function BatchesPage() {
       <PageHeader
         title="Lotes"
         description="Grupos de lechones por sección"
-        actions={<Can permission={"batches.create"}><Button onClick={() => setDialog({ type: "create" })}>
+        actions={<Can permission={"batches.lots.create"}><Button onClick={() => setDialog({ type: "create" })}>
           <Plus className="size-3.5" />
           Nuevo lote
         </Button></Can>}

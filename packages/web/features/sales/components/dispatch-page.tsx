@@ -175,7 +175,7 @@ export function DispatchPage() {
                   {o.plannedHeadCount} cab · {o.environment.name ?? o.environment.code} · Bs {o.pricePerKgBob}/kg
                 </p>
               </div>
-              <Can permission="sales.edit"><Button onClick={() => setDispatchOrderId(o.id)}>Registrar despacho</Button></Can>
+              <Can permission="sales.dispatch.create"><Button onClick={() => setDispatchOrderId(o.id)}>Registrar despacho</Button></Can>
             </div>
           ))}
         </div>

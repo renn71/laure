@@ -1,5 +1,6 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { assertTenant, assertAdmin } from "../../../core/route-authz.js";
+import { assertTenant, assertAdmin, assertCan } from "../../../core/route-authz.js";
+import { getFarmAccess, hasAnyPermission } from "../../../core/access.js";
 import {
   listSuppliers,
   getSupplier,
@@ -226,7 +227,11 @@ export async function deleteExpenseHandler(req: FastifyRequest<{ Params: IdParam
 export async function listCashAccountsHandler(req: FastifyRequest<{ Params: FarmParams }>, reply: FastifyReply) {
   const farmId = await adminFarm(req, reply);
   if (!farmId) return;
-  return reply.send(await listCashAccounts(farmId));
+  const accounts = await listCashAccounts(farmId);
+  const access = await getFarmAccess(req.claims!.sub, farmId);
+  if (access && hasAnyPermission(access, ["finance.cash.view"])) return reply.send(accounts);
+  // Quien registra gastos o compras elige la cuenta, pero no ve cuánto dinero hay.
+  return reply.send(accounts.filter((a) => a.isActive).map(({ id, farmId, name, type, currency, isDefault, isActive }) => ({ id, farmId, name, type, currency, isDefault, isActive, balanceBob: null })));
 }
 
 export async function getCashAccountHandler(req: FastifyRequest<{ Params: IdParams }>, reply: FastifyReply) {
@@ -327,6 +332,13 @@ export async function customerCreditHandler(
 
 const CSV_REPORTS = ["purchases", "expenses", "cash-movements", "payables", "receivables"] as const;
 type CsvReport = (typeof CSV_REPORTS)[number];
+const CSV_ACCESS: Record<CsvReport, string> = {
+  purchases: "finance.purchases.view",
+  expenses: "finance.expenses.view",
+  "cash-movements": "finance.cash.view",
+  payables: "finance.payables.view",
+  receivables: "finance.receivables.view",
+};
 
 export async function exportCsvHandler(
   req: FastifyRequest<{ Params: { farmId: string; report: string } }>,
@@ -338,6 +350,7 @@ export async function exportCsvHandler(
   if (!CSV_REPORTS.includes(report)) {
     return reply.code(404).send({ error: "Reporte no disponible", code: "REPORT_NOT_FOUND" });
   }
+  if (!(await assertCan(reply, req.claims!, farmId, [CSV_ACCESS[report]]))) return;
   const q = periodQuerySchema.parse(req.query ?? {});
 
   let rows: Record<string, unknown>[] = [];

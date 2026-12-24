@@ -1,4 +1,7 @@
-export type CatalogPermission = { key: string; label: string };
+export type CatalogPermission = { key: string; action: string; label: string };
+
+/** Una pantalla del menú y lo que se puede hacer en ella. */
+export type CatalogView = { key: string; label: string; permissions: CatalogPermission[] };
 
 export type CatalogModule = {
   key: string;
@@ -8,6 +11,7 @@ export type CatalogModule = {
   core: boolean;
   defaultEnabled: boolean;
   dependsOn: string[];
+  views: CatalogView[];
   permissions: CatalogPermission[];
 };
 

@@ -93,10 +93,9 @@ function GridSkeleton() {
 // ── Grid card ─────────────────────────────────────────────────────────────────
 
 function EnvCard({
-  env, isAdmin, onEdit, onDelete,
+  env, onEdit, onDelete,
 }: {
   env: EnvironmentSummary;
-  isAdmin: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -118,8 +117,8 @@ function EnvCard({
           <RowActions
             className="-mr-1.5 -mt-1.5"
             actions={[
-              { label: "Editar", icon: <Pencil />, primary: true, hidden: !isAdmin, onSelect: onEdit },
-              { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: onDelete },
+              { label: "Editar", icon: <Pencil />, primary: true, permission: "infrastructure.setup.edit", onSelect: onEdit },
+              { label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "infrastructure.setup.delete", onSelect: onDelete },
             ]}
           />
         </div>
@@ -155,7 +154,6 @@ function EnvCard({
 // ── Columns ───────────────────────────────────────────────────────────────────
 
 function buildColumns(
-  isAdmin: boolean,
   onEdit: (env: EnvironmentSummary) => void,
   onDelete: (env: EnvironmentSummary) => void,
 ): ColumnDef<EnvironmentSummary>[] {
@@ -218,8 +216,8 @@ function buildColumns(
       cell: ({ row }) => (
         <RowActions
           actions={[
-            { label: "Editar", icon: <Pencil />, primary: true, hidden: !isAdmin, onSelect: () => onEdit(row.original) },
-            { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: () => onDelete(row.original) },
+            { label: "Editar", icon: <Pencil />, primary: true, permission: "infrastructure.setup.edit", onSelect: () => onEdit(row.original) },
+            { label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "infrastructure.setup.delete", onSelect: () => onDelete(row.original) },
           ]}
         />
       ),
@@ -231,7 +229,7 @@ function buildColumns(
 
 export function EnvironmentsView() {
   const envTypes = useEnvTypes();
-  const { farmId, isAdmin, loadingMe, me, router, qc } = useInfraData();
+  const { farmId, canCreate, loadingMe, me, router, qc } = useInfraData();
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -274,8 +272,8 @@ export function EnvironmentsView() {
   }, [environments, search, filterTypes]);
 
   const columns = useMemo(
-    () => buildColumns(isAdmin, setEditing, setConfirmDel),
-    [isAdmin]
+    () => buildColumns(setEditing, setConfirmDel),
+    []
   );
 
   const table = useReactTable({
@@ -306,7 +304,7 @@ export function EnvironmentsView() {
       <PageHeader
         title="Ambientes"
         description={<>{environments.length} ambiente{environments.length !== 1 ? "s" : ""}</>}
-        actions={<>{isAdmin && (
+        actions={<>{canCreate && (
           <EnvDialog farmId={farmId} onDone={() => refetch()}>
             <Button type="button" size="sm">
               <Plus className="mr-1.5 size-4" /> Nuevo ambiente
@@ -334,7 +332,7 @@ export function EnvironmentsView() {
           description="Crea el primer ambiente para organizar la infraestructura de tu granja."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={isAdmin && (
+          action={canCreate && (
             <EnvDialog farmId={farmId} onDone={() => refetch()}>
               <Button size="sm"><Plus className="mr-1.5 size-4" /> Nuevo ambiente</Button>
             </EnvDialog>
@@ -371,7 +369,6 @@ export function EnvironmentsView() {
             <EnvCard
               key={row.original.id}
               env={row.original}
-              isAdmin={isAdmin}
               onEdit={() => setEditing(row.original)}
               onDelete={() => setConfirmDel(row.original)}
             />

@@ -556,7 +556,7 @@ export function MonitorPage() {
       setMotherTarget(mother);
     } else if (showBatchData && batch) {
       setBatchTarget(batch);
-    } else if (showBatchData && pen.status === "empty" && selectedEnvId) {
+    } else if (showBatchData && pen.status === "empty" && selectedEnvId && canMe(me, "batches.lots.create")) {
       setNewBatchTarget({ pen, environmentId: selectedEnvId });
     }
   }
@@ -594,7 +594,7 @@ export function MonitorPage() {
         ) : (
           <SiteMapExplorer
             farmId={farmId}
-            canEdit={canMe(me, "infrastructure.manage")}
+            canEdit={canMe(me, "infrastructure.setup.edit")}
             onOpenBarn={openBarnFromMap}
             onOpenMother={setMotherTarget}
             onOpenBatch={setBatchTarget}

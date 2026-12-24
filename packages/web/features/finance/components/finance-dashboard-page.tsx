@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Download, Landmark, PiggyBank, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
+import { AccessLink } from "@/components/access-link";
 import { Page, PageHeader, Panel, StatTile } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,10 +177,10 @@ function Breakdown({
 
 function PanelLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
+    <AccessLink href={href} className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
       {children}
       <ChevronRight className="size-3" />
-    </Link>
+    </AccessLink>
   );
 }
 
@@ -392,15 +392,15 @@ export function FinanceDashboardPage() {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Link href="/finanzas/caja" className="rounded-lg [&>div]:transition-colors [&>div]:hover:border-foreground/20">
+          <AccessLink plain href="/finanzas/caja" className="rounded-lg [&>div]:transition-colors [&>div]:hover:border-foreground/20">
             <StatTile label="Efectivo disponible" value={bob(o.cashBob)} hint="Caja y bancos, hoy" icon={Wallet} />
-          </Link>
-          <Link href="/finanzas/cobranzas" className="rounded-lg [&>div]:transition-colors [&>div]:hover:border-foreground/20">
+          </AccessLink>
+          <AccessLink plain href="/finanzas/cobranzas" className="rounded-lg [&>div]:transition-colors [&>div]:hover:border-foreground/20">
             <StatTile label="Por cobrar" value={bob(o.receivableBob)} hint="Ventas a crédito" icon={ArrowDownRight} />
-          </Link>
-          <Link href="/finanzas/por-pagar" className="rounded-lg [&>div]:transition-colors [&>div]:hover:border-foreground/20">
+          </AccessLink>
+          <AccessLink plain href="/finanzas/por-pagar" className="rounded-lg [&>div]:transition-colors [&>div]:hover:border-foreground/20">
             <StatTile label="Por pagar" value={bob(o.payableBob)} hint="Compras a crédito" icon={ArrowUpRight} />
-          </Link>
+          </AccessLink>
           <StatTile
             label="Capital de trabajo"
             value={bob(o.workingCapitalBob)}

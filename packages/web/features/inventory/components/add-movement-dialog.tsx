@@ -52,7 +52,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
   const warehouseId = (pickedWarehouse && warehouses.some((w) => w.id === pickedWarehouse) ? pickedWarehouse : "") || fallbackId;
   const warehouseStock = item.stocks?.find((st) => st.warehouseId === warehouseId)?.quantity ?? (item.stocks ? 0 : item.stock);
 
-  const [type, setType] = useState<MovementType>(initial?.type ?? "ENTRY");
+  const [type, setType] = useState<MovementType>(initial?.type ?? (isAdmin ? "ENTRY" : "EXIT"));
   const [quantity, setQuantity] = useState(initial?.quantity?.toString() ?? "");
   const [batchId, setBatchId] = useState("");
   const [lotId, setLotId] = useState(initial?.lotId ?? "");
@@ -126,7 +126,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
   });
 
   function reset() {
-    setType("ENTRY"); setQuantity(""); setAnimalId(""); setDiagnosis(""); setNotes(""); setBagCount(""); setWeightPerBag(""); setUnitCostBob(""); setPickedWarehouse(initialWarehouseId ?? "");
+    setType(isAdmin ? "ENTRY" : "EXIT"); setQuantity(""); setAnimalId(""); setDiagnosis(""); setNotes(""); setBagCount(""); setWeightPerBag(""); setUnitCostBob(""); setPickedWarehouse(initialWarehouseId ?? "");
     setBatchId(""); setLotId(""); setLotNumber(""); setExpires("");
   }
 

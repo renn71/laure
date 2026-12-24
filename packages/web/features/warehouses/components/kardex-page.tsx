@@ -74,7 +74,7 @@ export function KardexPage() {
   const params = useSearchParams();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const canManage = canMe(me, "warehouse.manage");
+  const canTransfer = canMe(me, "warehouse.transfers.create");
   const { warehouses, active } = useWarehouses(farmId);
 
   const [warehouseId, setWarehouseId] = useState(params.get("almacen") ?? ALL_WAREHOUSES);
@@ -140,7 +140,7 @@ export function KardexPage() {
             {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
             <span className="hidden sm:inline">Exportar</span>
           </Button>
-          {canManage && active.length > 1 && (
+          {canTransfer && active.length > 1 && (
             <Button type="button" onClick={() => setTransferOpen(true)}>
               <ArrowLeftRight className="size-3.5" />Transferir
             </Button>

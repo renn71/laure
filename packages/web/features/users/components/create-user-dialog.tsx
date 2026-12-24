@@ -69,8 +69,8 @@ export function CreateUserDialog({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent showCloseButton={false} className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Nuevo usuario</DialogTitle>
-          <DialogDescription>Se crea en esta granja con los roles que elijas.</DialogDescription>
+          <DialogTitle>Nueva persona</DialogTitle>
+          <DialogDescription>Entra a esta granja con el puesto que elijas.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="space-y-2">
@@ -92,7 +92,7 @@ export function CreateUserDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Roles / puestos</Label>
+            <Label>Puesto</Label>
             <RolePicker farmId={farmId} scope={scope} value={roleIds} onChange={setRoleIds} />
           </div>
         </div>

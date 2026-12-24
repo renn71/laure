@@ -18,7 +18,7 @@ export default function AppTabs() {
   const { data: summary } = useTaskSummary();
   const urgent = (summary?.overdue ?? 0) + (summary?.today ?? 0);
   // Escanear abre fichas de animales/lotes para registrar algo: sin permiso de registro no tiene uso.
-  const canScan = canPerform(role, 'record_observation') || canPerform(role, 'record_weight') || canPerform(role, 'apply_treatment');
+  const canScan = canPerform(role, 'record_observation') || canPerform(role, 'weigh_animal') || canPerform(role, 'weigh_batch') || canPerform(role, 'apply_treatment');
   const tabs: { name: string; href: string; label: string; icon: IconName; show: boolean; main?: boolean; badge?: number }[] = [
     { name: 'home', href: '/home', label: 'Inicio', icon: 'home', show: true },
     { name: 'monitor', href: '/monitor', label: 'Granja', icon: 'warehouse', show: canPerform(role, 'view_monitor') },

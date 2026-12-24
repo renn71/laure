@@ -76,12 +76,10 @@ export function SettlementsPage() {
                   Granja: {e.farmHeadCount} cab · {e.farmNetWeightKg.toFixed(0)} kg neto · est. {e.estimatedAmountBob.toFixed(2)} Bs
                 </p>
               </div>
-              <Can permission="sales.settle">
               <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setVoidId(e.id)}>Anular</Button>
-                <Button onClick={() => setActiveId(e.id)}>Registrar peso matadero</Button>
+                <Can permission="sales.settlements.delete"><Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setVoidId(e.id)}>Anular</Button></Can>
+                <Can permission="sales.settlements.create"><Button onClick={() => setActiveId(e.id)}>Registrar peso matadero</Button></Can>
               </div>
-              </Can>
             </div>
           ))}
         </div>
@@ -192,7 +190,7 @@ function ConfirmSettlementRow({ farmId, executionId, amount }: { farmId: string;
   return (
     <div className="flex justify-between items-center border rounded p-3 text-sm">
       <span>Monto: {amount.toFixed(2)} Bs</span>
-      <Can permission="sales.settle">
+      <Can permission="sales.settlements.create">
         <Button size="sm" disabled={mut.isPending} onClick={() => mut.mutate()}>Confirmar liquidación</Button>
       </Can>
     </div>

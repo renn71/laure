@@ -279,7 +279,9 @@ export function InfrastructurePage() {
 
   const { data: me, isLoading: loadingMe } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const isAdmin = canMe(me, "infrastructure.manage");
+  const canCreate = canMe(me, "infrastructure.setup.create");
+  const canEdit = canMe(me, "infrastructure.setup.edit");
+  const canDelete = canMe(me, "infrastructure.setup.delete");
 
   const { data: environments = [], refetch: refetchEnvs } = useQuery({
     enabled: !!farmId,
@@ -361,7 +363,7 @@ export function InfrastructurePage() {
       <PageHeader
         title="Infraestructura"
         description="Ambientes, galpones y mapa de jaulas."
-        actions={<>{isAdmin && (
+        actions={<>{canCreate && (
           <div className="flex gap-2">
             {tab === "environments" && (
               <EnvDialog farmId={farmId} onDone={refreshAll}>
@@ -401,7 +403,7 @@ export function InfrastructurePage() {
         <div className="space-y-3">
           {environments.length === 0 && (
             <Card><CardContent className="pt-6">
-              <p className="text-muted-foreground text-sm">Sin ambientes.{isAdmin ? " Crea el primero." : ""}</p>
+              <p className="text-muted-foreground text-sm">Sin ambientes.{canCreate ? " Crea el primero." : ""}</p>
             </CardContent></Card>
           )}
           {environments.map((env) => (
@@ -411,7 +413,7 @@ export function InfrastructurePage() {
                   <CardTitle className="text-base">{env.name}</CardTitle>
                   <CardDescription>{ENV_TYPE_LABELS[env.type]}</CardDescription>
                 </div>
-                {isAdmin && (
+                {(canEdit || canDelete) && (
                   <div className="flex gap-1 shrink-0">
                     <EnvDialog farmId={farmId} initial={env} onDone={refreshAll}>
                       <Button type="button" variant="ghost" size="icon">
@@ -463,7 +465,7 @@ export function InfrastructurePage() {
           )}
           {environments.length > 0 && barns.length === 0 && (
             <Card><CardContent className="pt-6">
-              <p className="text-muted-foreground text-sm">Sin galpones.{isAdmin ? " Crea el primero." : ""}</p>
+              <p className="text-muted-foreground text-sm">Sin galpones.{canCreate ? " Crea el primero." : ""}</p>
             </CardContent></Card>
           )}
           {barns.map((barn) => (
@@ -484,7 +486,7 @@ export function InfrastructurePage() {
                   >
                     Ver mapa
                   </Button>
-                  {isAdmin && (
+                  {(canEdit || canDelete) && (
                     <>
                       <BarnDialog farmId={farmId} environments={environments} initial={barn} onDone={refreshAll}>
                         <Button type="button" variant="ghost" size="icon">

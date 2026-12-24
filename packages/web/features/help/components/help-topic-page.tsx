@@ -36,7 +36,7 @@ export function HelpTopicPage({ topicKey }: { topicKey: string }) {
         />
         <p className="text-[15px] leading-relaxed text-muted-foreground">{topic.about}</p>
         {ready && !allowed && (
-          <p className="text-[13px] text-muted-foreground">Tu granja o tu rol no tiene esta parte activa. Un administrador puede cambiarlo.</p>
+          <p className="text-[13px] text-muted-foreground">Tu granja o tu puesto no tiene esta parte activa. Un administrador puede cambiarlo.</p>
         )}
       </div>
 

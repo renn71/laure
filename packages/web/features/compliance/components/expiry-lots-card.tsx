@@ -26,7 +26,8 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { canAny } = useAccess();
-  const canManage = canAny(["warehouse.manage"]);
+  const canAdd = canAny(["warehouse.stock.create"]);
+  const canDiscard = canAny(["warehouse.movements.create"]);
   const qc = useQueryClient();
   const [form, setForm] = useState(EMPTY);
   const [discard, setDiscard] = useState<InventoryLot | null>(null);
@@ -65,7 +66,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {canManage && (
+        {canAdd && (
           <div className={`grid items-end gap-3 ${severalWarehouses ? "sm:grid-cols-6" : "sm:grid-cols-5"}`}>
             <div className="space-y-1.5">
               <Label>Producto</Label>
@@ -118,7 +119,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
                       {new Date(l.expiresAt).toLocaleDateString("es-BO")}
                       {days < 0 ? " (vencido)" : ""}
                     </span>
-                    {canManage && (
+                    {canDiscard && (
                       <Button size="sm" variant={days < 0 ? "destructive" : "outline"} onClick={() => setDiscard(l)}>Dar de baja</Button>
                     )}
                   </span>
@@ -134,7 +135,7 @@ export function ExpiryLotsCard({ category }: { category?: InventoryCategory }) {
           farmId={farmId}
           item={discardItem}
           warehouseId={discard.warehouse?.id}
-          isAdmin={canManage}
+          isAdmin={canDiscard}
           open
           onOpenChange={(v) => {
             if (!v) {

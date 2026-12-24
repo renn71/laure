@@ -4,6 +4,7 @@ import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useCanOpen } from "@/components/access-link";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { listReorder } from "../lib/api";
 
 /** `showEmpty`: dentro de una pestaña, muestra la tarjeta aunque no haya nada que comprar. */
 export function ReorderCard({ category, showEmpty }: { category?: string; showEmpty?: boolean }) {
+  const canOpen = useCanOpen();
   const featureOn = useAccess().isOn("reorder");
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
@@ -27,9 +29,11 @@ export function ReorderCard({ category, showEmpty }: { category?: string; showEm
           <CardTitle className="text-base">Conviene comprar</CardTitle>
           <CardDescription>Bajo el mínimo o con menos de 14 días de consumo, descontando lo que ya está pedido.</CardDescription>
         </div>
-        <Button size="sm" variant="outline" asChild>
-          <Link href="/finanzas/compras">Ir a compras</Link>
-        </Button>
+        {canOpen("/finanzas/compras") && (
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/finanzas/compras">Ir a compras</Link>
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? <p className="text-sm text-muted-foreground">Nada por ahora: todo está sobre el mínimo y alcanza para más de 14 días.</p> : (

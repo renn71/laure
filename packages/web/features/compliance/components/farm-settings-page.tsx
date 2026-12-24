@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useAccess } from "@/features/access/hooks/use-access";
+import { EditOnly } from "@/components/edit-only";
 import { PageTabs } from "@/components/page-tabs";
 import {
   downloadFarmCsv,
@@ -282,12 +283,12 @@ export function FarmSettingsPage() {
   return (
     <PageTabs
       tabs={[
-        { value: "datos", label: "Datos de la granja", content: profile.data ? <ProfileForm farmId={farmId} profile={profile.data} /> : <Skeleton className="h-64 w-full" /> },
+        { value: "datos", label: "Datos de la granja", content: profile.data ? <EditOnly permission="settings.farm.edit"><ProfileForm farmId={farmId} profile={profile.data} /></EditOnly> : <Skeleton className="h-64 w-full" /> },
         {
           value: "parametros",
           label: "Parámetros y metas",
           content: production.data ? (
-            <SettingsForm farmId={farmId} settings={production.data.settings} defaults={production.data.defaults} />
+<EditOnly permission="settings.farm.edit"><SettingsForm farmId={farmId} settings={production.data.settings} defaults={production.data.defaults} /></EditOnly>
           ) : (
             <Skeleton className="h-64 w-full" />
           ),

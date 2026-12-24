@@ -111,7 +111,8 @@ export type BatchPerformance = {
   feedKg: number;
   kgProduced: number | null;
   feedConversion: number | null;
-  totalCostBob: number;
+  /** `null` sin permiso «Ver costos». */
+  totalCostBob: number | null;
   costPerKgProducedBob: number | null;
   costIncomplete: boolean;
 };

@@ -128,7 +128,7 @@ function Editor({ farmId, scope, panel }: { farmId: string; scope: AccessScope; 
         );
       })}
 
-      <div className="sticky bottom-0 flex justify-end border-t bg-background py-3">
+      <div className="sticky -bottom-4 flex justify-end border-t bg-background py-3 md:-bottom-6">
         <Button disabled={!changed || save.isPending} onClick={() => save.mutate()}>Guardar cambios</Button>
       </div>
     </div>

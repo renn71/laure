@@ -40,7 +40,7 @@ export default function MoreScreen() {
 
   const work = [
     { title: 'Observación', sub: 'Enfermedad, muerte o conducta', href: '/observe', show: canPerform(role, 'record_observation') },
-    { title: 'Bioseguridad', sub: 'Visitas, limpieza y plagas', href: '/visitas', show: canPerform(role, 'record_visitor') && hasModule('biosecurity') },
+    { title: 'Bioseguridad', sub: 'Visitas, limpieza y plagas', href: '/visitas', show: (canPerform(role, 'record_visitor') || canPerform(role, 'record_activity')) && hasModule('biosecurity') },
     { title: 'Ventas', sub: 'Pedidos y cobros', href: '/ventas', show: canPerform(role, 'view_sales') && hasModule('sales') },
     { title: 'Almacén', sub: 'Existencias y movimientos', href: '/almacen', show: canPerform(role, 'view_warehouse') || canPerform(role, 'operate_warehouse') },
     { title: 'Guía sanitaria', sub: 'Diagnóstico paso a paso', href: '/diagnostic', show: canPerform(role, 'apply_treatment') && isFeatureOn('diagnosis') },

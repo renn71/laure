@@ -144,7 +144,7 @@ export function SuppliersPage() {
       <PageHeader
         title="Proveedores"
         description="Quién provee alimento, medicamentos y servicios."
-        actions={<Can permission={"finance.manage"}><Button onClick={openCreate}>
+        actions={<Can permission="finance.suppliers.create"><Button onClick={openCreate}>
           <Plus className="size-3.5" />
           Nuevo proveedor
         </Button></Can>}
@@ -208,8 +208,8 @@ export function SuppliersPage() {
                 <TableCell className="text-right">
                   <RowActions
                     actions={[
-                      { label: "Editar", icon: <Pencil />, primary: true, permission: "finance.manage", onSelect: () => openEdit(s) },
-                      { label: "Dar de baja", icon: <Trash2 />, destructive: true, permission: "finance.manage", onSelect: () => setToDelete(s) },
+                      { label: "Editar", icon: <Pencil />, primary: true, permission: "finance.suppliers.edit", onSelect: () => openEdit(s) },
+                      { label: "Dar de baja", icon: <Trash2 />, destructive: true, permission: "finance.suppliers.delete", onSelect: () => setToDelete(s) },
                     ]}
                   />
                 </TableCell>

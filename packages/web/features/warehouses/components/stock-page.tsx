@@ -18,7 +18,7 @@ import { listInventory } from "@/features/inventory/lib/api";
 import { AddMovementDialog } from "@/features/inventory/components/add-movement-dialog";
 import { CreateItemDialog } from "@/features/inventory/components/create-item-dialog";
 import { StockSectionTabs } from "@/features/inventory/components/stock-section-tabs";
-import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, type InventoryCategory, type InventoryItem } from "@/features/inventory/types";
+import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, MOVEMENT_PERMISSIONS, type InventoryCategory, type InventoryItem } from "@/features/inventory/types";
 import { useInventoryContext, useWarehouses } from "../hooks/use-warehouses";
 import { getValuation } from "../lib/api";
 import { bob } from "../types";
@@ -53,10 +53,10 @@ function levelOf(qty: number, min: number | null | undefined): Level {
 export function StockPage() {
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const canManage = canMe(me, "warehouse.manage");
+  const canTransfer = canMe(me, "warehouse.transfers.create");
   const { warehouses, active } = useWarehouses(farmId);
   const { settings } = useInventoryContext(farmId);
-  const canSeeValue = !!settings?.showValuation && (canManage || canMe(me, "finance.view"));
+  const canSeeValue = !!settings?.showValuation && canMe(me, "warehouse.stock.costs");
   const { data: valuation } = useQuery({
     enabled: !!farmId && canSeeValue,
     queryKey: ["valuation", farmId],
@@ -128,9 +128,9 @@ export function StockPage() {
     return (
       <RowActions
         actions={[
-          { label: "Ver movimientos", icon: <Eye />, primary: true, href: `/almacen/movimientos?insumo=${item.id}${whFilter ? `&almacen=${whFilter}` : ""}` },
-          { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, onSelect: () => setMovementItem(item) },
-          ...(canManage && multi
+          { label: "Ver movimientos", icon: <Eye />, primary: true, permission: "warehouse.movements.view", href: `/almacen/movimientos?insumo=${item.id}${whFilter ? `&almacen=${whFilter}` : ""}` },
+          { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, permission: MOVEMENT_PERMISSIONS, onSelect: () => setMovementItem(item) },
+          ...(canTransfer && multi
             ? [{ label: "Transferir", icon: <ArrowLeftRight />, hidden: item.stock <= 0, onSelect: () => setTransfer({ from: whFilter, itemId: item.id }) }]
             : []),
         ]}
@@ -143,12 +143,12 @@ export function StockPage() {
       <PageHeader
         title="Existencias"
         description="Stock de cada insumo por almacén"
-        actions={<>{canManage && multi && (
+        actions={<>{canTransfer && multi && (
             <Button type="button" variant="outline" onClick={() => setTransfer({ from: whFilter })} className="px-2.5 sm:px-3.5" aria-label="Transferir">
               <ArrowLeftRight className="size-3.5" /><span className="hidden sm:inline">Transferir</span>
             </Button>
           )}
-          {canManage && <CreateItemDialog farmId={farmId} />}</>}
+          {canMe(me, "warehouse.stock.create") && <CreateItemDialog farmId={farmId} />}</>}
       />
 
       <StockSectionTabs>
@@ -254,7 +254,7 @@ export function StockPage() {
         <AddMovementDialog
           farmId={farmId}
           item={movementItem}
-          isAdmin={canManage}
+          isAdmin={canMe(me, "warehouse.movements.create")}
           warehouseId={whFilter}
           open
           onOpenChange={(v) => { if (!v) setMovementItem(null); }}

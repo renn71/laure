@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FarmMembershipRowDto, MeResponse } from "@/features/auth/types";
+import { Can } from "@/components/can";
 import { Badge } from "@/components/ui/badge";
 import { EditRolesDialog } from "@/features/users/components/edit-roles-dialog";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
@@ -30,8 +31,8 @@ import { markSignedIn } from "@/lib/auth-storage";
 type FarmSummary = { id: string; name: string; city: string; country: string; createdAt: string };
 
 function canTenantManageFarm(me: MeResponse, farmId: string) {
-  // Gestionar usuarios lo concede el permiso settings.users (de cualquiera de sus roles).
-  return me.activeFarmId === farmId && !!me.access?.permissions.includes("settings.users");
+  // Ver al personal lo concede cualquiera de sus puestos.
+  return me.activeFarmId === farmId && !!me.access?.permissions.includes("settings.users.view");
 }
 
 function defaultFarmId(me: MeResponse, farms?: FarmSummary[]): string | undefined {
@@ -127,7 +128,7 @@ export function UsersPage() {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["farmMemberships", scope, farmId] });
-      toast.success("Usuario actualizado");
+      toast.success("Guardado");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -168,7 +169,7 @@ export function UsersPage() {
       },
       {
         id: "roles",
-        header: "Roles",
+        header: "Puestos",
         cell: ({ row }) => (
           <div className="flex flex-wrap items-center gap-1">
             {row.original.roles.map((r) => (
@@ -196,14 +197,14 @@ export function UsersPage() {
           return (
             <RowActions
               actions={[
-                { label: "Editar roles", icon: <Pencil />, primary: true, onSelect: () => setEditing(m) },
+                { label: "Cambiar puesto", icon: <Pencil />, primary: true, permission: "settings.users.edit", onSelect: () => setEditing(m) },
                 m.isActive
                   ? {
-                      label: "Dar de baja", icon: <UserX />, destructive: true, disabled: isPatching,
+                      label: "Dar de baja", icon: <UserX />, permission: "settings.users.edit", destructive: true, disabled: isPatching,
                       onSelect: () => patchMembership({ membershipId: m.membershipId, isActive: false }),
                       confirm: { title: `¿Dar de baja a ${m.firstName} ${m.lastName}?`, description: "Ya no podrá entrar a esta granja. Puedes reactivarlo cuando quieras." },
                     }
-                  : { label: "Reactivar", icon: <UserCheck />, disabled: isPatching, onSelect: () => patchMembership({ membershipId: m.membershipId, isActive: true }) },
+                  : { label: "Reactivar", icon: <UserCheck />, permission: "settings.users.edit", disabled: isPatching, onSelect: () => patchMembership({ membershipId: m.membershipId, isActive: true }) },
               ]}
             />
           );
@@ -236,22 +237,22 @@ export function UsersPage() {
   return (
     <div className="flex w-full flex-col gap-6">
       <PageHeader
-        title="Usuarios"
-        description="Alta de usuarios, roles (uno o varios) y alta/baja."
-        actions={<>{farmId && scope && (
+        title="Personal"
+        description="Quién entra a la granja y con qué puesto"
+        actions={<Can permission="settings.users.create">{farmId && scope && (
             <CreateUserDialog farmId={farmId} scope={scope}>
               <Button disabled={!showManage} type="button">
                 <Plus className="size-3.5" /> Nuevo
               </Button>
             </CreateUserDialog>
-          )}</>}
+          )}</Can>}
       />
 
       <Toolbar>
         <SearchField value={searchText} onChange={setSearchText} placeholder="Buscar por nombre o correo…" />
-        <FilterSelect allLabel="Todos los roles" value={roleFilter} onChange={setRoleFilter} options={roleNames.map((r) => ({ value: r, label: r }))} />
+        <FilterSelect allLabel="Todos los puestos" value={roleFilter} onChange={setRoleFilter} options={roleNames.map((r) => ({ value: r, label: r }))} />
         <SegmentedFilter
-          label="Estado del usuario"
+          label="Estado de la persona"
           value={activeFilter}
           onChange={setActiveFilter}
           options={[{ value: "all", label: "Todos" }, { value: "true", label: "Activos" }, { value: "false", label: "Inactivos" }]}
@@ -263,7 +264,7 @@ export function UsersPage() {
           <div>
             <CardTitle>Granja</CardTitle>
             <CardDescription>
-              {isSuperAdmin ? "Selecciona cualquier granja (SuperAdmin)." : "Usuarios de la granja en la que estás."}
+              {isSuperAdmin ? "Selecciona cualquier granja (SuperAdmin)." : "Personas de la granja en la que estás."}
             </CardDescription>
           </div>
           <div className="flex min-w-[12rem] max-w-xs flex-col gap-2 md:min-w-64">
@@ -313,11 +314,11 @@ export function UsersPage() {
         <CardContent className="space-y-4 pt-6">
           {tenantLacksAdminRole && (
             <Callout tone="warning">
-              Tus roles actuales en esta granja no permiten administrar usuarios.
+              Tu puesto en esta granja no permite ver al personal.
             </Callout>
           )}
           {noFarmSelected && (
-            <p className="text-muted-foreground text-sm">Selecciona o configura una granja para cargar usuarios.</p>
+            <p className="text-muted-foreground text-sm">Selecciona o configura una granja para ver a su personal.</p>
           )}
           {!noFarmSelected && loadingMembers && showManage && (
             <div className="flex items-center gap-2">

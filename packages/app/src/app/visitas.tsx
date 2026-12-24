@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useFarm } from '@/common/hooks/use-farm';
+import { canPerform, useActiveRole } from '@/features/auth';
 import { apiGet, apiPost, QueuedOfflineError } from '@/common/lib/api-client';
 import { Spacing } from '@/common/constants/theme';
 import { Button } from '@/components/ui/button';
@@ -101,12 +102,16 @@ export default function VisitasScreen() {
   const [contact, setContact] = useState<Contact>('none');
   const [disinfected, setDisinfected] = useState<'yes' | 'no'>('no');
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<'visits' | 'logs'>('visits');
+  const role = useActiveRole();
+  const doVisits = canPerform(role, 'record_visitor');
+  const doLogs = canPerform(role, 'record_activity');
+  const [picked, setTab] = useState<'visits' | 'logs'>('visits');
+  const tab = !doVisits ? 'logs' : !doLogs ? 'visits' : picked;
 
   const visitors = useQuery({
     queryKey: ['visitors', farmId],
     queryFn: () => apiGet<Visitor[]>(token!, `/farms/${farmId}/biosecurity/visitors`),
-    enabled: ready,
+    enabled: ready && doVisits,
   });
   const inside = (visitors.data ?? []).filter((v) => !v.exitedAt);
   const refresh = () => qc.invalidateQueries({ queryKey: ['visitors', farmId] });
@@ -149,14 +154,14 @@ export default function VisitasScreen() {
   return (
     <Screen tabs={false} keyboard refreshing={visitors.isRefetching} onRefresh={() => void visitors.refetch()} header={<ScreenHeader title="Bioseguridad" back />}>
       <View style={{ gap: Spacing.four }}>
-        <SegmentedControl<'visits' | 'logs'>
+        {doVisits && doLogs ? <SegmentedControl<'visits' | 'logs'>
           value={tab}
           onChange={(v) => setTab(v)}
           options={[
             { value: 'visits', label: 'Visitas y vehículos' },
             { value: 'logs', label: 'Actividades' },
           ]}
-        />
+        /> : null}
         {tab === 'logs' ? <Activities token={token!} farmId={farmId!} ready={ready} /> : (
         <View style={{ gap: Spacing.four }}>
         <View style={{ gap: Spacing.three }}>

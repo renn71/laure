@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useAccess } from "@/features/access/hooks/use-access";
 import { useAuth } from "@/hooks/use-auth";
 import { listInventory } from "@/features/inventory/lib/api";
 
@@ -133,6 +134,7 @@ function NewProtocolDialog({ farmId, onClose }: { farmId: string; onClose: () =>
 export function HealthCalendarPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
+  const { can } = useAccess();
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
 
@@ -162,7 +164,7 @@ export function HealthCalendarPage() {
       <PageHeader
         title="Calendario sanitario"
         description="Define vacunas y desparasitaciones: el sistema crea la tarea para el cuidador cuando se acerca la fecha (hasta 7 días antes). Los protocolos los define tu veterinario."
-        actions={<Can permission={["medicine.manage", "tasks.manage"]}><Button onClick={() => setCreating(true)}>
+        actions={<Can permission="medicine.calendar.create"><Button onClick={() => setCreating(true)}>
           <Plus className="size-3.5" /> Nuevo protocolo
         </Button></Can>}
       />
@@ -189,10 +191,11 @@ export function HealthCalendarPage() {
                 </div>
                 <Switch
                   checked={p.isActive}
+                  disabled={!can("medicine.calendar.edit")}
                   onCheckedChange={(v) => toggle.mutate({ id: p.id, isActive: v })}
                   aria-label="Activo"
                 />
-                <Button
+                {can("medicine.calendar.delete") && <Button
                   size="icon"
                   variant="ghost"
                   title="Eliminar"
@@ -201,7 +204,7 @@ export function HealthCalendarPage() {
                   }}
                 >
                   <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                </Button>}
               </CardContent>
             </Card>
           ))}

@@ -19,7 +19,7 @@ import { PAYMENT_METHOD_LABELS, type PaymentMethod, type Purchase } from "../typ
 type Props = {
   farmId: string;
   order: Purchase;
-  accounts: { id: string; name: string; balanceBob: number; isActive: boolean }[];
+  accounts: { id: string; name: string; balanceBob: number | null; isActive: boolean }[];
   medicineIds: Set<string>;
   onClose: () => void;
   onReceived: () => void;
@@ -128,7 +128,7 @@ export function ReceiveOrderDialog({ farmId, order, accounts, medicineIds, onClo
                   <SelectTrigger><SelectValue placeholder="Predeterminada" /></SelectTrigger>
                   <SelectContent>
                     {accounts.filter((a) => a.isActive).map((a) => (
-                      <SelectItem key={a.id} value={a.id}>{a.name} · {bob(a.balanceBob)}</SelectItem>
+                      <SelectItem key={a.id} value={a.id}>{a.name}{a.balanceBob == null ? "" : ` · ${bob(a.balanceBob)}`}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

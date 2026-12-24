@@ -68,7 +68,7 @@ export async function addMovementHandler(request: FastifyRequest, reply: Fastify
 
   // Altas y ajustes de inventario exigen gestionar el almacén; las salidas las pueden hacer quienes tratan o dan de comer.
   if (parsed.data.type === MovementType.ENTRY || parsed.data.type === MovementType.ADJUSTMENT) {
-    if (!(await assertCan(reply, request.claims!, farmId, ["warehouse.manage"]))) return;
+    if (!(await assertCan(reply, request.claims!, farmId, ["warehouse.movements.create"]))) return;
   }
 
   const movement = await inventoryService.addMovement(farmId, id, request.claims!.sub, parsed.data);

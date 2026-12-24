@@ -1,6 +1,6 @@
-import { prisma, CycleStatus, BatchStatus } from "@greeet/database";
+import { prisma, CycleStatus, BatchStatus, type AlertType } from "@greeet/database";
 
-export async function getFarmStats(farmId: string) {
+export async function getFarmStats(farmId: string, alertTypes: AlertType[]) {
   const [
     totalMothers,
     gestating,
@@ -20,7 +20,7 @@ export async function getFarmStats(farmId: string) {
     prisma.animalBatch.count({ where: { farmId, status: BatchStatus.ACTIVE, environment: { type: "REARING" } } }),
     prisma.animalBatch.count({ where: { farmId, status: BatchStatus.ACTIVE, environment: { type: "GROWING" } } }),
     prisma.animalBatch.count({ where: { farmId, status: BatchStatus.ACTIVE, environment: { type: "FINISHING" } } }),
-    prisma.alert.count({ where: { farmId, isRead: false } }),
+    prisma.alert.count({ where: { farmId, isRead: false, type: { in: alertTypes } } }),
   ]);
 
   const cutoff = new Date();

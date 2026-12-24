@@ -41,9 +41,11 @@ async function assertParents(farmId: string, sireId?: string | null, damId?: str
 export async function listAnimals(
   farmId: string,
   query: { type?: string; status?: string; penId?: string; search?: string },
+  scope: { full: AnimalType[]; pick: AnimalType[] },
 ) {
-  const where: Record<string, unknown> = { farmId };
-  if (query.type && Object.values(AnimalType).includes(query.type as AnimalType)) where.type = query.type;
+  const asked = Object.values(AnimalType).find((t) => t === query.type);
+  const types = [...scope.full, ...scope.pick].filter((t) => !asked || t === asked);
+  const where: Record<string, unknown> = { farmId, type: { in: types } };
   if (query.status && Object.values(AnimalStatus).includes(query.status as AnimalStatus)) where.status = query.status;
   if (query.penId) where.penId = query.penId;
   if (query.search) where.earTag = { contains: query.search, mode: "insensitive" };
@@ -67,11 +69,15 @@ export async function listAnimals(
       }
     : { pen: penInclude, _count: { select: { reproductiveCycles: true } } };
 
-  return prisma.animal.findMany({
+  const animals = await prisma.animal.findMany({
     where,
     include,
     orderBy: [{ status: "asc" }, { earTag: "asc" }],
   });
+  // De los que solo puede elegir en un formulario no se envía la ficha (peso, costo, notas, ciclos).
+  return animals.map((a) =>
+    scope.full.includes(a.type) ? a : { id: a.id, farmId: a.farmId, earTag: a.earTag, type: a.type, status: a.status, penId: a.penId, pen: a.pen },
+  );
 }
 
 /** `imported`: hato que ya estaba en la granja al cargar el sistema, no entra en cuarentena. */

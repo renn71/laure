@@ -9,7 +9,7 @@ export function ConfigShell({ children }: { children: React.ReactNode }) {
   const wide = usePathname().startsWith("/configuracion/infraestructura/plano");
   return (
     <div className="flex w-full flex-col gap-4">
-      {!wide && <PageHeader title="Configuración" description="Administrá usuarios, roles, registros e infraestructura de la granja." />}
+      {!wide && <PageHeader title="Configuración" description="Personal, puestos y permisos, instalaciones y ajustes de la granja." />}
       <SettingsNav />
       <EmbeddedHeaders>{children}</EmbeddedHeaders>
     </div>

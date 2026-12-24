@@ -47,8 +47,8 @@ function TaskMenu({ task, onComplete, onDelete }: { task: Task; onComplete: () =
   return (
     <RowActions
       actions={[
-        { label: "Completar", icon: <Check />, primary: true, permission: ["tasks.complete", "tasks.manage"], onSelect: onComplete, hidden: task.status === "DONE" },
-        { label: "Eliminar", icon: <Trash2 />, onSelect: onDelete, destructive: true, permission: "tasks.manage" },
+        { label: "Completar", icon: <Check />, primary: true, permission: "tasks.list.complete", onSelect: onComplete, hidden: task.status === "DONE" },
+        { label: "Eliminar", icon: <Trash2 />, onSelect: onDelete, destructive: true, permission: "tasks.list.delete" },
       ]}
     />
   );
@@ -167,7 +167,7 @@ export function TasksPage() {
         title="Tareas"
         description="Lo que el personal debe hacer hoy en la granja. Se sincroniza con la app móvil."
         actions={
-          <Can permission={"tasks.manage"}><Button onClick={() => setOpen(true)}>
+          <Can permission="tasks.list.create"><Button onClick={() => setOpen(true)}>
             <Plus className="size-3.5" />
             Nueva tarea
           </Button></Can>

@@ -245,7 +245,7 @@ export function PurchasesPage() {
             <Download className="size-3.5" />
             CSV
           </Button>
-          <Can permission={"finance.manage"}><Button onClick={() => setOpen(true)}>
+          <Can permission="finance.purchases.create"><Button onClick={() => setOpen(true)}>
             <Plus className="size-3.5" />
             Nueva compra
           </Button></Can></>}
@@ -307,13 +307,13 @@ export function PurchasesPage() {
                     <RowActions
                       actions={[
                         p.status === "DRAFT"
-                          ? { label: "Recibir", icon: <PackageCheck />, primary: true, permission: "finance.manage", onSelect: () => setReceiveTarget(p) }
+                          ? { label: "Recibir", icon: <PackageCheck />, primary: true, permission: "finance.purchases.edit", onSelect: () => setReceiveTarget(p) }
                           : {
-                              label: "Pagar", icon: <Wallet />, primary: true, permission: "finance.manage", hidden: p.status !== "RECEIVED" || saldo <= 0.01,
+                              label: "Pagar", icon: <Wallet />, primary: true, permission: "finance.purchases.edit", hidden: p.status !== "RECEIVED" || saldo <= 0.01,
                               onSelect: () => { setPayTarget(p); setPayAmount(String(saldo.toFixed(2))); },
                             },
                         {
-                          label: "Anular", icon: <Ban />, destructive: true, permission: "finance.manage", hidden: p.status === "CANCELLED",
+                          label: "Anular", icon: <Ban />, destructive: true, permission: "finance.purchases.delete", hidden: p.status === "CANCELLED",
                           onSelect: () => cancelMutation.mutate(p.id),
                           confirm: { title: "¿Anular esta compra?", description: `${p.supplier.name} · ${bob(p.totalBob)}.${p.status === "RECEIVED" ? " Se descuenta del stock lo que ingresó con ella." : ""}` },
                         },
@@ -433,7 +433,7 @@ export function PurchasesPage() {
                     <SelectTrigger><SelectValue placeholder="Predeterminada" /></SelectTrigger>
                     <SelectContent>
                       {accounts.filter((a) => a.isActive).map((a) => (
-                        <SelectItem key={a.id} value={a.id}>{a.name} · {bob(a.balanceBob)}</SelectItem>
+                        <SelectItem key={a.id} value={a.id}>{a.name}{a.balanceBob == null ? "" : ` · ${bob(a.balanceBob)}`}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

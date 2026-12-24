@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/can";
 import { PageTabs } from "@/components/page-tabs";
 import { PageHeader, StatusBadge, type Tone } from "@/components/ds";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -151,10 +152,10 @@ export default function VerracosPage() {
       <PageHeader
         title="Verracos"
         description="Reproductores de la granja: registro, estado y ubicación"
-        actions={<><Button onClick={() => setShowCreate(true)}>
+        actions={<Can permission="animals.boars.create"><Button onClick={() => setShowCreate(true)}>
           <Plus className="size-3.5" />
           Registrar verraco
-        </Button></>}
+        </Button></Can>}
       />
 
       {isLoading ? (
@@ -165,7 +166,7 @@ export default function VerracosPage() {
         <div className="flex flex-col items-center gap-2 py-16 text-muted-foreground">
           <Heart className="h-8 w-8" />
           <p className="text-sm">No hay verracos registrados</p>
-          <Button variant="outline" size="sm" onClick={() => setShowCreate(true)}>Registrar primero</Button>
+          <Can permission="animals.boars.create"><Button variant="outline" size="sm" onClick={() => setShowCreate(true)}>Registrar primero</Button></Can>
         </div>
       ) : (
         <PageTabs

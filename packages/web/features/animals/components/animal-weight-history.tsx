@@ -11,9 +11,9 @@ import { Label } from "@/components/ui/label";
 import { addWeight, deleteWeight, listWeights } from "../lib/api";
 import type { WeightRecord } from "../types";
 
-type Props = { farmId: string; animalId: string; isAdmin: boolean };
+type Props = { farmId: string; animalId: string; canWeigh: boolean };
 
-export function AnimalWeightHistory({ farmId, animalId, isAdmin }: Props) {
+export function AnimalWeightHistory({ farmId, animalId, canWeigh }: Props) {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [weight, setWeight] = useState("");
@@ -69,7 +69,7 @@ export function AnimalWeightHistory({ farmId, animalId, isAdmin }: Props) {
                 <span className="text-xs text-muted-foreground">
                   {new Date(r.recordedAt).toLocaleDateString("es-BO")}
                 </span>
-                {isAdmin && (
+                {canWeigh && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -120,7 +120,7 @@ export function AnimalWeightHistory({ farmId, animalId, isAdmin }: Props) {
             </Button>
           </div>
         </div>
-      ) : (
+      ) : canWeigh && (
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowForm(true)}>
           <Plus className="mr-1 size-3" /> Registrar peso
         </Button>

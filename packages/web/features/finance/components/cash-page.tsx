@@ -137,14 +137,14 @@ export function CashPage() {
   const hasFilters = !!(search.trim() || accountFilter || directionFilter);
   const clearAll = () => { setSearch(""); setAccountFilter(""); setDirectionFilter(""); };
 
-  const totalBalance = accounts.filter((a) => a.isActive).reduce((acc, a) => acc + a.balanceBob, 0);
+  const totalBalance = accounts.filter((a) => a.isActive).reduce((acc, a) => acc + (a.balanceBob ?? 0), 0);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Caja y bancos"
         description="Cajas y cuentas bancarias: saldos, transferencias entre cuentas y ajustes"
-        actions={<Can permission={"finance.manage"}><Button variant="outline" onClick={() => setAdjustOpen(true)} disabled={accounts.length === 0}>
+        actions={<Can permission="finance.cash.create"><Button variant="outline" onClick={() => setAdjustOpen(true)} disabled={accounts.length === 0}>
             <SlidersHorizontal className="size-3.5" />
             Ajuste
           </Button>

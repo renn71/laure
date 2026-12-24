@@ -163,7 +163,7 @@ export function ExpensesPage() {
             <Download className="size-3.5" />
             CSV
           </Button>
-          <Can permission="finance.manage"><Button onClick={() => setOpen(true)}>
+          <Can permission="finance.expenses.create"><Button onClick={() => setOpen(true)}>
             <Plus className="size-3.5" />
             Nuevo gasto
           </Button></Can></>}
@@ -217,12 +217,12 @@ export function ExpensesPage() {
                     <RowActions
                       actions={[
                         {
-                          label: "Marcar como pagado", icon: <Check />, primary: true, permission: "finance.manage", hidden: e.isPaid,
+                          label: "Marcar como pagado", icon: <Check />, primary: true, permission: "finance.expenses.edit", hidden: e.isPaid,
                           onSelect: () => payMutation.mutate(e.id),
                           confirm: { title: "¿Marcar como pagado?", description: `${bob(e.amountBob)} saldrán de caja.` },
                         },
                         {
-                          label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "finance.manage", hidden: e.isPaid,
+                          label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "finance.expenses.delete", hidden: e.isPaid,
                           onSelect: () => deleteMutation.mutate(e.id),
                           confirm: { title: "¿Eliminar este gasto?", description: "No se puede deshacer." },
                         },

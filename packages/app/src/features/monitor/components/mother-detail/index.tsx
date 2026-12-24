@@ -47,11 +47,11 @@ export function MotherDetail({
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
   const role = useActiveRole();
   const permissions = {
-    weight: canPerform(role, 'record_weight'),
+    weight: canPerform(role, 'weigh_animal'),
     food: canPerform(role, 'record_food') && isFeatureOn('feedBags'),
     treatment: canPerform(role, 'apply_treatment'),
     observation: canPerform(role, 'record_observation'),
-    move: canPerform(role, 'change_pen'),
+    move: canPerform(role, 'move_animal'),
     baja: canPerform(role, 'discard_animal'),
   };
 

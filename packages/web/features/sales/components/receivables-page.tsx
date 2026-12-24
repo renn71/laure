@@ -108,7 +108,7 @@ export function ReceivablesPage() {
           <RowActions
             actions={[
               {
-                label: "Registrar pago", icon: <HandCoins />, primary: true, permission: "sales.settle", hidden: r.status === "PAID",
+                label: "Registrar pago", icon: <HandCoins />, primary: true, permission: "sales.receivables.create", hidden: r.status === "PAID",
                 onSelect: () => setPayTarget({ executionId: r.saleExecution.id, installmentId: r.id, amount: r.amountBob, pending: r.amountBob - r.paidAmountBob }),
               },
             ]}

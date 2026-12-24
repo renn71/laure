@@ -76,7 +76,7 @@ export function SitePlanEditor() {
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const editable = canMe(me, "infrastructure.manage");
+  const editable = canMe(me, "infrastructure.setup.edit");
 
   const planQ = useQuery({ queryKey: ["site-plan", farmId], queryFn: () => getSitePlan(farmId!), enabled: !!farmId });
   const envsQ = useQuery({ queryKey: ["environments", farmId], queryFn: () => listEnvironments(farmId!), enabled: !!farmId });

@@ -43,7 +43,8 @@ export function TransfersPage() {
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const canManage = canMe(me, "warehouse.manage");
+  const canCreate = canMe(me, "warehouse.transfers.create");
+  const canReceive = canMe(me, "warehouse.transfers.edit");
   const { active } = useWarehouses(farmId);
   const { context } = useInventoryContext(farmId);
 
@@ -84,7 +85,7 @@ export function TransfersPage() {
 
   const withReceipt = context?.settings.transferMode === "WITH_RECEIPT";
   const canAct = (t: InventoryTransfer, side: "to" | "from") => {
-    if (!canManage || t.status !== "IN_TRANSIT") return false;
+    if (!canReceive || t.status !== "IN_TRANSIT") return false;
     if (!context?.restricted) return true;
     const id = side === "to" ? t.toWarehouse.id : t.fromWarehouse.id;
     return context.warehouses.some((w) => w.id === id);
@@ -95,7 +96,7 @@ export function TransfersPage() {
       <PageHeader
         title="Transferencias"
         description={<>{withReceipt ? "Envíos entre almacenes; el destino confirma la recepción" : "Traslados de stock entre almacenes"}</>}
-        actions={<>{canManage && active.length > 1 && (
+        actions={<>{canCreate && active.length > 1 && (
           <Button type="button" onClick={() => setNewOpen(true)}><ArrowLeftRight className="size-3.5" />Nueva<span className="hidden sm:inline"> transferencia</span></Button>
         )}</>}
       />

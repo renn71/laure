@@ -109,7 +109,7 @@ export function QuickSalePage() {
         title="Venta simple"
         description="Cuántos, de qué lote, a qué precio y si ya cobraste. Queda en caja, márgenes y cuentas por cobrar."
         actions={
-          <Can permission="sales.create">
+          <Can permission="sales.quick.create">
             <Button onClick={() => setOpen(true)}>Nueva venta</Button>
           </Can>
         }
@@ -271,7 +271,7 @@ export function QuickSalePage() {
                   <TableCell className="text-right">
                     <RowActions
                       actions={[
-                        { label: "Anular venta", icon: <Ban />, destructive: true, permission: "sales.settle", disabled: cancel.isPending, onSelect: () => setVoiding({ id: s.id, reason: "" }) },
+                        { label: "Anular venta", icon: <Ban />, destructive: true, permission: "sales.quick.delete", disabled: cancel.isPending, onSelect: () => setVoiding({ id: s.id, reason: "" }) },
                       ]}
                     />
                   </TableCell>

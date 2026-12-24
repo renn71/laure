@@ -20,6 +20,8 @@ import { OBSERVATION_TYPE_LABELS } from "@/features/observations/types";
 import { listWeights, listLocationHistory, listAnimalTreatments, listAnimalActivity } from "../lib/api";
 import { ANIMAL_STATUS_LABELS } from "../types";
 import type { AnimalActivityAction, AnimalRow } from "../types";
+import type { LucideIcon } from "lucide-react";
+import { useAccess } from "@/features/access/hooks/use-access";
 import { CyclesTab } from "./cycles-tab";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -486,10 +488,10 @@ const TABS = [
   { value: "basic",        icon: Hash,       label: "Datos" },
   { value: "weights",      icon: Scale,      label: "Pesos" },
   { value: "locations",    icon: MapPin,     label: "Ubicaciones" },
-  { value: "observations", icon: ScrollText, label: "Observaciones" },
-  { value: "treatments",   icon: Pill,       label: "Tratamientos" },
-  { value: "food",         icon: Utensils,   label: "Alimento" },
-] as const;
+  { value: "observations", icon: ScrollText, label: "Observaciones", need: ["observations.notes.view"] },
+  { value: "treatments",   icon: Pill,       label: "Tratamientos", need: ["animals.mothers.view", "medicine.treatments.view"] },
+  { value: "food",         icon: Utensils,   label: "Alimento", need: ["warehouse.food.view", "warehouse.food.feed"] },
+] as { value: string; icon: LucideIcon; label: string; need?: string[] }[];
 
 export function MotherDetailDialog({
   animal,
@@ -500,6 +502,7 @@ export function MotherDetailDialog({
   farmId: string;
   onClose: () => void;
 }) {
+  const { canAny } = useAccess();
   const age = calcAge(animal.birthDate);
   const statusVariant =
     animal.status === "ALIVE" ? "success" : animal.status === "DEAD" ? "outline" : "secondary";
@@ -552,7 +555,7 @@ export function MotherDetailDialog({
         <Tabs defaultValue="cycles" className="flex-1 flex flex-col overflow-hidden min-h-0">
           <div className="border-b shrink-0 overflow-x-auto">
             <TabsList className="h-auto p-0 bg-transparent gap-0 w-max min-w-full px-2">
-              {TABS.map(({ value, icon: Icon, label }) => (
+              {TABS.filter((t) => !t.need || canAny(t.need)).map(({ value, icon: Icon, label }) => (
                 <TabsTrigger
                   key={value}
                   value={value}

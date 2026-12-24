@@ -41,7 +41,7 @@ export function EditRolesDialog({
       const res = await apiFetch(farmMembershipPath(scope, farmId, membershipId), { method: "PATCH", json: { roleIds } });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j.message ?? j.error ?? "No se pudieron cambiar los roles");
+        throw new Error(j.message ?? j.error ?? "No se pudo cambiar el puesto");
       }
       return res.json();
     },
@@ -49,7 +49,7 @@ export function EditRolesDialog({
       await qc.invalidateQueries({ queryKey: ["farmMemberships", scope, farmId] });
       await qc.invalidateQueries({ queryKey: ["access", "roles"] });
       await qc.invalidateQueries({ queryKey: ["auth", "me"] });
-      toast.success("Roles actualizados");
+      toast.success("Puesto actualizado");
       onClose();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -59,8 +59,8 @@ export function EditRolesDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Roles de {userName}</DialogTitle>
-          <DialogDescription>Los permisos son la suma de los roles elegidos.</DialogDescription>
+          <DialogTitle>Puesto de {userName}</DialogTitle>
+          <DialogDescription>Si eliges varios, puede hacer lo de todos.</DialogDescription>
         </DialogHeader>
         <RolePicker farmId={farmId} scope={scope} value={roleIds} onChange={setRoleIds} />
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">

@@ -72,7 +72,7 @@ export default function HomeScreen() {
 
   const actions = ([
     { key: 'obs', label: 'Observación', icon: 'eye', onPress: go('/observe'), show: canPerform(role, 'record_observation') },
-    { key: 'visits', label: 'Bioseguridad', icon: 'shield-check', onPress: go('/visitas'), show: canPerform(role, 'record_visitor') && hasModule('biosecurity') },
+    { key: 'visits', label: 'Bioseguridad', icon: 'shield-check', onPress: go('/visitas'), show: (canPerform(role, 'record_visitor') || canPerform(role, 'record_activity')) && hasModule('biosecurity') },
     { key: 'sales', label: 'Ventas', icon: 'shopping-cart', onPress: go('/ventas'), show: canPerform(role, 'view_sales') && hasModule('sales') },
     { key: 'store', label: 'Almacén', icon: 'package', onPress: go('/almacen'), show: canPerform(role, 'view_warehouse') || canPerform(role, 'operate_warehouse') },
     { key: 'dx', label: 'Guía sanitaria', icon: 'stethoscope', onPress: go('/diagnostic'), show: canPerform(role, 'apply_treatment') && isFeatureOn('diagnosis') },

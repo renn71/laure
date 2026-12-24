@@ -56,7 +56,7 @@ export function RolePicker({
           </span>
         </label>
       ))}
-      <p className="text-xs text-muted-foreground">Puedes elegir varios: el usuario tendrá los permisos de todos.</p>
+      <p className="text-xs text-muted-foreground">Puedes elegir varios: tendrá los permisos de todos.</p>
     </div>
   );
 }

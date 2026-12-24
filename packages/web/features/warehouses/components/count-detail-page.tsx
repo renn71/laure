@@ -30,7 +30,7 @@ export function CountDetailPage({ id }: { id: string }) {
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const canManage = canMe(me, "warehouse.manage");
+  const canManage = canMe(me, "warehouse.counts.edit");
 
   const { data: count, isLoading } = useQuery({
     enabled: !!farmId,
