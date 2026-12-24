@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
 
+import { DraftNotice } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -265,6 +267,15 @@ export function NewOrderWizard({
   const [manualMode, setManualMode] = useState(false);
   const [manualQty, setManualQty] = useState<Record<string, string>>({});
 
+  const draft = useFormDraft("sales.order", {
+    open,
+    fields: {
+      step: [step, setStep], customerId: [customerId, setCustomerId], destinationCustomerId: [destinationCustomerId, setDestinationCustomerId], environmentId: [environmentId, setEnvironmentId], plannedHeadCount: [plannedHeadCount, setPlannedHeadCount],
+      pricePerKgBob: [pricePerKgBob, setPricePerKgBob], marketRef: [marketRef, setMarketRef], pricingMode: [pricingMode, setPricingMode], paymentTrigger: [paymentTrigger, setPaymentTrigger], paymentStructure: [paymentStructure, setPaymentStructure], installmentCount: [installmentCount, setInstallmentCount],
+      costRef: [costRef, setCostRef], manualMode: [manualMode, setManualMode], manualQty: [manualQty, setManualQty],
+    },
+  });
+
   const { data: customers = [] } = useQuery({
     queryKey: ["customers", farmId],
     queryFn: () => listCustomers(farmId),
@@ -369,6 +380,7 @@ export function NewOrderWizard({
       return confirmSalesOrder(farmId, order.id);
     },
     onSuccess: () => {
+      draft.clear();
       qc.invalidateQueries({ queryKey: ["sales-orders", farmId] });
       toast.success("Pedido confirmado");
       onOpenChange(false);
@@ -407,6 +419,7 @@ export function NewOrderWizard({
             </div>
           </div>
           <WizardStepper step={step} />
+          <DraftNotice draft={draft} />
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-8 py-6 bg-background">

@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { DraftLabel } from "@/components/form-draft";
 import { fold } from "@/lib/search";
 import { Can } from "@/components/can";
 import {
@@ -228,7 +229,7 @@ export function SalesOrdersPage() {
         title="Pedidos de venta"
         description="Negociación comercial antes del despacho"
         actions={<Can permission="sales.orders.create"><Button onClick={() => setWizardOpen(true)}>
-          <Plus className="size-3.5" /> Nuevo pedido
+          <Plus className="size-3.5" /> <DraftLabel form="sales.order">Nuevo pedido</DraftLabel>
         </Button></Can>}
       />
 
@@ -253,7 +254,7 @@ export function SalesOrdersPage() {
           description="Crea el primer pedido de venta para negociar con un cliente antes del despacho."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={<Can permission="sales.orders.create"><Button onClick={() => setWizardOpen(true)}><Plus className="size-3.5" /> Nuevo pedido</Button></Can>}
+          action={<Can permission="sales.orders.create"><Button onClick={() => setWizardOpen(true)}><Plus className="size-3.5" /> <DraftLabel form="sales.order">Nuevo pedido</DraftLabel></Button></Can>}
         />
       ) : viewMode === "table" ? (
         <Table className="min-w-[800px]">

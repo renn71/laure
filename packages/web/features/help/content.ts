@@ -482,7 +482,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { title: "Cambiar la contraseña", steps: ["Toca tu nombre, abajo en el menú, y entra a tu perfil.", "Escribe la contraseña actual y la nueva.", "Usa 8 caracteres o más. No valen solo números ni palabras muy comunes."] },
     ],
     notes: ["Nunca le des tu contraseña a nadie, ni siquiera a soporte.", "Si usas una computadora compartida, cierra sesión al terminar."],
-    faq: [{ q: "Olvidé mi contraseña", a: "Usa el enlace para recuperarla en la pantalla de ingreso. Si no te llega el correo, habla con tu administrador." }],
+    faq: [{ q: "Olvidé mi contraseña", a: "Usa el enlace para recuperarla en la pantalla de ingreso. Si no te llega el correo, habla con tu administrador." }, { q: "Dejé un formulario a medias", a: "Los formularios largos se guardan solos en ese navegador o celular durante 7 días. Vuelve a abrirlo y sigues donde quedaste, o toca “Empezar de cero”. Las fotos no se guardan." }],
     related: ["usuarios"],
   },
   {

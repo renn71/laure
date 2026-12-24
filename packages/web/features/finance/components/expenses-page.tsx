@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
 import { DateRangeFilter, FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
@@ -106,6 +108,13 @@ export function ExpensesPage() {
     setNotes(e?.notes ?? "");
     setOpen(true);
   };
+  const draft = useFormDraft("finance.expense", {
+    open: open && !editing,
+    fields: {
+      type: [type, setType], concept: [concept, setConcept], amountBob: [amountBob, setAmountBob], incurredAt: [incurredAt, setIncurredAt], terms: [terms, setTerms], dueDate: [dueDate, setDueDate], supplierId: [supplierId, setSupplierId], cashAccountId: [cashAccountId, setCashAccountId], paymentMethod: [paymentMethod, setPaymentMethod],
+      documentRef: [documentRef, setDocumentRef], invoiceNumber: [invoiceNumber, setInvoiceNumber], invoiceAuthCode: [invoiceAuthCode, setInvoiceAuthCode], invoiceNit: [invoiceNit, setInvoiceNit], invoiceName: [invoiceName, setInvoiceName], notes: [notes, setNotes],
+    },
+  });
   /** Ya salió de caja: solo se completan la factura y las notas. */
   const paidLocked = !!editing?.isPaid;
 
@@ -141,6 +150,7 @@ export function ExpensesPage() {
       });
     },
     onSuccess: () => {
+      if (!editing) draft.clear();
       toast.success(editing ? "Gasto actualizado" : "Gasto registrado");
       setOpen(false);
       invalidate();
@@ -190,7 +200,7 @@ export function ExpensesPage() {
           </Button>
           <Can permission="finance.expenses.create"><Button onClick={() => openForm(null)}>
             <Plus className="size-3.5" />
-            Nuevo gasto
+            <DraftLabel form="finance.expense">Nuevo gasto</DraftLabel>
           </Button></Can></>}
       />
 
@@ -280,6 +290,7 @@ export function ExpensesPage() {
                   : "Todavía no se pagó: puedes corregir cualquier dato."}
             </DialogDescription>
           </DialogHeader>
+          <DraftNotice draft={draft} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             {!paidLocked && (<>

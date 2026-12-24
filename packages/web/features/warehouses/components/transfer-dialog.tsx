@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { fmtQty } from "@/lib/format";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +46,8 @@ export function TransferDialog({
   const [lines, setLines] = useState<Line[]>([{ itemId: initialItemId ?? "", quantity: "" }]);
   const [notes, setNotes] = useState("");
 
+  const draft = useFormDraft("warehouse.transfer", { open, fields: { fromId: [fromId, setFromId], toId: [toId, setToId], lines: [lines, setLines], notes: [notes, setNotes] } });
+
   const origin = fromId || (origins.some((w) => w.id === defaultWarehouse?.id) ? defaultWarehouse?.id : origins[0]?.id) || "";
 
   const { data: items = [] } = useQuery({
@@ -73,6 +77,7 @@ export function TransferDialog({
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       }),
     onSuccess: async (t) => {
+      draft.clear();
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["inventory", farmId] }),
         qc.invalidateQueries({ queryKey: ["warehouses", farmId] }),
@@ -104,6 +109,7 @@ export function TransferDialog({
               : "El stock sale del origen y entra al destino en un solo paso."}
           </DialogDescription>
         </DialogHeader>
+        <DraftNotice draft={draft} />
 
         <div className="grid gap-4 py-1">
           <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">

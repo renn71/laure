@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
 import { FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
@@ -79,6 +81,8 @@ export function SuppliersPage() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["finance", "suppliers", farmId] });
 
+  const draft = useFormDraft("finance.supplier", { open: open && !editing, fields: { form: [form, setForm] } });
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       const payload = {
@@ -97,6 +101,7 @@ export function SuppliersPage() {
       return editing ? updateSupplier(farmId, editing.id, payload) : createSupplier(farmId, payload);
     },
     onSuccess: () => {
+      if (!editing) draft.clear();
       toast.success(editing ? "Proveedor actualizado" : "Proveedor creado");
       setOpen(false);
       setEditing(null);
@@ -147,7 +152,7 @@ export function SuppliersPage() {
         description="Quién provee alimento, medicamentos y servicios."
         actions={<Can permission="finance.suppliers.create"><Button onClick={openCreate}>
           <Plus className="size-3.5" />
-          Nuevo proveedor
+          <DraftLabel form="finance.supplier">Nuevo proveedor</DraftLabel>
         </Button></Can>}
       />
 
@@ -229,6 +234,7 @@ export function SuppliersPage() {
             <DialogTitle>{editing ? "Editar proveedor" : "Nuevo proveedor"}</DialogTitle>
             <DialogDescription>Los datos fiscales se usan en las compras y reportes.</DialogDescription>
           </DialogHeader>
+          <DraftNotice draft={draft} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">

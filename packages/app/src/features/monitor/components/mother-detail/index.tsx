@@ -146,10 +146,11 @@ export function MotherDetail({
             <ServiceForm farmId={farmId} token={token} submitting={submitting} onSave={handleService} onCancel={deactivateAction} repeat />
           ) : activeAction.kind === 'pregnancy-check' ? (
             <PregnancyCheckForm submitting={submitting} onSave={(p) => void handlePregnancyCheck(p)} onCancel={deactivateAction} />
-          ) : activeAction.kind === 'parto' ? (
-            <PartoForm submitting={submitting} onSave={(p) => handleParto(p)} onCancel={deactivateAction} />
+          ) : activeAction.kind === 'parto' && cycle ? (
+            <PartoForm cycleId={cycle.id} submitting={submitting} onSave={handleParto} onCancel={deactivateAction} />
           ) : activeAction.kind === 'destete' && cycle ? (
             <DesteteForm
+              cycleId={cycle.id}
               bornAlive={cycle.bornAlive}
               fosteredIn={cycle.fosteredIn}
               fosteredOut={cycle.fosteredOut}

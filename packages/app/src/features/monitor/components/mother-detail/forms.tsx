@@ -1,3 +1,5 @@
+import { useDraft } from '@/common/hooks/use-draft';
+import { DraftNotice } from '@/components/ui/draft-notice';
 import { formatNumber } from '@/lib/format';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
@@ -437,10 +439,11 @@ export function ServiceForm({
 // ── Parto form ────────────────────────────────────────────────────────────────
 
 export function PartoForm({
-  submitting, onSave, onCancel,
+  cycleId, submitting, onSave, onCancel,
 }: {
+  cycleId: string;
   submitting: boolean;
-  onSave: (params: { date: string; time: string; alive: string; dead: string; mummified: string; avgWeightKg: string; notes: string }) => void;
+  onSave: (params: { date: string; time: string; alive: string; dead: string; mummified: string; avgWeightKg: string; notes: string }) => Promise<boolean>;
   onCancel: () => void;
 }) {
   const [date, setDate] = useState(todayDisplay());
@@ -454,11 +457,22 @@ export function PartoForm({
   const [avgWeightKg, setAvgWeightKg] = useState('');
   const [notes, setNotes] = useState('');
 
+  const draft = useDraft(`farrowing.${cycleId}`, {
+    date: [date, setDate],
+    time: [time, setTime],
+    alive: [alive, setAlive],
+    dead: [dead, setDead],
+    mummified: [mummified, setMummified],
+    avgWeightKg: [avgWeightKg, setAvgWeightKg],
+    notes: [notes, setNotes],
+  });
+
   const canSave = alive.trim() && !isNaN(parseInt(alive)) && parseInt(alive) >= 0;
 
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar nacimiento</Text>
+      <DraftNotice draft={draft} />
 
       <SectionTitle title="Fecha y hora" />
       <View style={s.partoRow}>
@@ -515,7 +529,7 @@ export function PartoForm({
 
       <FormActions
         onCancel={onCancel}
-        onSave={() => onSave({ date, time, alive, dead, mummified, avgWeightKg, notes })}
+        onSave={() => void onSave({ date, time, alive, dead, mummified, avgWeightKg, notes }).then((ok) => ok && draft.clear())}
         submitting={submitting}
         disabled={!canSave}
         saveLabel="Registrar nacimiento"
@@ -527,8 +541,9 @@ export function PartoForm({
 // ── Destete form ──────────────────────────────────────────────────────────────
 
 export function DesteteForm({
-  bornAlive, fosteredIn: fosteredInCount, fosteredOut: fosteredOutCount, actualFarrowDate, avgBirthWeightKg, preWeaningDeaths, submitting, onSave, onCancel,
+  cycleId, bornAlive, fosteredIn: fosteredInCount, fosteredOut: fosteredOutCount, actualFarrowDate, avgBirthWeightKg, preWeaningDeaths, submitting, onSave, onCancel,
 }: {
+  cycleId: string;
   bornAlive: number | null;
   /** Muertos ya registrados durante la lactancia (con «Murió un lechón»). */
   preWeaningDeaths?: number | null;
@@ -537,7 +552,7 @@ export function DesteteForm({
   actualFarrowDate?: string | null;
   avgBirthWeightKg: number | null;
   submitting: boolean;
-  onSave: (params: { date: string; qty: string; avgWeightKg: string; deaths: string; notes: string }) => void;
+  onSave: (params: { date: string; qty: string; avgWeightKg: string; deaths: string; notes: string }) => Promise<boolean>;
   onCancel: () => void;
 }) {
   const [date, setDate] = useState(todayDisplay());
@@ -548,11 +563,20 @@ export function DesteteForm({
   const [avgWeightKg, setAvgWeightKg] = useState('');
   const [notes, setNotes] = useState('');
 
+  const draft = useDraft(`weaning.${cycleId}`, {
+    date: [date, setDate],
+    qty: [qty, setQty],
+    deaths: [deaths, setDeaths],
+    avgWeightKg: [avgWeightKg, setAvgWeightKg],
+    notes: [notes, setNotes],
+  });
+
   const canSave = qty.trim() && !isNaN(parseInt(qty)) && parseInt(qty) > 0;
 
   return (
     <View style={s.formSection}>
       <Text style={s.formTitle}>Registrar destete</Text>
+      <DraftNotice draft={draft} />
       <Text style={s.fieldHint}>
         Pesa una muestra de lechones y registra el promedio: orienta la clasificación en lotes de destete.
         {avgBirthWeightKg != null ? ` Peso al nacer: ${avgBirthWeightKg.toFixed(2)} kg.` : ''}
@@ -585,7 +609,7 @@ export function DesteteForm({
       <Input value={notes} onChangeText={setNotes} placeholder="Observaciones del destete…" editable={!submitting} />
       <FormActions
         onCancel={onCancel}
-        onSave={() => onSave({ date, qty, avgWeightKg, deaths, notes })}
+        onSave={() => void onSave({ date, qty, avgWeightKg, deaths, notes }).then((ok) => ok && draft.clear())}
         submitting={submitting}
         disabled={!canSave}
         saveLabel="Registrar destete"

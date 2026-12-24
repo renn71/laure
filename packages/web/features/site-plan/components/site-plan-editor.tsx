@@ -10,6 +10,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { DraftNotice } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { Page, PageHeader, StatusBadge } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,6 +74,13 @@ function findSpot(plan: SitePlan, kind: SitePlanKind, w: number, h: number): { x
   return { x: 2, y: 2 };
 }
 
+/** Resumen corto del plano guardado, para saber si cambió. */
+function fingerprint(plan: SitePlan) {
+  let h = 5381;
+  for (const c of JSON.stringify(plan)) h = (h * 33 + c.charCodeAt(0)) | 0;
+  return String(h);
+}
+
 export function SitePlanEditor() {
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
@@ -87,6 +96,13 @@ export function SitePlanEditor() {
   const [draft, setDraft] = useState<SitePlan | null>(null);
   const plan = draft ?? saved;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
+
+  const unsaved = useFormDraft("site-plan", {
+    open: editable && planQ.isSuccess,
+    fields: { plan: [dirty ? draft : null, setDraft] },
+    // Si alguien guardó otro plano mientras tanto, este borrador lo pisaría.
+    stamp: useMemo(() => fingerprint(saved), [saved]),
+  });
 
   const [view, setView] = useState<"2d" | "3d">("2d");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -392,6 +408,8 @@ export function SitePlanEditor() {
           ) : undefined
         }
       />
+
+      <DraftNotice draft={unsaved} />
 
       {/* Barra: vista, zoom, ajuste, búsqueda */}
       <div className="flex flex-wrap items-center gap-2">

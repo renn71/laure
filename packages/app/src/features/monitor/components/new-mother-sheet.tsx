@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useDraft } from '@/common/hooks/use-draft';
 import { Button } from '@/components/ui/button';
 import { ChipGroup, SegmentedControl } from '@/components/ui/chip';
+import { DraftNotice } from '@/components/ui/draft-notice';
 import { Banner } from '@/components/ui/feedback';
 import { FormField, TextField } from '@/components/ui/fields';
 import { Sheet } from '@/components/ui/sheet';
@@ -30,6 +32,17 @@ export function NewMotherSheet({
   const [weight, setWeight] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const draft = useDraft('animals.new', {
+    type: [type, setType],
+    origin: [origin, setOrigin],
+    originFarm: [originFarm, setOriginFarm],
+    line: [line, setLine],
+    earTag: [earTag, setEarTag],
+    breed: [breed, setBreed],
+    birthDate: [birthDate, setBirthDate],
+    weight: [weight, setWeight],
+    notes: [notes, setNotes],
+  });
   const [error, setError] = useState<string | null>(null);
 
   async function handleSave() {
@@ -55,10 +68,13 @@ export function NewMotherSheet({
         weight: weight.trim() ? parseFloat(weight.replace(',', '.')) : undefined,
         notes: notes.trim() || undefined,
       });
+      draft.clear();
       onCreated();
     } catch (e) {
-      if (e instanceof QueuedOfflineError) onCreated();
-      else setError(e instanceof Error ? e.message : 'Error al guardar');
+      if (e instanceof QueuedOfflineError) {
+        draft.clear();
+        onCreated();
+      } else setError(e instanceof Error ? e.message : 'Error al guardar');
     } finally {
       setSaving(false);
     }
@@ -70,6 +86,7 @@ export function NewMotherSheet({
       onClose={onClose}
       title={type === 'BOAR' ? 'Nuevo verraco' : 'Nueva madre'}
       footer={<Button size="lg" block label={type === 'BOAR' ? 'Registrar verraco' : 'Registrar madre'} loading={saving} onPress={() => void handleSave()} />}>
+      <DraftNotice draft={draft} />
       <SegmentedControl
         value={type}
         onChange={setType}

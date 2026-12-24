@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
 import { FilterBar, FilterSelect, PageHeader, RowActions, SearchField, Toolbar } from "@/components/ds";
@@ -87,6 +89,10 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
   const [origin, setOrigin] = useState({ originFarmName: "", originSenasagCode: "", originDepartment: "", entryGmaNumber: "" });
   const [notes, setNotes] = useState("");
 
+  const draft = useFormDraft("batches.new", {
+    fields: { mode: [mode, setMode], code: [code, setCode], environmentId: [environmentId, setEnvironmentId], penId: [penId, setPenId], quantity: [quantity, setQuantity], avgWeight: [avgWeight, setAvgWeight], purchaseCost: [purchaseCost, setPurchaseCost], origin: [origin, setOrigin], notes: [notes, setNotes] },
+  });
+
   const { data: envs = [] } = useQuery({
     queryKey: ["environments", farmId],
     queryFn: () => listEnvironments(farmId),
@@ -124,6 +130,7 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
       });
     },
     onSuccess: (r) => {
+      draft.clear();
       qc.invalidateQueries({ queryKey: ["batches", farmId] });
       const warning = (r as { warning?: string | null }).warning;
       if (warning) toast.warning(warning, { duration: 12000 });
@@ -141,6 +148,7 @@ function CreateBatchDialog({ farmId, onClose }: { farmId: string; onClose: () =>
         <DialogHeader>
           <DialogTitle>Nuevo lote</DialogTitle>
         </DialogHeader>
+        <DraftNotice draft={draft} />
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label>Tipo de origen</Label>
@@ -766,7 +774,7 @@ export function BatchesPage() {
         description="Grupos de lechones por sección"
         actions={<Can permission={"batches.lots.create"}><Button onClick={() => setDialog({ type: "create" })}>
           <Plus className="size-3.5" />
-          Nuevo lote
+          <DraftLabel form="batches.new">Nuevo lote</DraftLabel>
         </Button></Can>}
       />
 

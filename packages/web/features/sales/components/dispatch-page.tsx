@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { matchesSearch } from "@/lib/search";
 import { Can } from "@/components/can";
 import { PageHeader, SearchField, Toolbar } from "@/components/ds";
@@ -175,7 +177,7 @@ export function DispatchPage() {
                   {o.plannedHeadCount} cab · {o.environment.name ?? o.environment.code} · Bs {o.pricePerKgBob}/kg
                 </p>
               </div>
-              <Can permission="sales.dispatch.create"><Button onClick={() => setDispatchOrderId(o.id)}>Registrar despacho</Button></Can>
+              <Can permission="sales.dispatch.create"><Button onClick={() => setDispatchOrderId(o.id)}><DraftLabel form={`sales.dispatch.${o.id}`}>Registrar despacho</DraftLabel></Button></Can>
             </div>
           ))}
         </div>
@@ -255,6 +257,16 @@ function DispatchWizard({
     }
   }, [gmaPrefill?.originFarmName]);
 
+  // Después de los efectos que precargan datos del pedido: lo del borrador manda.
+  const draft = useFormDraft(`sales.dispatch.${orderId}`, {
+    open: open && !!order && !!gmaPrefill,
+    fields: {
+      headCount: [headCount, setHeadCount], avgWeightKg: [avgWeightKg, setAvgWeightKg], shrinkPct: [shrinkPct, setShrinkPct], guideNumber: [guideNumber, setGuideNumber], vehiclePlate: [vehiclePlate, setVehiclePlate],
+      rtaNumber: [rtaNumber, setRtaNumber], driverName: [driverName, setDriverName], driverCi: [driverCi, setDriverCi], applicantName: [applicantName, setApplicantName], applicantCi: [applicantCi, setApplicantCi],
+    },
+    initial: { headCount: remainingHeads > 0 ? String(remainingHeads) : "", applicantName: gmaPrefill?.originFarmName ?? "" },
+  });
+
   const heads = parseInt(headCount, 10) || 0;
   const avg = parseFloat(avgWeightKg) || 0;
   const shrink = parseFloat(shrinkPct);
@@ -332,6 +344,7 @@ function DispatchWizard({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-orders", farmId] });
       qc.invalidateQueries({ queryKey: ["sale-executions", farmId] });
+      draft.clear();
       toast.success("Despacho registrado — lotes actualizados");
       onOpenChange(false);
     },
@@ -366,6 +379,7 @@ function DispatchWizard({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+          <DraftNotice draft={draft} />
           {loading && (
             <p className="text-sm text-muted-foreground">Cargando datos del pedido…</p>
           )}
