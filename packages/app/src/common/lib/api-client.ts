@@ -51,7 +51,7 @@ export async function apiRequest<T>(token: string, path: string, init?: RequestO
       method: method as OutboxItem['method'],
       path,
       body: typeof init?.body === 'string' ? init.body : undefined,
-      label: describeRequest(method, path),
+      label: describeRequest(path),
       createdAt: Date.now(),
       userId: userIdFromToken(token),
     });

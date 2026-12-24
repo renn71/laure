@@ -124,6 +124,8 @@ export async function fetchWithTimeout(url: string, init: RequestInit): Promise<
 const LABELS: [RegExp, string][] = [
   [/\/biosecurity\/visitors\/[^/]+\/exit$/, 'Salida de visita'],
   [/\/biosecurity\/visitors$/, 'Ingreso de visita'],
+  [/\/biosecurity\/logs$/, 'Actividad de bioseguridad'],
+  [/\/sales\/quick$/, 'Venta'],
   [/\/tasks\/[^/]+\/complete$/, 'Tarea completada'],
   [/\/tasks\/[^/]+$/, 'Actualización de tarea'],
   [/\/tasks$/, 'Nueva tarea'],
@@ -150,9 +152,9 @@ const LABELS: [RegExp, string][] = [
   [/\/batches$/, 'Alta de lote'],
 ];
 
-export function describeRequest(method: string, path: string): string {
+export function describeRequest(path: string): string {
   const clean = path.split('?')[0];
-  return LABELS.find(([re]) => re.test(clean))?.[1] ?? `${method} ${clean}`;
+  return LABELS.find(([re]) => re.test(clean))?.[1] ?? 'Registro';
 }
 
 /** `sub` del JWT (sin verificar: solo para separar la cola por usuario en este teléfono). */
