@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#B9C8FF',
+    borderColor: '#B3D5F9',
     backgroundColor: C.primarySoft,
     gap: 3,
   },

@@ -2,18 +2,21 @@ import { cn } from "@/lib/utils";
 
 /** Paleta de marca Desa — usar estos valores en cualquier superficie que muestre el logo. */
 export const BRAND = {
-  navy: "#12264F",
+  blue: "#0066D6",
+  ink: "#0A1F3D",
   coral: "#F0583A",
   coralLight: "#FF7354",
 } as const;
 
-/** `auto` sigue el modo claro/oscuro del panel; `dark` = tinta azul (fondo claro); `light` = tinta blanca (fondo oscuro). */
+/** `auto` sigue el modo claro/oscuro del panel; `dark` = para fondo claro; `light` = para fondo oscuro. */
 type Tone = "auto" | "dark" | "light";
 
-const INK: Record<Tone, string> = { auto: "text-[#12264F] dark:text-white", dark: "text-[#12264F]", light: "text-white" };
+const INK: Record<Tone, string> = { auto: "text-[#0A1F3D] dark:text-white", dark: "text-[#0A1F3D]", light: "text-white" };
+/** Poste del isotipo: azul de marca sobre claro, blanco sobre oscuro. */
+const STEM: Record<Tone, string> = { auto: "fill-[#0066D6] dark:fill-white", dark: "fill-[#0066D6]", light: "fill-white" };
 const THREAD: Record<Tone, string> = { auto: "fill-[#F0583A] dark:fill-[#FF7354]", dark: "fill-[#F0583A]", light: "fill-[#FF7354]" };
 
-/** D de dos cintas: el poste (tinta) y la vuelta (coral), que pasa por delante arriba y por detrás abajo. La chica lleva cortes más anchos. */
+/** D de dos cintas: el poste (azul) y la vuelta (coral), que pasa por delante arriba y por detrás abajo. La chica lleva cortes más anchos. */
 const FULL = {
   viewBox: "22 10 195 236",
   stem: "M62 10H100V33H62ZM62 91H100V246H62Z",
@@ -45,9 +48,9 @@ export function LogoMark({
       viewBox={art.viewBox}
       role="img"
       aria-label={title}
-      className={cn("shrink-0", INK[tone], className)}
+      className={cn("shrink-0", className)}
     >
-      <path d={art.stem} fill="currentColor" />
+      <path d={art.stem} className={STEM[tone]} />
       <path d={art.bowl} className={THREAD[tone]} />
     </svg>
   );

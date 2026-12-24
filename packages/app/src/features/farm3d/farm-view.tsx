@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   cardLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   status: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
   statusText: { color: '#0F172A', fontSize: 11, lineHeight: 15, fontFamily: Fonts.semibold },
-  hint: { flexShrink: 1, borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(11,20,55,0.82)' },
+  hint: { flexShrink: 1, borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(10,31,61,0.82)' },
   hintText: { color: '#fff', fontSize: 12, lineHeight: 16, fontFamily: Fonts.semibold },
   tag: { maxWidth: 170, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', ...lift },
   tagTitle: { fontSize: 11.5, lineHeight: 15, fontFamily: Fonts.bold },

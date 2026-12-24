@@ -212,8 +212,8 @@ export function Farm3D({ className }: { className?: string }) {
           <div className="lp-face" style={{ left: 20, top: 300, width: 520, height: 38, background: "#e9d9b4", transform: "translateZ(0.4px)" }} />
 
           {/* galpones */}
-          <Barn x={60} y={60} w={170} d={84} h={46} roof={["#2a57c4", "#1d3f94"]} wall={wallA} label="Maternidad · 24 madres" delay={200} />
-          <Barn x={60} y={180} w={170} d={84} h={40} roof={["#1d3f94", "#12264f"]} wall={wallB} delay={320} />
+          <Barn x={60} y={60} w={170} d={84} h={46} roof={["#0B74E5", "#0066D6"]} wall={wallA} label="Maternidad · 24 madres" delay={200} />
+          <Barn x={60} y={180} w={170} d={84} h={40} roof={["#0066D6", "#0A1F3D"]} wall={wallB} delay={320} />
           <Barn x={320} y={60} w={190} d={90} h={50} roof={["#ff7354", "#d4432a"]} wall={wallA} label="Engorde · Lote L-08" delay={440} />
 
           {/* silos */}

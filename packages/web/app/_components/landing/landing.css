@@ -1,15 +1,15 @@
 /* Landing Desa — paleta, primitivas 3D y animaciones. Todo va bajo .lp para no afectar al panel. */
 
 .lp {
-  --lp-forest: #1d3f94;
-  --lp-forest-ink: #12264f;
-  --lp-sage: #dfe7f8;
-  --lp-sage-soft: #eef3fd;
-  --lp-cream: #f6f8fc;
+  --lp-forest: #0066D6;
+  --lp-forest-ink: #0A1F3D;
+  --lp-sage: #DCEBFB;
+  --lp-sage-soft: #EAF3FD;
+  --lp-cream: #F5F9FD;
   --lp-wheat: #ebc66b;
   --lp-terra: #f0583a;
-  --lp-muted: #5a6480;
-  --lp-line: #dfe3ed;
+  --lp-muted: #536479;
+  --lp-line: #DDE5ED;
 
   font-family: var(--font-montserrat), system-ui, sans-serif;
   background: var(--lp-cream);
@@ -29,7 +29,7 @@
 
 /* Surcos de campo: líneas suaves que dan textura sin parecer una cuadrícula técnica */
 .lp-furrows {
-  background-image: repeating-linear-gradient(-12deg, rgb(29 63 148 / 0.05) 0 2px, transparent 2px 26px);
+  background-image: repeating-linear-gradient(-12deg, rgb(0 102 214 / 0.05) 0 2px, transparent 2px 26px);
   mask-image: radial-gradient(ellipse 60% 70% at 70% 60%, #000 20%, transparent 70%);
 }
 
@@ -253,7 +253,7 @@
 .lp-spot {
   position: relative;
   background:
-    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(29 63 148 / 0.07), transparent 45%),
+    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(0 102 214 / 0.07), transparent 45%),
     #fff;
 }
 

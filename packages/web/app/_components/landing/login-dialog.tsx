@@ -67,12 +67,12 @@ export function LoginDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="lp gap-0 overflow-hidden rounded-[28px] border-0 bg-white p-0 sm:p-0 shadow-[0_50px_140px_-30px_rgb(18_38_79/0.45)] sm:max-w-[860px] md:grid-cols-[1fr_1.05fr] [&>[data-slot=dialog-close]]:right-5 [&>[data-slot=dialog-close]]:top-5"
+        className="lp gap-0 overflow-hidden rounded-[28px] border-0 bg-white p-0 sm:p-0 shadow-[0_50px_140px_-30px_rgb(10_31_61/0.45)] sm:max-w-[860px] md:grid-cols-[1fr_1.05fr] [&>[data-slot=dialog-close]]:right-5 [&>[data-slot=dialog-close]]:top-5"
       >
         {/* Panel de marca */}
-        <div className="relative hidden overflow-hidden bg-[#dfe7f8] p-8 text-[#12264f] md:flex md:flex-col">
+        <div className="relative hidden overflow-hidden bg-[#DCEBFB] p-8 text-[#0A1F3D] md:flex md:flex-col">
           <div className="lp-furrows absolute inset-0" />
-          <div className="absolute -bottom-24 -right-20 size-72 rounded-full bg-[#c6d5f4]" />
+          <div className="absolute -bottom-24 -right-20 size-72 rounded-full bg-[#BFDCF9]" />
           <div className="absolute -bottom-10 left-10 size-40 rounded-full bg-[#ebc66b]/40" />
 
           <div className="relative">
@@ -86,17 +86,17 @@ export function LoginDialog({
             <p className="font-brand text-3xl font-semibold leading-[1.05] tracking-[-0.03em]">
               Tu granja te espera.
             </p>
-            <p className="mt-3 text-sm leading-relaxed text-[#434e6b]">
+            <p className="mt-3 text-sm leading-relaxed text-[#3D5068]">
               Partos, lotes, sanidad y ventas — todo sincronizado entre la oficina y el galpón.
             </p>
-            <div className="mt-6 flex flex-wrap gap-2 text-[11px] text-[#12264f]">
+            <div className="mt-6 flex flex-wrap gap-2 text-[11px] text-[#0A1F3D]">
               {[
                 { icon: ShieldCheck, t: "Acceso por roles" },
                 { icon: Smartphone, t: "Misma cuenta en la app" },
                 { icon: Wifi, t: "Funciona sin señal" },
               ].map((c) => (
                 <span key={c.t} className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1">
-                  <c.icon className="size-3 text-[#1d3f94]" /> {c.t}
+                  <c.icon className="size-3 text-[#0066D6]" /> {c.t}
                 </span>
               ))}
             </div>
@@ -108,11 +108,11 @@ export function LoginDialog({
           <div className="mb-8 md:hidden">
             <Logo size={28} tone="dark" />
           </div>
-          <p className="mb-2 text-[13px] font-medium text-[#1d3f94]">Panel administrativo</p>
-          <DialogTitle className="font-brand text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#12264f]">
+          <p className="mb-2 text-[13px] font-medium text-[#0066D6]">Panel administrativo</p>
+          <DialogTitle className="font-brand text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#0A1F3D]">
             Inicia sesión
           </DialogTitle>
-          <DialogDescription className="mt-1.5 text-sm text-[#5a6480]">
+          <DialogDescription className="mt-1.5 text-sm text-[#536479]">
             Usa la cuenta que te asignó el administrador de tu granja.
           </DialogDescription>
 
@@ -142,7 +142,7 @@ export function LoginDialog({
                 <button
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
-                  className="grid size-8 place-items-center rounded-lg text-[#5a6480] transition-colors hover:bg-black/5 hover:text-[#12264f]"
+                  className="grid size-8 place-items-center rounded-lg text-[#536479] transition-colors hover:bg-black/5 hover:text-[#0A1F3D]"
                   aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
                 >
                   {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -155,14 +155,14 @@ export function LoginDialog({
             <p className="overflow-hidden text-[13px] text-[#c2513b]" role="alert">{error}</p>
           </div>
 
-          <a href="/recuperar" className="mt-3 self-end text-xs font-medium text-[#1d3f94] hover:underline">
+          <a href="/recuperar" className="mt-3 self-end text-xs font-medium text-[#0066D6] hover:underline">
             ¿Olvidaste tu contraseña?
           </a>
 
           <button
             type="submit"
             disabled={login.isPending}
-            className="lp-shine group mt-7 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#1d3f94] text-sm font-semibold text-white transition-all hover:bg-[#152f70] hover:shadow-[0_12px_30px_-10px_rgb(29_63_148/0.6)] active:scale-[0.98] disabled:opacity-70"
+            className="lp-shine group mt-7 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0066D6] text-sm font-semibold text-white transition-all hover:bg-[#004A9C] hover:shadow-[0_12px_30px_-10px_rgb(0_102_214/0.6)] active:scale-[0.98] disabled:opacity-70"
           >
             {login.isPending ? (
               <><Loader2 className="size-4 animate-spin" /> Entrando…</>
@@ -171,9 +171,9 @@ export function LoginDialog({
             )}
           </button>
 
-          <p className="mt-6 text-center text-[13px] text-[#5a6480]">
+          <p className="mt-6 text-center text-[13px] text-[#536479]">
             ¿Tu granja aún no usa Desa?{" "}
-            <button type="button" onClick={onRequestDemo} className="font-semibold text-[#1d3f94] underline-offset-4 hover:underline">
+            <button type="button" onClick={onRequestDemo} className="font-semibold text-[#0066D6] underline-offset-4 hover:underline">
               Solicita una demo
             </button>
           </p>

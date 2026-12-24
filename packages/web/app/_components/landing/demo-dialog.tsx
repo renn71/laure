@@ -67,19 +67,19 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
       <DialogContent className="lp max-h-[calc(100svh-2rem)] gap-0 overflow-y-auto rounded-[28px] border-0 bg-white p-0 sm:max-w-[620px] sm:p-0 [&>[data-slot=dialog-close]]:right-5 [&>[data-slot=dialog-close]]:top-5">
         {send.isSuccess ? (
           <div className="flex flex-col items-center px-8 py-14 text-center">
-            <span className="lp-pop grid size-20 place-items-center rounded-full bg-[#dfe7f8] text-[#1d3f94]">
+            <span className="lp-pop grid size-20 place-items-center rounded-full bg-[#DCEBFB] text-[#0066D6]">
               <Check className="size-9" strokeWidth={2.5} />
             </span>
-            <DialogTitle className="mt-6 font-brand text-3xl font-semibold tracking-[-0.03em] text-[#12264f]">
+            <DialogTitle className="mt-6 font-brand text-3xl font-semibold tracking-[-0.03em] text-[#0A1F3D]">
               ¡Solicitud recibida!
             </DialogTitle>
-            <DialogDescription className="mt-3 max-w-sm text-[15px] leading-relaxed text-[#5a6480]">
-              Gracias, {form.name.split(" ")[0]}. Te contactaremos al <b className="text-[#12264f]">{form.phone}</b> para coordinar la demo de{" "}
-              <b className="text-[#12264f]">{form.farmName}</b>.
+            <DialogDescription className="mt-3 max-w-sm text-[15px] leading-relaxed text-[#536479]">
+              Gracias, {form.name.split(" ")[0]}. Te contactaremos al <b className="text-[#0A1F3D]">{form.phone}</b> para coordinar la demo de{" "}
+              <b className="text-[#0A1F3D]">{form.farmName}</b>.
             </DialogDescription>
             <button
               onClick={() => close(false)}
-              className="mt-8 h-12 rounded-xl bg-[#1d3f94] px-8 text-sm font-semibold text-white transition-colors hover:bg-[#152f70]"
+              className="mt-8 h-12 rounded-xl bg-[#0066D6] px-8 text-sm font-semibold text-white transition-colors hover:bg-[#004A9C]"
             >
               Listo
             </button>
@@ -88,14 +88,14 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           <form onSubmit={submit} className="p-7 sm:p-9">
             <div className="flex items-center gap-3">
               <LogoMark size={40} tone="dark" />
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef3fd] px-3 py-1 text-[12px] font-medium text-[#1d3f94]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF3FD] px-3 py-1 text-[12px] font-medium text-[#0066D6]">
                 <CalendarCheck className="size-3.5" /> Demo personalizada · sin costo
               </span>
             </div>
-            <DialogTitle className="mt-6 font-brand text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-[#12264f]">
+            <DialogTitle className="mt-6 font-brand text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-[#0A1F3D]">
               Mira Desa funcionando con tu granja
             </DialogTitle>
-            <DialogDescription className="mt-2 text-[15px] leading-relaxed text-[#5a6480]">
+            <DialogDescription className="mt-2 text-[15px] leading-relaxed text-[#536479]">
               Déjanos tus datos y te contactamos para mostrarte el sistema con el flujo de tu granja.
             </DialogDescription>
 
@@ -113,8 +113,8 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             </div>
 
             <fieldset className="mt-5">
-              <legend className="mb-2 text-[13px] font-medium text-[#12264f]">
-                ¿Cuántas madres tiene tu granja? <span className="text-[11px] font-normal text-[#8890a3]">Opcional</span>
+              <legend className="mb-2 text-[13px] font-medium text-[#0A1F3D]">
+                ¿Cuántas madres tiene tu granja? <span className="text-[11px] font-normal text-[#8393A5]">Opcional</span>
               </legend>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(HERD_SIZE_LABELS).map(([k, label]) => (
@@ -124,8 +124,8 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                     onClick={() => set("herdSize")(form.herdSize === k ? "" : k)}
                     className={`rounded-lg border px-4 py-2 text-[13px] transition-all ${
                       form.herdSize === k
-                        ? "border-[#1d3f94] bg-[#1d3f94] text-white"
-                        : "border-[#dfe3ed] bg-white text-[#12264f] hover:border-[#1d3f94]/40"
+                        ? "border-[#0066D6] bg-[#0066D6] text-white"
+                        : "border-[#DDE5ED] bg-white text-[#0A1F3D] hover:border-[#0066D6]/40"
                     }`}
                   >
                     {label}
@@ -135,8 +135,8 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             </fieldset>
 
             <label htmlFor="demo-message" className="mt-5 block">
-              <span className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-[#12264f]">
-                ¿Algo que quieras ver en la demo? <span className="text-[11px] font-normal text-[#8890a3]">Opcional</span>
+              <span className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-[#0A1F3D]">
+                ¿Algo que quieras ver en la demo? <span className="text-[11px] font-normal text-[#8393A5]">Opcional</span>
               </span>
               <textarea
                 id="demo-message"
@@ -144,7 +144,7 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                 value={form.message}
                 onChange={(e) => set("message")(e.target.value)}
                 placeholder="Ej. Llevamos todo en cuaderno y queremos controlar partos y ventas."
-                className="w-full resize-none rounded-xl border border-[#dfe3ed] bg-white px-3.5 py-3 text-sm text-[#12264f] outline-none transition-all placeholder:text-[#a0a7b8] focus:border-[#1d3f94] focus:shadow-[0_0_0_4px_rgb(29_63_148/0.12)]"
+                className="w-full resize-none rounded-xl border border-[#DDE5ED] bg-white px-3.5 py-3 text-sm text-[#0A1F3D] outline-none transition-all placeholder:text-[#9AA9B9] focus:border-[#0066D6] focus:shadow-[0_0_0_4px_rgb(0_102_214/0.12)]"
               />
             </label>
 
@@ -166,7 +166,7 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             <button
               type="submit"
               disabled={send.isPending}
-              className="lp-shine group mt-6 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#1d3f94] py-3.5 text-[15px] font-semibold text-white transition-all hover:bg-[#152f70] hover:shadow-[0_14px_30px_-12px_rgb(29_63_148/0.6)] active:scale-[0.99] disabled:opacity-70"
+              className="lp-shine group mt-6 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#0066D6] py-3.5 text-[15px] font-semibold text-white transition-all hover:bg-[#004A9C] hover:shadow-[0_14px_30px_-12px_rgb(0_102_214/0.6)] active:scale-[0.99] disabled:opacity-70"
             >
               {send.isPending ? (
                 <><Loader2 className="size-4 animate-spin" /> Enviando…</>
@@ -174,7 +174,7 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                 <>Solicitar mi demo <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" /></>
               )}
             </button>
-            <p className="mt-3 text-center text-[12px] text-[#8890a3]">Solo usamos tus datos para contactarte sobre la demo.</p>
+            <p className="mt-3 text-center text-[12px] text-[#8393A5]">Solo usamos tus datos para contactarte sobre la demo.</p>
           </form>
         )}
       </DialogContent>
