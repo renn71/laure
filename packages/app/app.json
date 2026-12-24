@@ -2,7 +2,7 @@
   "expo": {
     "name": "Desa",
     "slug": "greeet",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "greeet",
@@ -28,7 +28,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.braian7.greeet",
-      "versionCode": 7
+      "versionCode": 8
     },
     "web": {
       "output": "static",
