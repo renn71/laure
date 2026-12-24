@@ -1,12 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { PiggyBank } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Panel } from "@/components/ds";
 import { useAuth } from "@/hooks/use-auth";
-import { getMotherProductivity } from "../lib/api";
+import { getMotherProductivity, type MotherProductivityRow } from "../lib/api";
+import { BarList, bob, FactRow, GoalTile, num, ReportState, ReportTable, type ReportColumn } from "./report-kit";
 
 const LOSS_LABEL = {
   RETURN_TO_HEAT: "Repetición de celo",
@@ -16,111 +16,81 @@ const LOSS_LABEL = {
   OTHER: "Otras",
 } as const;
 
-function n(v: number | null, suffix = "") {
-  return v == null ? "—" : `${v}${suffix}`;
-}
-
-/** `goal`: meta de la granja; `lowerIsBetter` cuando el indicador debe quedar por debajo. */
-function Kpi({ label, value, current, goal, lowerIsBetter }: { label: string; value: string; current?: number | null; goal?: number; lowerIsBetter?: boolean }) {
-  const met = current != null && goal != null ? (lowerIsBetter ? current <= goal : current >= goal) : null;
-  return (
-    <div className="rounded-lg border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-xl font-semibold tabular-nums">{value}</p>
-      {goal != null && (
-        <p className={met == null ? "text-xs text-muted-foreground" : met ? "text-xs text-emerald-600" : "text-xs text-amber-600"}>
-          {met == null ? "" : met ? "✓ " : "✗ "}Meta {lowerIsBetter ? "≤" : "≥"} {goal}
-        </p>
-      )}
-    </div>
-  );
-}
+const COLUMNS: ReportColumn<MotherProductivityRow>[] = [
+  { key: "earTag", title: "Arete", text: true, value: (m) => m.earTag, cell: (m) => <span className="font-medium">{m.earTag}</span> },
+  { key: "farrowings", title: "Partos", value: (m) => m.farrowings },
+  { key: "born", title: "Vivos/parto", value: (m) => m.avgBornAlive, cell: (m) => num(m.avgBornAlive) },
+  { key: "weaned", title: "Destetados/parto", value: (m) => m.avgWeaned, cell: (m) => num(m.avgWeaned) },
+  { key: "mortality", title: "Mort. pre-destete", value: (m) => m.preWeaningMortalityPct, cell: (m) => num(m.preWeaningMortalityPct, "%") },
+  { key: "lactation", title: "Lactancia", value: (m) => m.avgLactationDays, cell: (m) => num(m.avgLactationDays, " d") },
+  { key: "empty", title: "Días vacía", value: (m) => m.avgNonProductiveDays, cell: (m) => num(m.avgNonProductiveDays, " d") },
+  { key: "perYear", title: "Partos/año", value: (m) => m.farrowingsPerYear, cell: (m) => num(m.farrowingsPerYear) },
+];
+const searchBy = (m: MotherProductivityRow) => [m.earTag];
 
 export function MotherProductivity() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
-  const { data, isLoading } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ["mother-productivity", farmId],
     queryFn: () => getMotherProductivity(farmId),
     enabled: !!farmId,
   });
+  if (!data || data.mothers.length === 0) {
+    return <ReportState loading={!data} error={error} onRetry={() => void refetch()} icon={PiggyBank} title="Sin madres registradas" description="Cuando registres madres y partos, aquí verás cómo rinde cada una." />;
+  }
+
+  const { farm, targets, mothers } = data;
+  const losses = (Object.entries(farm.losses) as [keyof typeof LOSS_LABEL, number][]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const lost = losses.reduce((s, [, v]) => s + v, 0);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Productividad de madres</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {isLoading || !data ? (
-          <Skeleton className="h-40 w-full" />
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <Kpi label="Partos registrados" value={String(data.farm.farrowings)} />
-              <Kpi label="Nacidos vivos / parto" value={n(data.farm.avgBornAlive)} />
-              <Kpi label="Destetados / parto" value={n(data.farm.avgWeaned)} />
-              <Kpi label="Mortalidad pre-destete" value={n(data.farm.preWeaningMortalityPct, "%")} current={data.farm.preWeaningMortalityPct} goal={data.targets.preWeaningMortalityPct} lowerIsBetter />
-              <Kpi label="Destetados / madre / año" value={n(data.farm.weanedPerMotherPerYear)} current={data.farm.weanedPerMotherPerYear} goal={data.targets.weanedPerMotherPerYear} />
-            </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <Kpi label="% de parición" value={n(data.farm.farrowingRatePct, "%")} current={data.farm.farrowingRatePct} goal={data.targets.farrowingRatePct} />
-              <Kpi label="Costo por lechón destetado" value={n(data.farm.costPerWeanedBob, " Bs")} />
-              <Kpi label="Costo por kg destetado" value={n(data.farm.costPerKgWeanedBob, " Bs")} />
-              <Kpi label="Días vacía (promedio)" value={n(data.farm.avgNonProductiveDays, " d")} current={data.farm.avgNonProductiveDays} goal={data.targets.nonProductiveDays} lowerIsBetter />
-              <Kpi label="Destetes tempranos (<21 d)" value={String(data.farm.earlyWeanings)} />
-            </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <Kpi label="Intervalo entre partos" value={n(data.farm.farrowingIntervalDays, " d")} current={data.farm.farrowingIntervalDays} goal={data.targets.farrowingIntervalDays} lowerIsBetter />
-              <Kpi label="Tasa de reemplazo (12 meses)" value={n(data.farm.replacementRatePct, "%")} />
-              <Kpi label="Salidas de madres (12 meses)" value={String(data.farm.exitsLast12m)} />
-              <Kpi label="Ingresos de madres (12 meses)" value={String(data.farm.entriesLast12m)} />
-              <Kpi label="Madres activas" value={String(data.farm.activeMothers)} />
-            </div>
-            {Object.values(data.farm.losses).some((v) => v > 0) && (
-              <p className="text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">Pérdidas reproductivas: </span>
-                {(Object.entries(data.farm.losses) as [keyof typeof LOSS_LABEL, number][])
-                  .filter(([, v]) => v > 0)
-                  .map(([k, v]) => `${LOSS_LABEL[k]} ${v}`)
-                  .join(" · ")}
-              </p>
-            )}
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Arete</TableHead>
-                  <TableHead className="text-right">Partos</TableHead>
-                  <TableHead className="text-right">Vivos/parto</TableHead>
-                  <TableHead className="text-right">Destetados/parto</TableHead>
-                  <TableHead className="text-right">Mort. pre-destete</TableHead>
-                  <TableHead className="text-right">Lactancia (d)</TableHead>
-                  <TableHead className="text-right">Días vacía</TableHead>
-                  <TableHead className="text-right">Partos/año</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.mothers.map((m) => (
-                  <TableRow key={m.motherId} className={m.status === "ALIVE" ? "" : "opacity-60"}>
-                    <TableCell className="font-mono">{m.earTag}</TableCell>
-                    <TableCell className="text-right">{m.farrowings}</TableCell>
-                    <TableCell className="text-right">{n(m.avgBornAlive)}</TableCell>
-                    <TableCell className="text-right">{n(m.avgWeaned)}</TableCell>
-                    <TableCell className="text-right">{n(m.preWeaningMortalityPct, "%")}</TableCell>
-                    <TableCell className="text-right">{n(m.avgLactationDays)}</TableCell>
-                    <TableCell className="text-right">{n(m.avgNonProductiveDays)}</TableCell>
-                    <TableCell className="text-right">{n(m.farrowingsPerYear)}</TableCell>
-                  </TableRow>
-                ))}
-                {data.mothers.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center text-muted-foreground">Sin madres registradas</TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        <GoalTile label="Destetados por madre al año" value={farm.weanedPerMotherPerYear} goal={targets.weanedPerMotherPerYear} />
+        <GoalTile label="Servicios que llegan a parto" value={farm.farrowingRatePct} suffix="%" goal={targets.farrowingRatePct} />
+        <GoalTile label="Mortalidad antes del destete" value={farm.preWeaningMortalityPct} suffix="%" goal={targets.preWeaningMortalityPct} lowerIsBetter />
+        <GoalTile label="Días vacía, en promedio" value={farm.avgNonProductiveDays} suffix=" d" goal={targets.nonProductiveDays} lowerIsBetter />
+        <GoalTile label="Días entre partos" value={farm.farrowingIntervalDays} suffix=" d" goal={targets.farrowingIntervalDays} lowerIsBetter />
+      </div>
+
+      <FactRow items={[
+        { label: "Partos registrados", value: num(farm.farrowings) },
+        { label: "Nacidos vivos por parto", value: num(farm.avgBornAlive) },
+        { label: "Destetados por parto", value: num(farm.avgWeaned) },
+        { label: "Costo por lechón destetado", value: bob(farm.costPerWeanedBob) },
+        { label: "Costo por kg destetado", value: bob(farm.costPerKgWeanedBob) },
+      ]} />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Por qué se pierden preñeces" description={lost ? `${lost} pérdidas registradas` : undefined}>
+          {losses.length ? (
+            <BarList bars={losses.map(([k, v]) => ({ key: k, label: LOSS_LABEL[k], value: v, display: String(v), detail: `${v} de ${lost} (${Math.round((v / lost) * 100)}%)` }))} />
+          ) : <p className="text-[13px] text-muted-foreground">Sin pérdidas registradas.</p>}
+        </Panel>
+        <Panel title="Movimiento del plantel" description="Últimos 12 meses">
+          <dl className="divide-y text-[13px]">
+            {([
+              ["Madres activas hoy", num(farm.activeMothers)],
+              ["Madres que ingresaron", num(farm.entriesLast12m)],
+              ["Madres que salieron", num(farm.exitsLast12m)],
+              ["Tasa de reemplazo", num(farm.replacementRatePct, "%")],
+              ["Destetes antes de 21 días", num(farm.earlyWeanings)],
+            ] as const).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="font-medium tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+      </div>
+
+      <ReportTable
+        title="Madre por madre" description="En gris, las que ya no están en la granja"
+        rows={mothers} columns={COLUMNS} rowKey={(m) => m.motherId} searchBy={searchBy} searchPlaceholder="Buscar arete…"
+        dim={(m) => m.status !== "ALIVE"} defaultSort={{ id: "farrowings", desc: true }}
+      />
+    </>
   );
 }

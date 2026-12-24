@@ -107,12 +107,22 @@
   --accent-soft: oklch(0.95 0.025 300);
   --accent-soft-foreground: oklch(0.42 0.06 300);
 
+  /* Series de los reportes, en orden fijo (separación comprobada para daltonismo). */
+  --viz-1: #0066D6;
+  --viz-2: #D17A00;
+  --viz-3: #C2456B;
+  --viz-rest: #6B7A8C;
+
   /* Gráficos de caja: entradas y salidas difieren en tono y en luminosidad (legibles con daltonismo). */
   --cash-in: oklch(0.55 0.07 155);
   --cash-out: oklch(0.76 0.07 35);
 }
 
 .dark {
+  --viz-1: #3D8FEB;
+  --viz-2: #C97A12;
+  --viz-3: #D2557C;
+  --viz-rest: #7C8A9B;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

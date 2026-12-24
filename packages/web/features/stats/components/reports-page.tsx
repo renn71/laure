@@ -1,5 +1,7 @@
 "use client";
 
+import { Coins, HeartPulse, PiggyBank, Scale, TrendingDown } from "lucide-react";
+
 import { PageHeader } from "@/components/ds";
 import { PageTabs } from "@/components/page-tabs";
 import { useAccess } from "@/features/access/hooks/use-access";
@@ -15,14 +17,14 @@ export function ReportsPage() {
   const reports = canAny(["reports.view"]);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Reportes" description="Márgenes, productividad, verracos y mortalidad de la granja" />
+      <PageHeader title="Reportes" description="Cuánto deja cada lote, cómo rinden los animales y dónde se pierden" />
       <PageTabs
         tabs={[
-          { value: "margen", label: "Margen por lote", content: <MarginReportPage />, hidden: !canAny(["sales.view"]) },
-          { value: "madres", label: "Productividad de madres", content: <MotherProductivity />, hidden: !reports },
-          { value: "verracos", label: "Verracos", content: <BoarPerformance />, hidden: !reports },
-          { value: "mortalidad", label: "Mortalidad", content: <MortalityRegister />, hidden: !reports },
-          { value: "comparativo", label: "Comparativo", content: <BenchmarkCard />, hidden: !reports },
+          { value: "margen", label: "Margen", icon: Coins, content: <MarginReportPage />, hidden: !canAny(["sales.view"]) },
+          { value: "madres", label: "Madres", icon: PiggyBank, content: <MotherProductivity />, hidden: !reports },
+          { value: "verracos", label: "Verracos", icon: HeartPulse, content: <BoarPerformance />, hidden: !reports },
+          { value: "mortalidad", label: "Mortalidad", icon: TrendingDown, content: <MortalityRegister />, hidden: !reports },
+          { value: "comparativo", label: "Comparativo", icon: Scale, content: <BenchmarkCard />, hidden: !reports },
         ]}
       />
     </div>

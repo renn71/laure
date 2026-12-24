@@ -57,8 +57,8 @@ export function PaginationControls({
       <p className="text-xs text-muted-foreground">
         {filteredCount === 0 ? "0 resultados" : `${from}–${to} de ${filteredCount}`}
       </p>
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5">
+      <div className="flex max-w-full flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-center">
+        <div className="hidden items-center sm:flex gap-1.5">
           <span className="text-xs text-muted-foreground whitespace-nowrap">Por página</span>
           <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
             <SelectTrigger className="h-7 w-16 text-xs">
