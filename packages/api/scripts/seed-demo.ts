@@ -521,7 +521,7 @@ async function simulateFarm(plan: FarmPlan) {
       const service = (extra: object) =>
         api("caretaker", "POST", `/animals/${s.id}/cycles/${cyc.id}/services`, {
           serviceDate: iso(), serviceType: ai ? "AI" : "NATURAL", boarAnimalId: ai ? null : boar.id,
-          doseCode: ai ? `DUR-${int(1000, 9999)}` : null, technician: ai ? "Juan Quispe" : null, ...extra,
+          doseCode: ai ? `DUR-${int(1000, 9999)}` : null, technician: ai ? "Juan Gutiérrez" : null, ...extra,
         });
       try {
         await service({ penId: s.pen?.id ?? null });
@@ -650,7 +650,7 @@ async function simulateFarm(plan: FarmPlan) {
     if (!plan.simple && chance(0.4)) await soft("caretaker", "POST", `/animals/${s.id}/weights`, { weight: int(180, 215), notes: "Peso al destete", recordedAt: iso() });
     if (!plan.simple) {
       schedule(clock + 2 * 3_600_000, `limpieza paridera`, async () => {
-        await soft("caretaker", "POST", "/biosecurity/logs", { type: "CLEANING_DISINFECTION", occurredAt: iso(), area: "Maternidad", method: "Lavado y yodo", quantity: "2 litros", responsible: "Juan Quispe" });
+        await soft("caretaker", "POST", "/biosecurity/logs", { type: "CLEANING_DISINFECTION", occurredAt: iso(), area: "Maternidad", method: "Lavado y yodo", quantity: "2 litros", responsible: "Juan Gutiérrez" });
       });
     }
     startBatch({ id: b.id, code: b.code, head, weight: w, stage: env, pen, ageDays: int(21, 26) });
@@ -714,7 +714,7 @@ async function simulateFarm(plan: FarmPlan) {
     const fresh = nb?.id ? nb : nb?.newBatch ?? nb?.batch;
     releasePen(b.stage, b.pen);
     if (!plan.simple && chance(0.7)) {
-      await soft("caretaker", "POST", "/biosecurity/logs", { type: "CLEANING_DISINFECTION", occurredAt: iso(), area: `Corral ${b.pen?.code ?? b.code}`, method: "Lavado, desinfectante y cal", quantity: "3 litros", responsible: "Juan Quispe" });
+      await soft("caretaker", "POST", "/biosecurity/logs", { type: "CLEANING_DISINFECTION", occurredAt: iso(), area: `Corral ${b.pen?.code ?? b.code}`, method: "Lavado, desinfectante y cal", quantity: "3 litros", responsible: "Juan Gutiérrez" });
     }
     b.id = fresh.id;
     b.code = fresh.code;
@@ -746,7 +746,7 @@ async function simulateFarm(plan: FarmPlan) {
         if (!plan.simple && cause === "DISEASE" && chance(0.3)) {
           await soft("caretaker", "POST", "/observations", { penId: b.pen?.id, type: "DEATH", notes: `Muerto en ${b.code}: manchas en la piel y fiebre`, recordedAt: iso(), photo: { data: PHOTOS.wound } });
         }
-        if (!plan.simple && chance(0.7)) await soft("caretaker", "POST", "/biosecurity/logs", { type: "CARCASS_DISPOSAL", occurredAt: iso(), area: "Fosa de cadáveres", method: "Fosa con cal", quantity: `1 animal (${Math.round(b.weight)} kg)`, responsible: "Juan Quispe" });
+        if (!plan.simple && chance(0.7)) await soft("caretaker", "POST", "/biosecurity/logs", { type: "CARCASS_DISPOSAL", occurredAt: iso(), area: "Fosa de cadáveres", method: "Fosa con cal", quantity: `1 animal (${Math.round(b.weight)} kg)`, responsible: "Juan Gutiérrez" });
       }
       // Tratamientos de grupo en las primeras etapas (lejos de la venta, por el retiro).
       if (b.stage === "NURSERY" && chance(0.18)) {
@@ -970,12 +970,12 @@ async function simulateFarm(plan: FarmPlan) {
     if (date.getUTCDate() === 17 && !plan.simple) schedule(at(d, 11), "reposición de botiquín", () => restockMeds());
     if (date.getUTCDate() === 5) schedule(at(d, 15), "gastos del mes", () => monthlyExpenses());
     if (date.getUTCDate() === 15 && !plan.simple) schedule(at(d, 9), "control de plagas", async () => void (await soft("caretaker", "POST", "/biosecurity/logs", { type: "PEST_CONTROL", occurredAt: iso(), area: "Perímetro y almacén", method: "Cebos rodenticidas", quantity: "24 cebaderos", responsible: "Fumigadora Oriente" })));
-    if (date.getUTCDate() === 20 && !plan.simple) schedule(at(d, 10), "manejo de residuos", async () => void (await soft("caretaker", "POST", "/biosecurity/logs", { type: "WASTE_MANAGEMENT", occurredAt: iso(), area: "Laguna de oxidación", method: "Retiro de lodos y compostaje", responsible: "Juan Quispe" })));
+    if (date.getUTCDate() === 20 && !plan.simple) schedule(at(d, 10), "manejo de residuos", async () => void (await soft("caretaker", "POST", "/biosecurity/logs", { type: "WASTE_MANAGEMENT", occurredAt: iso(), area: "Laguna de oxidación", method: "Retiro de lodos y compostaje", responsible: "Juan Gutiérrez" })));
   }
   // Una sospecha de enfermedad.
   if (!plan.simple) {
     schedule(at(SIM_DAYS - 9, 8), "sospecha de enfermedad", async () => {
-      const log = await soft("caretaker", "POST", "/biosecurity/logs", { type: "DISEASE_SUSPICION", occurredAt: iso(), area: "Galpón Recría", description: "Fiebre y manchas rojas en 4 cerdos de recría. Se aislaron y se tomó muestra.", responsible: "Juan Quispe" });
+      const log = await soft("caretaker", "POST", "/biosecurity/logs", { type: "DISEASE_SUSPICION", occurredAt: iso(), area: "Galpón Recría", description: "Fiebre y manchas rojas en 4 cerdos de recría. Se aislaron y se tomó muestra.", responsible: "Juan Gutiérrez" });
       if (log?.id) schedule(clock + 5 * 3_600_000, "aviso a SENASAG", async () => void (await soft("vet", "POST", `/biosecurity/logs/${log.id}/notified`, {})));
     });
     // Una sospecha vieja que se avisó a SENASAG y quedó descartada.
