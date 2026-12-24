@@ -483,15 +483,15 @@ function ActivityTab({ farmId, animalId }: { farmId: string; animalId: string })
 // ── Main dialog ───────────────────────────────────────────────────────────────
 
 const TABS = [
-  { value: "cycles",       icon: Baby,       label: "Ciclos" },
-  { value: "activity",     icon: Activity,   label: "Actividad" },
-  { value: "basic",        icon: Hash,       label: "Datos" },
-  { value: "weights",      icon: Scale,      label: "Pesos" },
-  { value: "locations",    icon: MapPin,     label: "Ubicaciones" },
-  { value: "observations", icon: ScrollText, label: "Observaciones", need: ["observations.notes.view"] },
-  { value: "treatments",   icon: Pill,       label: "Tratamientos", need: ["animals.mothers.view", "medicine.treatments.view"] },
-  { value: "food",         icon: Utensils,   label: "Alimento", need: ["warehouse.food.view", "warehouse.food.feed"] },
-] as { value: string; icon: LucideIcon; label: string; need?: string[] }[];
+  { value: "cycles", label: "Ciclos" },
+  { value: "activity", label: "Actividad" },
+  { value: "basic", label: "Datos" },
+  { value: "weights", label: "Pesos" },
+  { value: "locations", label: "Ubicaciones" },
+  { value: "observations", label: "Observaciones", need: ["observations.notes.view"] },
+  { value: "treatments", label: "Tratamientos", need: ["animals.mothers.view", "medicine.treatments.view"] },
+  { value: "food", label: "Alimento", need: ["warehouse.food.view", "warehouse.food.feed"] },
+] as { value: string; label: string; need?: string[] }[];
 
 export function MotherDetailDialog({
   animal,
@@ -553,18 +553,13 @@ export function MotherDetailDialog({
 
         {/* ── Tabs ───────────────────────────────────────────────────────── */}
         <Tabs defaultValue="cycles" className="flex-1 flex flex-col overflow-hidden min-h-0">
-          <div className="border-b shrink-0 overflow-x-auto">
-            <TabsList className="h-auto p-0 bg-transparent gap-0 w-max min-w-full px-2">
-              {TABS.filter((t) => !t.need || canAny(t.need)).map(({ value, icon: Icon, label }) => (
+          <div className="shrink-0 px-3 pt-2">
+            <TabsList>
+              {TABS.filter((t) => !t.need || canAny(t.need)).map(({ value, label }) => (
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-none border-b-2 border-transparent
-                    data-[state=active]:border-primary data-[state=active]:bg-transparent
-                    data-[state=active]:shadow-none data-[state=active]:font-semibold
-                    whitespace-nowrap text-muted-foreground data-[state=active]:text-foreground"
                 >
-                  <Icon className="size-3.5" />
                   {label}
                 </TabsTrigger>
               ))}

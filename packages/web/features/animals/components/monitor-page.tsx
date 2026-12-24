@@ -5,7 +5,7 @@ import { canMe } from "@/features/access/lib/can";
 import { SiteMapExplorer, type OpenBarnTarget } from "@/features/site-plan";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, DoorOpen, LayoutGrid, Map as MapIcon, MonitorIcon, Package } from "lucide-react";
+import { ArrowLeft, DoorOpen, LayoutGrid, Map as MapIcon, Package } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -613,9 +613,9 @@ export function MonitorPage() {
       )}
 
       <Tabs value={selectedType} onValueChange={(v) => handleTypeChange(v as EnvironmentType)}>
-        <TabsList className="h-8 flex-wrap gap-0.5">
+        <TabsList>
           {envTypes.map((t) => (
-            <TabsTrigger key={t} value={t} className="text-xs">
+            <TabsTrigger key={t} value={t}>
               {ENV_TYPE_LABELS[t]}
             </TabsTrigger>
           ))}

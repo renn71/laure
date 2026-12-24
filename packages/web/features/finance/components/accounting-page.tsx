@@ -96,7 +96,7 @@ export function AccountingPage() {
         revísalos con tu contador antes de declarar.
       </Callout>
       <Tabs defaultValue="vat">
-        <TabsList className="flex-wrap">
+        <TabsList>
           <TabsTrigger value="vat">IVA del mes</TabsTrigger>
           <TabsTrigger value="purchases">Libro de Compras</TabsTrigger>
           <TabsTrigger value="sales">Libro de Ventas</TabsTrigger>

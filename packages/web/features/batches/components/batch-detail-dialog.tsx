@@ -3,9 +3,7 @@
 import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Activity, ArrowRightLeft, Gauge, Hash, MapPin, Package2, Pill, Scale, ScrollText, Trash2, Utensils, TrendingUp,
-} from "lucide-react";
+import { Activity, ArrowRightLeft, Hash, MapPin, Package2, Pill, Scale, ScrollText, Trash2, Utensils } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -491,7 +489,7 @@ export function BatchDetailDialog({
   const { can, canAny } = useAccess();
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col gap-0 p-0">
+      <DialogContent className="max-w-4xl sm:max-w-4xl w-full max-h-[85vh] flex flex-col gap-0 p-0">
         <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <span className="font-mono text-lg">{batch.code}</span>
@@ -506,35 +504,35 @@ export function BatchDetailDialog({
         </DialogHeader>
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <Tabs defaultValue="activity">
-            <TabsList className="w-full mb-4 flex-wrap h-auto gap-1">
-              <TabsTrigger value="activity" className="flex items-center gap-1.5 text-xs">
-                <Activity className="size-3" />Actividad
+            <TabsList className="mb-4">
+              <TabsTrigger value="activity">
+                Actividad
               </TabsTrigger>
-              <TabsTrigger value="basic" className="flex items-center gap-1.5 text-xs">
-                <Hash className="size-3" />Datos
+              <TabsTrigger value="basic">
+                Datos
               </TabsTrigger>
-              <TabsTrigger value="weights" className="flex items-center gap-1.5 text-xs">
-                <Scale className="size-3" />Pesos
+              <TabsTrigger value="weights">
+                Pesos
               </TabsTrigger>
               {canAny(["warehouse.food.view", "warehouse.food.feed"]) && (
-                <TabsTrigger value="food" className="flex items-center gap-1.5 text-xs">
-                  <Utensils className="size-3" />Alimento
+                <TabsTrigger value="food">
+                  Alimento
                 </TabsTrigger>
               )}
               {can("observations.notes.view") && (
-                <TabsTrigger value="observations" className="flex items-center gap-1.5 text-xs">
-                  <ScrollText className="size-3" />Observaciones
+                <TabsTrigger value="observations">
+                  Observaciones
                 </TabsTrigger>
               )}
-              <TabsTrigger value="derived" className="flex items-center gap-1.5 text-xs">
-                <ArrowRightLeft className="size-3" />Transferencias
+              <TabsTrigger value="derived">
+                Transferencias
               </TabsTrigger>
-              <TabsTrigger value="performance" className="flex items-center gap-1.5 text-xs">
-                <Gauge className="size-3" />Rendimiento
+              <TabsTrigger value="performance">
+                Rendimiento
               </TabsTrigger>
               {can("batches.lots.costs") && (
-                <TabsTrigger value="economics" className="flex items-center gap-1.5 text-xs">
-                  <TrendingUp className="size-3" />Economía
+                <TabsTrigger value="economics">
+                  Economía
                 </TabsTrigger>
               )}
             </TabsList>
