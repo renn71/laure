@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 
+import { useDraft } from '@/common/hooks/use-draft';
 import { apiGet, apiPost, QueuedOfflineError } from '@/common/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { ChipGroup } from '@/components/ui/chip';
+import { DraftNotice } from '@/components/ui/draft-notice';
 import { FormField, NumberField, TextField } from '@/components/ui/fields';
 import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
@@ -26,6 +28,15 @@ export function QuickSaleSheet({ token, farmId, onClose, onSaved }: { token: str
   const [customer, setCustomer] = useState('');
   const [paid, setPaid] = useState<'yes' | 'no'>('yes');
   const [saving, setSaving] = useState(false);
+  const draft = useDraft('sales.quick', {
+    batchId: [batchId, setBatchId],
+    heads: [heads, setHeads],
+    mode: [mode, setMode],
+    weight: [weight, setWeight],
+    price: [price, setPrice],
+    customer: [customer, setCustomer],
+    paid: [paid, setPaid],
+  });
 
   useEffect(() => {
     apiGet<Batch[]>(token, `/farms/${farmId}/batches?status=ACTIVE`)
@@ -62,6 +73,7 @@ export function QuickSaleSheet({ token, farmId, onClose, onSaved }: { token: str
       toast.fromError(e, 'No se pudo registrar la venta');
       if (!(e instanceof QueuedOfflineError)) return setSaving(false);
     }
+    draft.clear();
     onSaved();
     onClose();
   }
@@ -73,6 +85,7 @@ export function QuickSaleSheet({ token, farmId, onClose, onSaved }: { token: str
       title="Venta simple"
       subtitle={total > 0 ? `Total ${bob(total)}` : 'Lote, cabezas, precio y cobro'}
       footer={<Button size="lg" block label="Registrar venta" onPress={() => void save()} loading={saving} disabled={!valid} />}>
+      <DraftNotice draft={draft} />
       <FormField label="Lote">
         <ChipGroup<string>
           scroll

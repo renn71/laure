@@ -152,18 +152,21 @@ export function useMotherDetail({
     onActionEnd();
   }
 
-  async function withSubmit(fn: () => Promise<void>) {
+  /** `true` si quedó registrado, aunque sea en la cola sin conexión. */
+  async function withSubmit(fn: () => Promise<void>): Promise<boolean> {
     setSubmitting(true);
     setErrorMsg(null);
     try {
       await fn();
+      return true;
     } catch (e) {
       if (e instanceof QueuedOfflineError) {
         showSuccess('Guardado sin conexión — se enviará solo al volver la señal');
         deactivateAction();
-      } else {
-        showError(e instanceof Error ? e.message : 'Error al guardar');
+        return true;
       }
+      showError(e instanceof Error ? e.message : 'Error al guardar');
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -310,8 +313,8 @@ export function useMotherDetail({
   }
 
   async function handleParto(params: { date: string; time: string; alive: string; dead: string; mummified: string; avgWeightKg: string; notes: string }) {
-    if (!cycle) return;
-    await withSubmit(async () => {
+    if (!cycle) return false;
+    return withSubmit(async () => {
       const [d, m, y] = params.date.split('/');
       const [hh, mm] = params.time.split(':');
       const farrowDate = new Date(
@@ -333,8 +336,8 @@ export function useMotherDetail({
   }
 
   async function handleDestete(params: { date: string; qty: string; avgWeightKg: string; deaths: string; notes: string }) {
-    if (!cycle) return;
-    await withSubmit(async () => {
+    if (!cycle) return false;
+    return withSubmit(async () => {
       await patchCycle(token, farmId, basic.id, cycle.id, {
         weaningDate: toISOFromLocal(params.date),
         weanedCount: parseInt(params.qty),
