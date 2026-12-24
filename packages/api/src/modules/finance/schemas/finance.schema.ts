@@ -127,7 +127,15 @@ export const receivePurchaseSchema = z.object({
     .default([]),
 });
 
-export const updatePurchaseSchema = createPurchaseSchema.partial();
+/** Al editar, `null` borra el dato. */
+const clearable = (max: number) => z.string().max(max).nullable().optional();
+
+export const updatePurchaseSchema = createPurchaseSchema.partial().extend({
+  documentNumber: clearable(80),
+  invoiceNumber: clearable(80),
+  invoiceAuthCode: clearable(120),
+  notes: clearable(1000),
+});
 
 export const purchasePaymentSchema = z.object({
   amountBob: z.number().positive(),
@@ -162,7 +170,15 @@ export const createExpenseSchema = z.object({
   notes: z.string().max(1000).optional(),
 });
 
-export const updateExpenseSchema = createExpenseSchema.partial();
+export const updateExpenseSchema = createExpenseSchema.partial().extend({
+  supplierId: z.string().nullable().optional(),
+  documentRef: clearable(120),
+  invoiceNumber: clearable(80),
+  invoiceAuthCode: clearable(120),
+  invoiceNit: clearable(20),
+  invoiceName: clearable(200),
+  notes: clearable(1000),
+});
 
 export const payExpenseSchema = z.object({
   cashAccountId: z.string().optional(),

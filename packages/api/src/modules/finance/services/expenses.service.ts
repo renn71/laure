@@ -46,10 +46,21 @@ export async function getExpense(farmId: string, id: string) {
   return expense;
 }
 
+/** Proveedor y lote deben ser de esta granja: si no, el gasto mostraría datos de otra empresa. */
+async function assertExpenseRefs(farmId: string, refs: { supplierId?: string | null; batchId?: string | null }) {
+  if (refs.supplierId && !(await prisma.supplier.findFirst({ where: { id: refs.supplierId, farmId }, select: { id: true } }))) {
+    throw new AppError(400, "El proveedor no pertenece a esta granja", "INVALID_REFERENCE");
+  }
+  if (refs.batchId && !(await prisma.animalBatch.findFirst({ where: { id: refs.batchId, farmId }, select: { id: true } }))) {
+    throw new AppError(400, "El lote no pertenece a esta granja", "INVALID_REFERENCE");
+  }
+}
+
 /** Contado: descuenta caja al instante. Crédito: queda como cuenta por pagar. */
 export async function createExpense(farmId: string, body: z.infer<typeof createExpenseSchema>, userId: string) {
   const isCash = body.terms === PaymentTerms.CASH;
   const incurredAt = new Date(body.incurredAt);
+  await assertExpenseRefs(farmId, body);
 
   return prisma.$transaction(async (tx) => {
     await assertPeriodOpen(tx, farmId, incurredAt);
@@ -105,6 +116,7 @@ export async function updateExpense(farmId: string, id: string, body: z.infer<ty
   const expense = await prisma.expense.findFirst({ where: { id, farmId } });
   if (!expense) throw new AppError(404, "Gasto no encontrado", "EXPENSE_NOT_FOUND");
   await assertPeriodOpen(prisma, farmId, expense.incurredAt, body.incurredAt ? new Date(body.incurredAt) : null);
+  await assertExpenseRefs(farmId, body);
   // Los datos de la factura (Libro de Compras) se pueden completar aunque el gasto ya esté pagado.
   const invoiceData = {
     invoiceNumber: body.invoiceNumber,

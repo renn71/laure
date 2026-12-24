@@ -222,6 +222,11 @@
   animation: uiFade 320ms var(--ease-out-soft) backwards;
 }
 
+/* Tabla donde la persona no puede hacer nada: sin columna de acciones vacía. */
+table:has(td [data-no-actions]):not(:has([data-row-action])) :is(thead th:last-child, td:has([data-no-actions])) {
+  display: none;
+}
+
 /* Filas de tabla: entran escalonadas las primeras; el resto, juntas. */
 .ui-rows > tr {
   animation: pageEnter 360ms var(--ease-out-soft) backwards;

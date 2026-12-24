@@ -5,7 +5,7 @@ import { Can } from "@/components/can";
 import { ClearFiltersButton, DateRangeFilter, FilterSelect, PageHeader, RowActions, SearchField, Toolbar, usePagedRows } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Plus, Trash2 } from "lucide-react";
+import { Check, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -22,12 +22,12 @@ import { SimpleEmpty, LoadingTable } from "@/components/ui/panel-states";
 
 import { useAuth } from "@/hooks/use-auth";
 import {
-  createExpense, deleteExpense, downloadCsv, listCashAccounts, listExpenses, listSuppliers, payExpense,
+  createExpense, deleteExpense, downloadCsv, listCashAccounts, listExpenses, listSuppliers, payExpense, updateExpense,
 } from "../lib/api";
-import { bob, dateInputToIso, monthStartInput, shortDate, todayInput } from "../lib/format";
+import { bob, dateInputToIso, monthStartInput, shortDate, toDateInput, todayInput } from "../lib/format";
 import {
   EXPENSE_TYPE_LABELS, PAYMENT_METHOD_LABELS, TERMS_LABELS,
-  type ExpenseType, type PaymentMethod, type PaymentTerms,
+  type Expense, type ExpenseType, type PaymentMethod, type PaymentTerms,
 } from "../types";
 
 const TYPES = Object.keys(EXPENSE_TYPE_LABELS) as ExpenseType[];
@@ -44,6 +44,7 @@ export function ExpensesPage() {
   const [paidFilter, setPaidFilter] = useState<"paid" | "pending" | "">("");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Expense | null>(null);
 
   const [type, setType] = useState<ExpenseType>("PAYROLL");
   const [concept, setConcept] = useState("");
@@ -85,40 +86,63 @@ export function ExpensesPage() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["finance"] });
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      createExpense(farmId, {
+  /** Con un gasto abre la edición; sin él, un gasto nuevo. */
+  const openForm = (e: Expense | null) => {
+    setEditing(e);
+    setType(e?.type ?? "PAYROLL");
+    setConcept(e?.concept ?? "");
+    setAmountBob(e ? String(e.amountBob) : "");
+    setIncurredAt(e ? toDateInput(new Date(e.incurredAt)) : todayInput());
+    setTerms(e?.terms ?? "CASH");
+    setDueDate(e?.dueDate ? toDateInput(new Date(e.dueDate)) : todayInput());
+    setSupplierId(e?.supplier?.id ?? "");
+    setCashAccountId("");
+    setPaymentMethod("CASH");
+    setDocumentRef(e?.documentRef ?? "");
+    setInvoiceNumber(e?.invoiceNumber ?? "");
+    setInvoiceAuthCode(e?.invoiceAuthCode ?? "");
+    setInvoiceNit(e?.invoiceNit ?? "");
+    setInvoiceName(e?.invoiceName ?? "");
+    setNotes(e?.notes ?? "");
+    setOpen(true);
+  };
+  /** Ya salió de caja: solo se completan la factura y las notas. */
+  const paidLocked = !!editing?.isPaid;
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      // Al editar, vaciar un campo lo borra (null); al crear, simplemente no se envía.
+      const empty = editing ? null : undefined;
+      const hasInvoice = !!invoiceNumber.trim();
+      const invoice = {
+        invoiceNumber: invoiceNumber.trim() || empty,
+        invoiceAuthCode: (hasInvoice && invoiceAuthCode.trim()) || empty,
+        invoiceNit: (hasInvoice && !supplierId && invoiceNit.trim()) || empty,
+        invoiceName: (hasInvoice && !supplierId && invoiceName.trim()) || empty,
+        notes: notes.trim() || empty,
+      };
+      if (editing && paidLocked) return updateExpense(farmId, editing.id, invoice);
+      const data = {
+        ...invoice,
         type,
         concept: concept.trim(),
         amountBob: Number(amountBob),
         incurredAt: dateInputToIso(incurredAt),
-        terms,
         dueDate: terms === "CREDIT" ? dateInputToIso(dueDate) : undefined,
-        supplierId: supplierId || undefined,
+        supplierId: supplierId || empty,
+        documentRef: documentRef.trim() || empty,
+      };
+      if (editing) return updateExpense(farmId, editing.id, data);
+      return createExpense(farmId, {
+        ...data,
+        terms,
         cashAccountId: terms === "CASH" ? cashAccountId || undefined : undefined,
         paymentMethod: terms === "CASH" ? paymentMethod : undefined,
-        documentRef: documentRef.trim() || undefined,
-        ...(invoiceNumber.trim()
-          ? {
-              invoiceNumber: invoiceNumber.trim(),
-              invoiceAuthCode: invoiceAuthCode.trim() || undefined,
-              invoiceNit: invoiceNit.trim() || undefined,
-              invoiceName: invoiceName.trim() || undefined,
-            }
-          : {}),
-        notes: notes.trim() || undefined,
-      }),
+      });
+    },
     onSuccess: () => {
-      toast.success("Gasto registrado");
+      toast.success(editing ? "Gasto actualizado" : "Gasto registrado");
       setOpen(false);
-      setConcept("");
-      setAmountBob("");
-      setDocumentRef("");
-      setInvoiceNumber("");
-      setInvoiceAuthCode("");
-      setInvoiceNit("");
-      setInvoiceName("");
-      setNotes("");
       invalidate();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -163,7 +187,7 @@ export function ExpensesPage() {
             <Download className="size-3.5" />
             CSV
           </Button>
-          <Can permission="finance.expenses.create"><Button onClick={() => setOpen(true)}>
+          <Can permission="finance.expenses.create"><Button onClick={() => openForm(null)}>
             <Plus className="size-3.5" />
             Nuevo gasto
           </Button></Can></>}
@@ -221,6 +245,7 @@ export function ExpensesPage() {
                           onSelect: () => payMutation.mutate(e.id),
                           confirm: { title: "¿Marcar como pagado?", description: `${bob(e.amountBob)} saldrán de caja.` },
                         },
+                        { label: e.isPaid ? "Completar factura" : "Editar", icon: <Pencil />, permission: "finance.expenses.edit", onSelect: () => openForm(e) },
                         {
                           label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "finance.expenses.delete", hidden: e.isPaid,
                           onSelect: () => deleteMutation.mutate(e.id),
@@ -244,11 +269,18 @@ export function ExpensesPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Nuevo gasto</DialogTitle>
-            <DialogDescription>Al contado sale de caja al instante; a crédito queda por pagar.</DialogDescription>
+            <DialogTitle>{!editing ? "Nuevo gasto" : paidLocked ? "Completar factura" : "Editar gasto"}</DialogTitle>
+            <DialogDescription>
+              {!editing
+                ? "Al contado sale de caja al instante; a crédito queda por pagar."
+                : paidLocked
+                  ? `${editing.concept} · ${bob(editing.amountBob)}. Ya está pagado: solo puedes completar la factura y las notas.`
+                  : "Todavía no se pagó: puedes corregir cualquier dato."}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            {!paidLocked && (<>
             <div className="space-y-1.5">
               <Label>Rubro</Label>
               <Select value={type} onValueChange={(v) => setType(v as ExpenseType)}>
@@ -270,7 +302,7 @@ export function ExpensesPage() {
               <Label>Fecha</Label>
               <Input type="date" value={incurredAt} onChange={(e) => setIncurredAt(e.target.value)} />
             </div>
-            <div className="space-y-1.5">
+            {!editing && <div className="space-y-1.5">
               <Label>Condición</Label>
               <Select value={terms} onValueChange={(v) => setTerms(v as PaymentTerms)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -279,7 +311,7 @@ export function ExpensesPage() {
                   <SelectItem value="CREDIT">Crédito</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </div>}
             {terms === "CREDIT" ? (
               <div className="space-y-1.5">
                 <Label>Vence</Label>
@@ -315,7 +347,7 @@ export function ExpensesPage() {
                 <SelectTrigger><SelectValue placeholder="Ninguno" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Ninguno</SelectItem>
-                  {suppliers.filter((s) => s.isActive).map((s) => (
+                  {suppliers.filter((s) => s.isActive || s.id === supplierId).map((s) => (
                     <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                   ))}
                 </SelectContent>
@@ -325,6 +357,7 @@ export function ExpensesPage() {
               <Label>Documento</Label>
               <Input value={documentRef} onChange={(e) => setDocumentRef(e.target.value)} />
             </div>
+            </>)}
             <div className="space-y-1.5">
               <Label>Nº de factura</Label>
               <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="Para el Libro de Compras" />
@@ -358,10 +391,10 @@ export function ExpensesPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button
-              onClick={() => createMutation.mutate()}
-              disabled={!concept.trim() || !Number(amountBob) || createMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+              disabled={!concept.trim() || !Number(amountBob) || saveMutation.isPending}
             >
-              Registrar
+              {editing ? "Guardar" : "Registrar"}
             </Button>
           </DialogFooter>
         </DialogContent>

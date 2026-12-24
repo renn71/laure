@@ -17,7 +17,9 @@ const COLUMNS = [
   { action: "edit", label: "Editar" },
   { action: "delete", label: "Eliminar" },
 ] as const;
-const isColumn = (action: string) => COLUMNS.some((c) => c.action === action);
+/** «Editar» que en realidad es una acción concreta (en lotes, registrar bajas): va como botón con su nombre. */
+const NAMED_ACTIONS = new Set(["batches.lots.edit"]);
+const isColumn = (p: { key: string; action: string }) => !NAMED_ACTIONS.has(p.key) && COLUMNS.some((c) => c.action === p.action);
 const GRID = "@2xl:grid @2xl:grid-cols-[minmax(0,1fr)_repeat(4,4.25rem)] @2xl:items-center @2xl:gap-x-0";
 
 const viewKeyOf = (v: CatalogView) => v.permissions.find((p) => p.action === "view")?.key;
@@ -115,7 +117,7 @@ export function PermissionMatrix({
                   {COLUMNS.map((c) => <span key={c.action} className="text-center">{c.label}</span>)}
                 </div>
                 {m.views.map((v) => {
-                  const extras = v.permissions.filter((p) => !isColumn(p.action));
+                  const extras = v.permissions.filter((p) => !isColumn(p));
                   const seeKey = viewKeyOf(v);
                   return (
                     <div key={v.key} className="px-3 py-2.5">
@@ -123,7 +125,7 @@ export function PermissionMatrix({
                         <p className={cn("text-sm font-medium", seeKey && !on.has(seeKey) && "text-muted-foreground")}>{v.label}</p>
                         <div className="flex flex-wrap gap-x-5 gap-y-2 @2xl:contents">
                           {COLUMNS.map((c) => {
-                            const p = v.permissions.find((x) => x.action === c.action);
+                            const p = v.permissions.find((x) => x.action === c.action && isColumn(x));
                             if (!p) return <span key={c.action} aria-hidden className="hidden text-center text-muted-foreground/40 @2xl:block">—</span>;
                             const checked = on.has(p.key);
                             return (

@@ -193,7 +193,7 @@ export function UsersPage() {
         cell: ({ row }) => {
           const m = row.original;
           // Nadie cambia su propio acceso (la API también lo impide).
-          if (m.userId === myId) return <span className="text-xs text-muted-foreground">Tú</span>;
+          if (m.userId === myId) return <span data-row-action="self" className="block text-right text-xs text-muted-foreground">Tú</span>;
           return (
             <RowActions
               actions={[

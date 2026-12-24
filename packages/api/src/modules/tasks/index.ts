@@ -30,6 +30,10 @@ const createTaskSchema = z.object({
 
 const updateTaskSchema = createTaskSchema.partial().extend({
   status: z.nativeEnum(TaskStatus).optional(),
+  // `null` borra el dato al editar.
+  description: z.string().max(2000).nullable().optional(),
+  assignedToId: z.string().nullable().optional(),
+  recurrenceDays: z.number().int().min(1).max(365).nullable().optional(),
 });
 
 const completeTaskSchema = z.object({

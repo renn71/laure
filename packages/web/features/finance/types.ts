@@ -116,6 +116,7 @@ export type Purchase = {
   status: PurchaseStatus;
   documentNumber: string | null;
   invoiceNumber: string | null;
+  invoiceAuthCode: string | null;
   purchasedAt: string;
   terms: PaymentTerms;
   creditDays: number;
@@ -148,6 +149,10 @@ export type Expense = {
   paidAt: string | null;
   paymentMethod: PaymentMethod | null;
   documentRef: string | null;
+  invoiceNumber: string | null;
+  invoiceAuthCode: string | null;
+  invoiceNit: string | null;
+  invoiceName: string | null;
   notes: string | null;
   supplier: { id: string; name: string } | null;
   cashAccount: { id: string; name: string } | null;

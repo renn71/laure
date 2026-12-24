@@ -57,6 +57,10 @@ export async function createPurchase(farmId: string, body: Record<string, unknow
   return json(await apiFetch(url(farmId, "/purchases"), { method: "POST", json: body }));
 }
 
+export async function updatePurchase(farmId: string, id: string, body: Record<string, unknown>): Promise<Purchase> {
+  return json(await apiFetch(url(farmId, `/purchases/${id}`), { method: "PATCH", json: body }));
+}
+
 export async function cancelPurchase(farmId: string, id: string): Promise<Purchase> {
   return json(await apiFetch(url(farmId, `/purchases/${id}/cancel`), { method: "POST" }));
 }
@@ -80,6 +84,10 @@ export async function listExpenses(
 
 export async function createExpense(farmId: string, body: Record<string, unknown>): Promise<Expense> {
   return json(await apiFetch(url(farmId, "/expenses"), { method: "POST", json: body }));
+}
+
+export async function updateExpense(farmId: string, id: string, body: Record<string, unknown>): Promise<Expense> {
+  return json(await apiFetch(url(farmId, `/expenses/${id}`), { method: "PATCH", json: body }));
 }
 
 export async function payExpense(farmId: string, id: string, body: Record<string, unknown>): Promise<Expense> {
