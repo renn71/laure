@@ -46,7 +46,7 @@ export function AnimatedSplashOverlay() {
 const styles = StyleSheet.create({
   backgroundSolidColor: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#12264F', // mismo azul que la pantalla de inicio (app.json)
+    backgroundColor: '#1F4DFF', // mismo azul que la pantalla de inicio (app.json)
     zIndex: 1000,
   },
 });

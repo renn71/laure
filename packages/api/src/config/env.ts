@@ -26,7 +26,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(3020),
   /** Servidor de correo, p. ej. smtps://usuario:clave@smtp.proveedor.com:465. Sin él no se envían correos. */
   SMTP_URL: z.string().optional(),
-  MAIL_FROM: z.string().default("Dehesa <no-responder@laure.local>"),
+  MAIL_FROM: z.string().default("Desa <no-responder@laure.local>"),
   /** true si la API corre detrás de un proxy de confianza (nginx, balanceador). */
   TRUST_PROXY: z
     .string()

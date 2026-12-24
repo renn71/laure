@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploy automático de Dehesa (web + API): si hay commits nuevos en main, reconstruye y reinicia los contenedores.
+# Deploy automático de Desa (web + API): si hay commits nuevos en main, reconstruye y reinicia los contenedores.
 # Va en el servidor como ~/apps/laure/deploy.sh; lo corre deploy-laure.timer cada 10 minutos.
 # Al instante: ssh server ~/apps/laure/deploy.sh   (--force reconstruye aunque no haya cambios)
 # Log: ~/apps/laure/deploy.log

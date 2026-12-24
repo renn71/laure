@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Paleta de marca Dehesa — usar estos valores en cualquier superficie que muestre el logo. */
+/** Paleta de marca Desa — usar estos valores en cualquier superficie que muestre el logo. */
 export const BRAND = {
   navy: "#12264F",
   coral: "#F0583A",
@@ -25,12 +25,12 @@ const SMALL = {
   bowl: "M18 42H126A89 89 0 0 1 126 220H121V174H126A43 43 0 0 0 126 88H18ZM18 174H45V220H18Z",
 };
 
-/** Isotipo Dehesa. `size` es el alto en px; por debajo de 36 usa el dibujo simplificado. */
+/** Isotipo Desa. `size` es el alto en px; por debajo de 36 usa el dibujo simplificado. */
 export function LogoMark({
   size = 32,
   tone = "auto",
   className,
-  title = "Dehesa",
+  title = "Desa",
 }: {
   size?: number;
   tone?: Tone;
@@ -53,11 +53,11 @@ export function LogoMark({
   );
 }
 
-/** Logotipo "dehesa". */
+/** Logotipo "desa". */
 export function Wordmark({ size = 24, tone = "auto", className }: { size?: number; tone?: Tone; className?: string }) {
   return (
     <span className={cn("font-sans font-bold leading-none tracking-[-0.045em]", INK[tone], className)} style={{ fontSize: size }}>
-      dehesa
+      desa
     </span>
   );
 }

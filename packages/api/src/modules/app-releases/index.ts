@@ -54,7 +54,7 @@ export const appReleasesModule: FastifyPluginAsync = async (fastify) => {
     if (!r) return reply.code(404).send({ error: "Todavía no hay una versión publicada", code: "NO_RELEASE" });
     return reply
       .header("Content-Type", APK_TYPE)
-      .header("Content-Disposition", `attachment; filename="dehesa-${r.version}.apk"`)
+      .header("Content-Disposition", `attachment; filename="desa-${r.version}.apk"`)
       .header("Content-Length", String(r.size))
       .header("Cache-Control", "no-cache")
       .send(fs.createReadStream(path.join(DIR(), r.file)));

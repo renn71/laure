@@ -141,7 +141,7 @@ async function notifyNewAlerts(farmId: string, created: NewAlert[]): Promise<voi
   const userIds = admins.map((a) => a.userId);
   for (const a of urgent) {
     await sendPushToUsers(farmId, userIds, {
-      title: "Dehesa — alerta de granja",
+      title: "Desa — alerta de granja",
       body: a.message,
       data: { alertId: a.id, type: a.type },
       alertId: a.id,

@@ -5,7 +5,7 @@ const COMMON = new Set([
   "password", "contraseña", "contrasena", "clave", "secreto", "bienvenido", "administrador", "admin", "usuario", "user",
   "qwerty", "qwertyuiop", "asdfgh", "asdfghjkl", "zxcvbnm", "abc", "abcd", "abcdef", "abcdefg", "abcdefgh",
   "iloveyou", "teamo", "tequiero", "dragon", "futbol", "bolivia", "santacruz", "cochabamba", "lapaz", "bolivar",
-  "granja", "chancho", "chanchos", "cerdo", "cerdos", "porcina", "piara", "dehesa", "welcome", "letmein", "monkey", "princesa",
+  "granja", "chancho", "chanchos", "cerdo", "cerdos", "porcina", "piara", "dehesa", "desa", "welcome", "letmein", "monkey", "princesa",
 ]);
 
 /** Motivo por el que la contraseña es fácil de adivinar, o null si está bien. */

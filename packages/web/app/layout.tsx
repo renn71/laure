@@ -14,12 +14,6 @@ const montserrat = localFont({
   weight: "100 900",
 });
 
-const bricolage = localFont({
-  src: "./fonts/bricolage-grotesque.woff2",
-  variable: "--font-bricolage",
-  weight: "200 800",
-});
-
 const geistMono = localFont({
   src: "./fonts/geist-mono.woff2",
   variable: "--font-geist-mono",
@@ -28,8 +22,8 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Dehesa",
-  description: "Panel administrativo Dehesa.",
+  title: "Desa",
+  description: "Panel administrativo Desa.",
 };
 
 export default function RootLayout({
@@ -40,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${montserrat.variable} ${bricolage.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${montserrat.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">

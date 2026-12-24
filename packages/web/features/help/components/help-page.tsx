@@ -62,7 +62,7 @@ export function HelpPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div className="space-y-4">
-        <PageHeader title="Ayuda" description="Qué hace cada parte de Dehesa y cómo se usa." />
+        <PageHeader title="Ayuda" description="Qué hace cada parte de Desa y cómo se usa." />
         <SearchField value={search} onChange={setSearch} placeholder="¿Qué quieres hacer? Ej.: registrar parto" className="w-full sm:max-w-md" />
       </div>
 

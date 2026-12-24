@@ -14,7 +14,6 @@ import { Text } from '@/components/ui/text';
 import { ErrorBanner } from '@/common/components/error-banner';
 import { OfflineBanner } from '@/features/offline/components/offline-banner';
 import { C, SHEET_LAYER, Spacing, Type } from '@/common/constants/theme';
-import { SegmentedControl } from '@/components/ui/chip';
 import { canPerform, useActiveRole, useAuth } from '@/features/auth';
 import { FarmView3D } from '@/features/farm3d/farm-view';
 import { useFarmData, type PenOwner } from '@/features/farm3d/use-farm-data';
@@ -387,32 +386,42 @@ function MonitorScreenInner() {
     setMode(m);
   }
 
+  const in3d = mode === '3d' && !no3d;
+  const actions = (
+    <MonitorHeader
+      floating={in3d}
+      loading={envsLoading}
+      unreadCount={unreadCount}
+      switchLabel={in3d ? 'Lista' : '3D'}
+      onSwitch={() => changeMode(in3d ? 'lista' : '3d')}
+      onPressAlerts={() => setAlertsVisible(true)}
+      onPressSearch={() => setSearchVisible(true)}
+    />
+  );
+
   return (
-    <View style={[styles.safe, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <SegmentedControl<'3d' | 'lista'>
-          value={mode === '3d' && !no3d ? '3d' : 'lista'}
-          onChange={changeMode}
-          options={[{ value: '3d', label: 'En 3D' }, { value: 'lista', label: 'Por ambiente' }]}
-          style={{ flex: 1, maxWidth: 280, marginRight: 'auto' }}
-        />
-        <MonitorHeader loading={envsLoading} unreadCount={unreadCount} onPressAlerts={() => setAlertsVisible(true)} onPressSearch={() => setSearchVisible(true)} />
-      </View>
-      {mode === '3d' && !no3d ? (
+    <View style={styles.safe}>
+      {in3d ? (
         <View style={styles.flex}>
           <FarmView3D
             key={farm.model ? `listo-${barn3d ?? ''}` : 'cargando'}
             data={farm}
             farmId={farmId ?? null}
             initialBarnId={barn3d}
-            bottomInset={0}
+            topInset={insets.top}
+            actions={actions}
             onOpenPen={openFrom3d}
             canCreateBatch={canCreateBatch}
             onUnsupported={() => { setNo3d(true); setMode('lista'); }}
           />
-          <View style={styles.offline3d} pointerEvents="box-none"><OfflineBanner /></View>
+          <View style={[styles.offline3d, { top: insets.top + 48 }]} pointerEvents="box-none"><OfflineBanner /></View>
         </View>
       ) : (
+      <>
+      <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
+        <Text style={styles.title}>Por ambiente</Text>
+        {actions}
+      </View>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -511,6 +520,7 @@ function MonitorScreenInner() {
         )}
 
       </ScrollView>
+      </>
       )}
 
       <View style={[StyleSheet.absoluteFill, SHEET_LAYER]} pointerEvents="box-none" collapsable={false}>
@@ -577,8 +587,9 @@ function MonitorScreenInner() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.surface },
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border },
-  offline3d: { position: 'absolute', top: 56, left: 12, right: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, paddingLeft: Spacing.four, paddingRight: 10, paddingBottom: 4, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border },
+  title: { ...Type.heading, color: C.text },
+  offline3d: { position: 'absolute', left: 10, right: 10 },
   scroll: { flex: 1, backgroundColor: C.background },
   scrollContent: { paddingHorizontal: Spacing.four, paddingTop: Spacing.one, paddingBottom: Spacing.four },
 

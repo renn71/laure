@@ -67,6 +67,6 @@ export async function updateDemoRequest(
 export function whatsappLink(phone: string, name: string): string {
   let digits = phone.replace(/\D/g, "");
   if (digits.length === 8) digits = `591${digits}`; // celular boliviano sin código de país
-  const text = `Hola ${name.split(" ")[0]}, te escribimos de Dehesa por tu solicitud de demo.`;
+  const text = `Hola ${name.split(" ")[0]}, te escribimos de Desa por tu solicitud de demo.`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }

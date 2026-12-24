@@ -416,7 +416,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     key: "contabilidad", title: "Contabilidad", group: "finanzas", icon: BookOpenCheck, url: "/finanzas/contabilidad",
     summary: "IVA, libros y cierre del mes.",
-    about: "Ordena tus facturas para el contador. Dehesa no emite facturas: aquí registras las que ya hiciste.",
+    about: "Ordena tus facturas para el contador. Desa no emite facturas: aquí registras las que ya hiciste.",
     tasks: [
       { title: "Qué hay en cada pestaña", steps: ["“IVA del mes”: cuánto IVA va a favor o en contra.", "“Libro de Compras” y “Libro de Ventas”: las facturas de cada mes.", "“Estado de situación”: lo que tienes y lo que debes.", "“Cierre de mes”: bloquea el mes para que nadie lo cambie."] },
       { title: "Anotar una factura de venta", steps: ["Abre “Libro de Ventas”.", "Toca “Registrar factura” y copia los datos."] },

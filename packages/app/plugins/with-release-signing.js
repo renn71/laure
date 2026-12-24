@@ -1,7 +1,7 @@
 const { withAppBuildGradle } = require('expo/config-plugins');
 
 /**
- * Firma el APK release con la clave propia de Dehesa cuando están las propiedades LAURE_UPLOAD_*
+ * Firma el APK release con la clave propia de Desa cuando están las propiedades LAURE_UPLOAD_*
  * (en ~/.gradle/gradle.properties, fuera del repo). Sin ellas firma con la clave de debug.
  * Importante: los celulares solo actualizan encima si el APK nuevo está firmado con la misma clave.
  */

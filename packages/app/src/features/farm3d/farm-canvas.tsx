@@ -3,8 +3,7 @@ import type { ExpandedBarn, SitePlan } from '@greeet/shared/site-plan';
 import { useFocusEffect } from 'expo-router';
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AppState, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { AppState, PixelRatio, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import * as THREE from 'three';
 
@@ -13,6 +12,8 @@ const POLAR = (52 * Math.PI) / 180;
 const MAX_POLAR = (70 * Math.PI) / 180;
 /** Ángulos desde los que se ven los portones y la cara de los animales; se usa el que mejor llena la pantalla. */
 const ANGLES = [Math.PI / 5, Math.PI / 2.5, Math.PI / 2.1];
+/** En pantallas muy densas se dibuja a 2,2 píxeles por dp y se amplía: casi no se nota y cuesta la mitad. */
+const SHRINK = Math.max(1, PixelRatio.get() / 2.2);
 /** Ancho en dp que debe tener una jaula para que entre su etiqueta. */
 const PEN_LABEL_DP = 46;
 const LABEL_W = 180;
@@ -45,6 +46,8 @@ type Props = {
   focusPenId: string | null;
   /** Cambia para volver a encuadrar. */
   reframe: number;
+  /** Cada cambio gira la vista un cuarto de vuelta. */
+  turn: number;
   /** Alto tapado arriba y abajo por paneles: la escena se centra en lo que queda libre. */
   insets: { top: number; bottom: number };
   labels: SceneLabel[];
@@ -61,6 +64,8 @@ type Engine = {
   world: FarmWorld | null;
   orbit: Orbit;
   goal: Orbit | null;
+  /** Impulso al soltar el dedo (metros por segundo sobre el piso). */
+  glide: { x: number; z: number } | null;
   /** Momento del último toque: mientras se usa va a 60 cuadros, en reposo a 30 para cuidar la batería. */
   touched: number;
 };
@@ -81,96 +86,153 @@ function fakeCanvas(gl: ExpoWebGLRenderingContext) {
 
 type Size = { width: number; height: number };
 
-/** Punto del piso bajo un punto de la pantalla (null si apunta al cielo). */
-function groundAt(e: Engine, x: number, y: number, size: Size): THREE.Vector3 | null {
+/**
+ * Punto del piso bajo un punto de la pantalla. Cerca del horizonte el rayo se inclina hacia abajo: así
+ * siempre hay un punto y nunca salta de golpe a cientos de metros.
+ */
+function groundAt(e: Engine, x: number, y: number, size: Size): THREE.Vector3 {
   orbitPosition(e.orbit, e.camera.position);
   e.camera.lookAt(e.orbit.target);
   e.camera.updateMatrixWorld();
   const ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((x / size.width) * 2 - 1, 1 - (y / size.height) * 2), e.camera);
-  return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+  const { origin, direction: d } = ray.ray;
+  return new THREE.Vector3(origin.x, 0, origin.z).addScaledVector(new THREE.Vector3(d.x, 0, d.z), origin.y / Math.max(0.15, -d.y));
 }
 
-function buildGestures(engine: RefObject<Engine | null>, latest: RefObject<Props>, size: RefObject<Size>, spots: SharedValue<number[]>) {
-  /** Dedos del último evento y si en este toque hubo dos: al soltar uno, el otro no debe girar la granja. */
-  let fingers = 0;
+/** Los dedos vistos como uno solo: punto medio, separación y ángulo entre los dos primeros. */
+type Hand = { n: number; x: number; y: number; span: number; angle: number };
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/**
+ * Gestos como en un mapa: un dedo arrastra el piso, dos dedos acercan, giran y mueven a la vez, y dos dedos
+ * subiendo o bajando juntos inclinan. Todo se calcula desde cómo estaba la cámara al apoyar los dedos, así
+ * no se acumulan errores; cada vez que entra o sale un dedo se empieza de nuevo desde donde quedó.
+ */
+function buildTouch(engine: RefObject<Engine | null>, latest: RefObject<Props>, size: RefObject<Size>, spots: SharedValue<number[]>) {
+  let from: { hand: Hand; orbit: Orbit; ground: THREE.Vector3; mode: 'free' | 'wait' | 'zoom' | 'tilt' } | null = null;
+  /** Sigue siendo un toque: un solo dedo, corto y casi quieto. */
+  let tap: { x: number; y: number; at: number } | null = null;
   let multi = false;
-  let multiAt = 0;
-  const limit = (o: Orbit) => {
-    const p = latest.current.plan;
-    o.target.x = THREE.MathUtils.clamp(o.target.x, -p.width * 0.7, p.width * 0.7);
-    o.target.z = THREE.MathUtils.clamp(o.target.z, -p.height * 0.7, p.height * 0.7);
+  let trail: { x: number; z: number; at: number }[] = [];
+
+  const read = (ev: GestureResponderEvent): Hand | null => {
+    const t = [...ev.nativeEvent.touches].sort((a, b) => Number(a.identifier) - Number(b.identifier));
+    if (!t.length) return null;
+    const [p, q] = t;
+    if (!q) return { n: 1, x: p.locationX, y: p.locationY, span: 1, angle: 0 };
+    const dx = q.locationX - p.locationX;
+    const dy = q.locationY - p.locationY;
+    return { n: 2, x: (p.locationX + q.locationX) / 2, y: (p.locationY + q.locationY) / 2, span: Math.max(24, Math.hypot(dx, dy)), angle: Math.atan2(dy, dx) };
   };
-  const touch = () => {
+
+  const begin = (e: Engine, hand: Hand) => {
+    from = {
+      hand,
+      orbit: { ...e.orbit, target: e.orbit.target.clone() },
+      ground: groundAt(e, hand.x, hand.y, size.current),
+      mode: hand.n > 1 ? 'wait' : 'free',
+    };
+    trail = [];
+  };
+
+  const start = (ev: GestureResponderEvent) => {
     const e = engine.current;
-    if (e) { e.goal = null; e.touched = performance.now(); }
-    return e;
+    const hand = read(ev);
+    if (!e || !hand) return;
+    e.touched = performance.now();
+    e.glide = null;
+    if (hand.n > 1) { multi = true; tap = null; e.goal = null; }
+    else { multi = false; tap = { x: hand.x, y: hand.y, at: performance.now() }; }
+    begin(e, hand);
   };
-  /** Acerca hacia donde están los dedos, como un mapa. */
-  const zoomBy = (k: number, x: number, y: number) => {
-    const e = touch();
-    if (!e || !Number.isFinite(k) || k <= 0) return;
-    const p = latest.current.plan;
-    const before = groundAt(e, x, y, size.current);
-    e.orbit.distance = THREE.MathUtils.clamp(e.orbit.distance / k, 5, Math.max(p.width, p.height, 30) * 4);
-    const after = before && groundAt(e, x, y, size.current);
-    if (before && after && before.distanceTo(after) < e.orbit.distance) {
-      e.orbit.target.x += before.x - after.x;
-      e.orbit.target.z += before.z - after.z;
-      limit(e.orbit);
+
+  const move = (ev: GestureResponderEvent) => {
+    const e = engine.current;
+    const hand = read(ev);
+    if (!e || !hand) return;
+    const now = performance.now();
+    e.touched = now;
+    if (tap) {
+      if (Math.hypot(hand.x - tap.x, hand.y - tap.y) < 9) return;
+      tap = null;
+      begin(e, hand); // arranca desde aquí para que la vista no dé un salto
     }
+    if (!from || from.hand.n !== hand.n) begin(e, hand);
+    if (!from) return;
+    e.goal = null;
+    const o = e.orbit;
+    const h0 = from.hand;
+    const p = latest.current.plan;
+
+    if (from.mode === 'wait') {
+      const spread = Math.abs(hand.span - h0.span);
+      const twist = Math.abs(wrap(hand.angle - h0.angle)) * (h0.span / 2);
+      const slide = Math.abs(hand.y - h0.y);
+      if (Math.max(spread, twist, Math.hypot(hand.x - h0.x, hand.y - h0.y)) < 8) return;
+      begin(e, hand);
+      from.mode = slide > 7 && slide > spread * 2 && slide > twist * 2 && slide > Math.abs(hand.x - h0.x) * 1.5 ? 'tilt' : 'zoom';
+      return;
+    }
+    if (from.mode === 'tilt') {
+      o.polar = THREE.MathUtils.clamp(from.orbit.polar - (hand.y - h0.y) * 0.006, 0.05, MAX_POLAR);
+      return;
+    }
+    if (from.mode === 'zoom') {
+      o.distance = THREE.MathUtils.clamp((from.orbit.distance * h0.span) / hand.span, 5, Math.max(p.width, p.height, 30) * 4);
+      o.azimuth = from.orbit.azimuth + wrap(hand.angle - h0.angle);
+    }
+    // El punto del piso que se agarró queda siempre bajo los dedos.
+    o.target.copy(from.orbit.target);
+    const under = groundAt(e, hand.x, hand.y, size.current);
+    o.target.x = THREE.MathUtils.clamp(o.target.x + from.ground.x - under.x, -p.width * 0.7, p.width * 0.7);
+    o.target.z = THREE.MathUtils.clamp(o.target.z + from.ground.z - under.z, -p.height * 0.7, p.height * 0.7);
+    trail.push({ x: o.target.x, z: o.target.z, at: now });
+    while (trail.length > 1 && now - trail[0].at > 90) trail.shift();
   };
-  const pan = Gesture.Pan()
-    .runOnJS(true)
-    .minDistance(6)
-    .averageTouches(true)
-    .onBegin(() => { fingers = 0; multi = false; })
-    .onChange((g) => {
-      const e = touch();
-      if (!e) return;
-      const o = e.orbit;
-      const changed = fingers !== g.numberOfPointers;
-      fingers = g.numberOfPointers;
-      if (fingers >= 2) { multi = true; multiAt = performance.now(); }
-      if (changed) return; // al poner o quitar un dedo el punto medio salta: ese cuadro no cuenta
-      if (g.numberOfPointers >= 2) {
-        const m = (2 * o.distance * Math.tan((FOV * Math.PI) / 360)) / size.current.height;
-        const s = Math.sin(o.azimuth);
-        const c = Math.cos(o.azimuth);
-        o.target.x -= (g.changeX * c + g.changeY * s) * m;
-        o.target.z -= (-g.changeX * s + g.changeY * c) * m;
-        limit(o);
-      } else if (!multi) {
-        o.azimuth -= g.changeX * 0.007;
-        o.polar = THREE.MathUtils.clamp(o.polar - g.changeY * 0.005, 0.05, MAX_POLAR);
-      }
-    });
-  let lastScale = 1;
-  const pinch = Gesture.Pinch()
-    .runOnJS(true)
-    .onStart(() => { lastScale = 1; })
-    .onUpdate((g) => { multiAt = performance.now(); zoomBy(g.scale / lastScale, g.focalX, g.focalY); lastScale = g.scale; });
-  const tap = Gesture.Tap()
-    .runOnJS(true)
-    .maxDistance(12)
-    .maxDuration(300)
-    .onEnd((g, ok) => {
-      const e = engine.current;
-      if (!ok || !e?.world || performance.now() - multiAt < 400) return; // soltar un pellizco no es tocar
-      // Primero las etiquetas de los galpones, que flotan por encima de la escena.
-      const s = spots.value;
-      const tag = latest.current.labels.findIndex((l, i) => l.itemId && l.tap && s[i * 3 + 2] === 1 && Math.abs(g.x - s[i * 3]) < 54 && g.y > s[i * 3 + 1] - 46 && g.y < s[i * 3 + 1] + 6);
-      if (tag >= 0) return latest.current.onPick({ itemId: latest.current.labels[tag].itemId!, penId: null });
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2((g.x / size.current.width) * 2 - 1, 1 - (g.y / size.current.height) * 2), e.camera);
-      latest.current.onPick(e.world.pick(ray.ray));
-    });
-  return Gesture.Race(tap, Gesture.Simultaneous(pan, pinch));
+
+  const end = (ev: GestureResponderEvent) => {
+    const e = engine.current;
+    if (!e) return;
+    const now = performance.now();
+    e.touched = now;
+    const hand = read(ev);
+    if (hand) { begin(e, hand); return; } // queda un dedo apoyado: sigue desde donde está
+    const a = trail[0];
+    const b = trail[trail.length - 1];
+    if (!multi && a && b && b.at - a.at > 20 && now - b.at < 50) {
+      const s = (b.at - a.at) / 1000;
+      e.glide = { x: (b.x - a.x) / s, z: (b.z - a.z) / s };
+    }
+    const hit = tap && now - tap.at < 350 ? tap : null;
+    from = null;
+    tap = null;
+    trail = [];
+    if (!hit || !e.world) return;
+    // Primero las etiquetas de los galpones, que flotan por encima de la escena.
+    const s = spots.value;
+    const tag = latest.current.labels.findIndex((l, i) => l.itemId && l.tap && s[i * 3 + 2] === 1 && Math.abs(hit.x - s[i * 3]) < 54 && hit.y > s[i * 3 + 1] - 46 && hit.y < s[i * 3 + 1] + 6);
+    if (tag >= 0) { latest.current.onPick({ itemId: latest.current.labels[tag].itemId!, penId: null }); return; }
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((hit.x / size.current.width) * 2 - 1, 1 - (hit.y / size.current.height) * 2), e.camera);
+    latest.current.onPick(e.world.pick(ray.ray));
+  };
+
+  return {
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderTerminationRequest: () => false,
+    onResponderStart: start,
+    onResponderMove: move,
+    onResponderEnd: end,
+    onResponderTerminate: () => { from = null; tap = null; trail = []; },
+  };
 }
 
-/** Lienzo 3D con gestos: arrastrar gira, pellizcar acerca, dos dedos mueven, tocar elige. */
+/** Lienzo 3D que se maneja con los dedos como un mapa (ver `buildTouch`); tocar elige. */
 export function FarmCanvas(props: Props) {
-  const { plan, interiors, view, night, focusId, focusPenId, reframe, insets, labels, memory } = props;
+  const { plan, interiors, view, night, focusId, focusPenId, reframe, turn, insets, labels, memory } = props;
   const still = useReducedMotion();
   const engine = useRef<Engine | null>(null);
   /** Sube cada vez que Android entrega un lienzo nuevo (primera vez y al volver a la pantalla). */
@@ -196,7 +258,7 @@ export function FarmCanvas(props: Props) {
         try { old.world.dispose(); old.renderer.dispose(); } catch { /* contexto perdido */ }
       }
       engine.current = {
-        gl, renderer, camera, scene: new THREE.Scene(), world: null, goal: null, touched: 0,
+        gl, renderer, camera, scene: new THREE.Scene(), world: null, goal: null, glide: null, touched: 0,
         orbit: latest.current.memory.orbit ?? { target: new THREE.Vector3(), azimuth: ANGLES[0] + 0.6, polar: POLAR * 0.7, distance: 0 },
       };
       setContext((n) => n + 1);
@@ -248,13 +310,27 @@ export function FarmCanvas(props: Props) {
     // Girar por el lado corto
     e.orbit.azimuth = best.azimuth + Math.atan2(Math.sin(e.orbit.azimuth - best.azimuth), Math.cos(e.orbit.azimuth - best.azimuth));
     e.goal = best;
+    e.glide = null;
     memory.orbit = e.orbit;
   }, [ready, context, frameKey, focusId, focusPenId, insets.top, insets.bottom, still, memory]);
+
+  const turned = useRef(turn);
+  useEffect(() => {
+    const e = engine.current;
+    if (!e || turned.current === turn) return;
+    turned.current = turn;
+    const now = e.goal ?? e.orbit;
+    e.glide = null;
+    e.touched = performance.now();
+    e.goal = { ...now, target: now.target.clone(), azimuth: now.azimuth + Math.PI / 2 };
+  }, [turn]);
 
   // ── Bucle de dibujo: solo con la pantalla a la vista ──
   const loop = useCallback(() => {
     let frame = 0;
     let last = 0;
+    /** Lo que tarda un cuadro en este celular: si es lento se piden menos, para no trabar los toques. */
+    let cost = 0;
     let active = true;
     const v = new THREE.Vector3();
     const tick = (now: number) => {
@@ -263,7 +339,10 @@ export function FarmCanvas(props: Props) {
       const e = engine.current;
       if (!e?.world) return;
       const hurry = !!e.goal || e.world.busy || now - e.touched < 1200;
-      if (last && now - last < (hurry ? 14 : 30)) return;
+      if (last && now - last < Math.max(hurry ? 14 : 30, cost * 1.4)) return;
+      const began = performance.now();
+      // Esperar a que el cuadro anterior esté dibujado. Sin esto se acumulan y la granja va atrasada respecto al dedo.
+      if (last) e.gl.flushEXP();
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016;
       last = now;
 
@@ -274,7 +353,17 @@ export function FarmCanvas(props: Props) {
         o.azimuth += (e.goal.azimuth - o.azimuth) * k;
         o.polar += (e.goal.polar - o.polar) * k;
         o.distance += (e.goal.distance - o.distance) * k;
-        if (Math.abs(o.distance - e.goal.distance) < 0.05 && o.target.distanceTo(e.goal.target) < 0.05) e.goal = null;
+        if (Math.abs(o.distance - e.goal.distance) < 0.05 && o.target.distanceTo(e.goal.target) < 0.05 && Math.abs(o.azimuth - e.goal.azimuth) < 0.004) e.goal = null;
+      } else if (e.glide) {
+        const { plan: p } = latest.current;
+        const o = e.orbit;
+        o.target.x = THREE.MathUtils.clamp(o.target.x + e.glide.x * dt, -p.width * 0.7, p.width * 0.7);
+        o.target.z = THREE.MathUtils.clamp(o.target.z + e.glide.z * dt, -p.height * 0.7, p.height * 0.7);
+        const k = Math.exp(-dt * 5);
+        e.glide.x *= k;
+        e.glide.z *= k;
+        e.touched = now;
+        if (Math.hypot(e.glide.x, e.glide.z) < o.distance * 0.01) e.glide = null;
       }
       // Si aparece un aviso y la vista cambia de alto, la imagen no se estira.
       const aspect = size.current.width / size.current.height;
@@ -297,6 +386,7 @@ export function FarmCanvas(props: Props) {
         else out.push(((a.x + 1) / 2) * width, ((1 - a.y) / 2) * height, 1);
       }
       spots.value = out;
+      cost += (performance.now() - began - cost) * 0.2;
     };
     frame = requestAnimationFrame(tick);
     return () => {
@@ -330,7 +420,7 @@ export function FarmCanvas(props: Props) {
 
   // Las refs solo se leen dentro de los gestos, nunca al dibujar.
   // eslint-disable-next-line react-hooks/refs
-  const gestures = useMemo(() => buildGestures(engine, latest, size, spots), [spots]);
+  const touch = useMemo(() => buildTouch(engine, latest, size, spots), [spots]);
 
   const onLayout = (ev: LayoutChangeEvent) => {
     const { width, height } = ev.nativeEvent.layout;
@@ -339,11 +429,9 @@ export function FarmCanvas(props: Props) {
 
   return (
     <View style={StyleSheet.absoluteFill} onLayout={onLayout}>
-      <GestureDetector gesture={gestures}>
-        <View style={StyleSheet.absoluteFill} collapsable={false} accessibilityLabel="Vista 3D de la granja">
-          <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
-        </View>
-      </GestureDetector>
+      <View {...touch} style={StyleSheet.absoluteFill} collapsable={false} accessibilityLabel="Vista 3D de la granja">
+        <GLView pointerEvents="none" style={styles.gl} onContextCreate={onContextCreate} />
+      </View>
       <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
         {labels.map((l, i) => (
           <FloatingLabel key={l.key} index={i} spots={spots} top={l.pinned}>{l.node}</FloatingLabel>
@@ -371,5 +459,6 @@ function FloatingLabel({ index, spots, top, children }: { index: number; spots: 
 }
 
 const styles = StyleSheet.create({
+  gl: { position: 'absolute', left: 0, top: 0, width: `${100 / SHRINK}%`, height: `${100 / SHRINK}%`, transform: [{ scale: SHRINK }], transformOrigin: 'top left' },
   label: { position: 'absolute', left: 0, top: 0, width: LABEL_W, height: LABEL_H, alignItems: 'center', justifyContent: 'flex-end' },
 });

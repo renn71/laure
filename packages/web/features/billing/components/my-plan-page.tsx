@@ -104,7 +104,7 @@ export function MyPlanPage() {
             {sub.status === "SUSPENDED" ? (
               <p className="text-destructive">La granja está en solo lectura por una factura impaga. Apenas confirmemos el pago vuelve a funcionar normal.</p>
             ) : sub.status === "PAST_DUE" ? (
-              <p className="text-destructive">Tenés una factura vencida. Podés seguir trabajando, pero regularizala para no pasar a solo lectura.</p>
+              <p className="text-destructive">Tienes una factura vencida. Puedes seguir trabajando, pero regularízala para no pasar a solo lectura.</p>
             ) : null}
           </CardContent>
         </Card>

@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Dehesa",
+    "name": "Desa",
     "slug": "greeet",
-    "version": "1.0.4",
+    "version": "1.0.6",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "greeet",
@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#12264F",
+        "backgroundColor": "#1F4DFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -28,7 +28,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.braian7.greeet",
-      "versionCode": 5
+      "versionCode": 7
     },
     "web": {
       "output": "static",
@@ -39,7 +39,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#12264F",
+          "backgroundColor": "#1F4DFF",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 120
@@ -56,7 +56,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#12264F"
+          "color": "#1F4DFF"
         }
       ],
       [
@@ -68,7 +68,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Dehesa usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
+          "cameraPermission": "Desa usa la cámara para escanear los códigos QR de jaulas y animales y para adjuntar fotos a las observaciones."
         }
       ],
       "./plugins/with-release-signing"

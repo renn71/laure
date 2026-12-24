@@ -2,11 +2,11 @@ import { ISO_COLOR, ISO_STATUS, isPenAttention, type IsoKind } from '@greeet/sha
 import type { Pick } from '@greeet/shared/scene3d';
 import { KIND_META, type ExpandedBarn, type SitePen, type SitePlanItem } from '@greeet/shared/site-plan';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
-import { Icon, type IconName } from '@/common/components/icon';
+import { Icon } from '@/common/components/icon';
 import { Fonts, Radius, Spacing, type Palette } from '@/common/constants/theme';
 import { useTheme } from '@/common/hooks/use-theme';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,8 @@ export function FarmView3D({
   data,
   farmId,
   initialBarnId,
-  bottomInset,
+  topInset,
+  actions,
   onOpenPen,
   onUnsupported,
   canCreateBatch,
@@ -49,7 +50,10 @@ export function FarmView3D({
   farmId: string | null;
   /** Abre directamente este galpón. */
   initialBarnId?: string | null;
-  bottomInset: number;
+  /** Alto de la barra de estado: la escena pasa por debajo. */
+  topInset: number;
+  /** Botones de la pantalla, a la derecha de la única fila de arriba. */
+  actions: ReactNode;
   onOpenPen: (o: PenOwner) => void;
   /** El celular no pudo iniciar los gráficos. */
   onUnsupported: () => void;
@@ -67,7 +71,11 @@ export function FarmView3D({
   const [flyPen, setFlyPen] = useState<string | null>(null);
   const [kind, setKind] = useState<IsoKind | null>(null);
   const [reframe, setReframe] = useState(0);
+  const [turn, setTurn] = useState(0);
+  /** Lista desplegada bajo la fila de arriba: lo que hay que atender o los estados del galpón. */
   const [todoOpen, setTodoOpen] = useState(false);
+  /** La ayuda se va al primer toque: ya no hace falta y tapa la granja. */
+  const [hint, setHint] = useState(true);
 
   const plan = model?.plan;
   const interiors = model?.interiors;
@@ -78,6 +86,7 @@ export function FarmView3D({
 
   const go = (id: string | null) => { setItemId(id); setPenId(null); setFlyPen(null); setKind(null); setTodoOpen(false); };
   const back = () => {
+    if (todoOpen) { setTodoOpen(false); return; }
     if (penId) { setPenId(null); setFlyPen(null); return; }
     if (kind) { setKind(null); return; }
     go(null);
@@ -160,6 +169,8 @@ export function FarmView3D({
   }
 
   const onPick = (p: Pick | null) => {
+    setTodoOpen(false);
+    setHint(false);
     // Tocar el campo solo suelta la jaula: salir del galpón es con el botón, para no perder el acercamiento.
     if (!p) { setPenId(null); return; }
     void Haptics.selectionAsync().catch(() => undefined);
@@ -175,6 +186,7 @@ export function FarmView3D({
     go(p.itemId);
   };
 
+  const title = item ? item.label || KIND_META[item.kind].label : '';
   const busy = open?.pens.filter((p) => p.kind !== 'empty' && p.kind !== 'maintenance').length ?? 0;
   const idle = pen?.kind === 'empty' || pen?.kind === 'maintenance';
   const action = !owner || !pen
@@ -192,55 +204,62 @@ export function FarmView3D({
         focusId={itemId}
         focusPenId={flyPen}
         reframe={reframe}
-        insets={{ top: 52, bottom: bottomInset + (item ? 84 : 44) }}
+        turn={turn}
+        insets={{ top: topInset + 48, bottom: item ? 66 : 20 }}
         labels={labels}
         onPick={onPick}
         onError={onUnsupported}
       />
 
-      {/* Arriba: dónde estoy, o lo que hay que atender */}
-      <View style={styles.top} pointerEvents="box-none">
-        {item ? (
-          <>
-            <View style={styles.row}>
-              <Pressable accessibilityLabel="Volver" onPress={back} style={[styles.round, { backgroundColor: c.primary }]}>
-                <Icon name="arrow-left" size={18} color={c.onPrimary} />
+      {/* Arriba, una sola fila: dónde estoy (o lo que hay que atender) y los botones */}
+      <View style={[styles.top, { top: topInset + 4 }]} pointerEvents="box-none">
+        <View style={styles.row} pointerEvents="box-none">
+          <View style={[styles.place, { backgroundColor: c.surface }]}>
+            {item ? (
+              <Pressable accessibilityLabel="Volver" hitSlop={6} onPress={back} style={styles.back}>
+                <Icon name="arrow-left" size={18} color={c.primary} strokeWidth={2.5} />
               </Pressable>
-              <View style={[styles.pill, { backgroundColor: c.surface }]}>
-                <Text numberOfLines={1} style={[styles.pillTitle, { color: c.text }]}>{item.label || KIND_META[item.kind].label}</Text>
-                {open ? <Text style={[styles.pillSub, { color: c.textMuted }]}>{busy} de {open.pens.length} jaulas ocupadas</Text> : null}
-              </View>
-            </View>
-            {legend.length > 0 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.legend} contentContainerStyle={styles.legendRow}>
-                {legend.map(([k, n]) => {
-                  const on = kind === k;
-                  return (
-                    <Pressable key={k} accessibilityState={{ selected: on }} onPress={() => { setKind(on ? null : k); setPenId(null); }} style={[styles.chip, { backgroundColor: on ? c.text : c.surface }]}>
-                      <View style={[styles.dot, { backgroundColor: ISO_COLOR[k] }]} />
-                      <Text style={[styles.chipText, { color: on ? c.background : c.text }]}>{ISO_STATUS[k]} {n}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
             ) : null}
-          </>
-        ) : (
-          <View style={[styles.todo, { backgroundColor: c.surface }]}>
-            <Pressable disabled={!todo.length} onPress={() => setTodoOpen((v) => !v)} accessibilityState={{ expanded: todoOpen }} style={styles.todoHead}>
-              <View style={[styles.count, { backgroundColor: todo.length ? TODO : c.success }]}>
-                {todo.length ? <Text style={styles.countText}>{todo.length}</Text> : <Icon name="check" size={12} color="#fff" />}
-              </View>
-              <Text style={[styles.pillTitle, { color: c.text, flex: 1 }]}>{todo.length ? 'Por atender hoy' : 'Todo al día'}</Text>
-              {todo.length ? <Icon name={todoOpen ? 'chevron-up' : 'chevron-down'} size={16} color={c.textMuted} /> : null}
+            <Pressable
+              disabled={item ? !legend.length : !todo.length}
+              onPress={() => setTodoOpen((v) => !v)}
+              accessibilityLabel={item ? `${title}, ${busy} de ${open?.pens.length ?? 0} jaulas ocupadas` : undefined}
+              accessibilityState={{ expanded: todoOpen }}
+              style={[styles.placeMain, item && { paddingLeft: 0 }]}>
+              {kind ? <View style={[styles.dot, { backgroundColor: ISO_COLOR[kind] }]} /> : null}
+              {item ? null : (
+                <View style={[styles.count, { backgroundColor: todo.length ? TODO : c.success }]}>
+                  {todo.length ? <Text style={styles.countText}>{todo.length}</Text> : <Icon name="check" size={12} color="#fff" />}
+                </View>
+              )}
+              <Text numberOfLines={1} style={[styles.pillTitle, { color: c.text, flexShrink: 1 }]}>{item ? title : todo.length ? 'Por atender' : 'Todo al día'}</Text>
+              {open ? <Text style={[styles.pillSub, { color: c.textMuted }]}>{busy}/{open.pens.length}</Text> : null}
+              {(item ? legend.length : todo.length) ? <Icon name={todoOpen ? 'chevron-up' : 'chevron-down'} size={15} color={c.textMuted} /> : null}
             </Pressable>
-            {todoOpen ? (
-              <ScrollView style={{ maxHeight: 260 }}>
-                {todo.map((t) => (
+          </View>
+          {actions}
+        </View>
+        {todoOpen ? (
+          <View style={[styles.menu, { backgroundColor: c.surface }]}>
+            <ScrollView style={{ maxHeight: 280, flexGrow: 0 }}>
+              {item
+                ? legend.map(([k, n], i) => (
+                  <Pressable
+                    key={k}
+                    accessibilityState={{ selected: kind === k }}
+                    onPress={() => { setKind(kind === k ? null : k); setPenId(null); setTodoOpen(false); }}
+                    style={({ pressed }) => [styles.todoItem, { borderTopColor: c.border, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, minWidth: 190 }, (pressed || kind === k) && { backgroundColor: c.surfaceMuted }]}>
+                    <View style={[styles.dot, { backgroundColor: ISO_COLOR[k] }]} />
+                    <Text style={[styles.chipText, { color: c.text, flex: 1 }]}>{ISO_STATUS[k]}</Text>
+                    <Text style={[styles.chipText, { color: c.textMuted }]}>{n}</Text>
+                    {kind === k ? <Icon name="x" size={14} color={c.textMuted} /> : null}
+                  </Pressable>
+                ))
+                : todo.map((t, i) => (
                   <Pressable
                     key={t.pen.id}
                     onPress={() => { go(t.itemId); setPenId(t.pen.id); setFlyPen(t.pen.id); }}
-                    style={({ pressed }) => [styles.todoItem, { borderTopColor: c.border }, pressed && { backgroundColor: c.surfaceMuted }]}>
+                    style={({ pressed }) => [styles.todoItem, { borderTopColor: c.border, borderTopWidth: i ? StyleSheet.hairlineWidth : 0 }, pressed && { backgroundColor: c.surfaceMuted }]}>
                     <View style={[styles.dot, { backgroundColor: ISO_COLOR[t.pen.kind] }]} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.chipText, { color: c.text, fontSize: 13 }]}>{t.pen.kind === 'motherWeanReady' ? 'Destetar' : 'Atender parto'} · {t.pen.label}</Text>
@@ -249,15 +268,28 @@ export function FarmView3D({
                     <Icon name="chevron-right" size={15} color={c.textSubtle} />
                   </Pressable>
                 ))}
-              </ScrollView>
-            ) : null}
+            </ScrollView>
           </View>
-        )}
+        ) : null}
       </View>
 
-      {/* Abajo: ficha corta de lo elegido */}
-      <View style={[styles.bottom, { bottom: bottomInset + 10 }]} pointerEvents="box-none">
-        <RoundButton c={c} icon="maximize" label="Volver a centrar" onPress={() => setReframe((n) => n + 1)} />
+      {/* Abajo: botones de cámara y ficha corta de lo elegido */}
+      <View style={styles.bottom} pointerEvents="box-none">
+        <View style={styles.tools} pointerEvents="box-none">
+          {hint && !pen ? (
+            <View style={styles.hint} pointerEvents="none">
+              <Text style={styles.hintText}>{open ? 'Toca una jaula para ver quién vive ahí' : 'Toca un galpón para ver adentro'}</Text>
+            </View>
+          ) : <View style={{ flex: 1 }} pointerEvents="none" />}
+          <View style={[styles.camera, { backgroundColor: c.surface }]}>
+            <Pressable accessibilityLabel="Girar la vista" onPress={() => setTurn((n) => n + 1)} style={styles.tool}>
+              <Icon name="rotate-cw" size={16} color={c.primary} strokeWidth={2.4} />
+            </Pressable>
+            <Pressable accessibilityLabel="Volver a centrar" onPress={() => setReframe((n) => n + 1)} style={styles.tool}>
+              <Icon name="maximize" size={16} color={c.primary} strokeWidth={2.4} />
+            </Pressable>
+          </View>
+        </View>
         {pen && owner ? (
           <Animated.View key={pen.id} entering={FadeInDown.duration(220)} exiting={FadeOutDown.duration(140)} style={[styles.card, { backgroundColor: c.surface }]}>
             <View style={[styles.stripe, { backgroundColor: ISO_COLOR[pen.kind] }]} />
@@ -272,21 +304,9 @@ export function FarmView3D({
             </View>
             {action ? <Button size="sm" variant="primary" label={action} onPress={() => onOpenPen(owner)} /> : null}
           </Animated.View>
-        ) : (
-          <View style={styles.hint} pointerEvents="none">
-            <Text style={styles.hintText}>{open ? 'Toca una jaula para ver quién vive ahí' : 'Toca un galpón para ver adentro'}</Text>
-          </View>
-        )}
+        ) : null}
       </View>
     </View>
-  );
-}
-
-function RoundButton({ c, icon, label, onPress }: { c: Palette; icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityLabel={label} onPress={onPress} style={[styles.round, styles.right, { backgroundColor: c.surface }]}>
-      <Icon name={icon} size={16} color={c.primary} strokeWidth={2.4} />
-    </Pressable>
   );
 }
 
@@ -341,32 +361,31 @@ const lift = { shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 8, shadow
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three, padding: Spacing.four },
-  top: { position: 'absolute', top: 10, left: 12, right: 12, gap: Spacing.two },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  round: { width: 38, height: 38, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', ...lift },
-  right: { alignSelf: 'flex-end' },
-  pill: { flexShrink: 1, minHeight: 38, justifyContent: 'center', borderRadius: Radius.md, paddingHorizontal: 13, ...lift },
+  top: { position: 'absolute', left: 10, right: 10, gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  place: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', height: 38, borderRadius: Radius.md, ...lift },
+  back: { width: 36, height: 38, alignItems: 'center', justifyContent: 'center' },
+  placeMain: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, height: 38, paddingHorizontal: 10 },
+  menu: { alignSelf: 'flex-start', borderRadius: Radius.md, overflow: 'hidden', ...lift },
   pillTitle: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.bold },
   pillSub: { fontSize: 11, lineHeight: 14, fontFamily: Fonts.medium },
-  legend: { flexGrow: 0, marginHorizontal: -12 },
-  legendRow: { gap: Spacing.two, paddingHorizontal: 12, paddingBottom: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30, paddingHorizontal: 10, borderRadius: Radius.md, ...lift },
   chipText: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.semibold },
   dot: { width: 9, height: 9, borderRadius: 3 },
   dotSm: { width: 8, height: 8, borderRadius: 4 },
-  todo: { borderRadius: Radius.md, alignSelf: 'flex-start', minWidth: 190, overflow: 'hidden', ...lift },
-  todoHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 38, paddingHorizontal: 10 },
-  todoItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, minWidth: 250, paddingHorizontal: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  todoItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, minWidth: 250, paddingHorizontal: 12 },
   count: { minWidth: 20, height: 20, borderRadius: 7, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#fff', fontSize: 11.5, lineHeight: 15, fontFamily: Fonts.bold },
-  bottom: { position: 'absolute', left: 12, right: 12, gap: 12 },
+  bottom: { position: 'absolute', left: 10, right: 10, bottom: 10, gap: 8 },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  camera: { flexDirection: 'row', borderRadius: Radius.md, marginLeft: 'auto', ...lift },
+  tool: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center' },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, padding: 10, borderRadius: Radius.lg, ...lift },
   stripe: { width: 4, alignSelf: 'stretch', borderRadius: 3 },
   cardTitle: { fontSize: 15, lineHeight: 19, fontFamily: Fonts.black },
   cardLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   status: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
   statusText: { color: '#0F172A', fontSize: 11, lineHeight: 15, fontFamily: Fonts.semibold },
-  hint: { alignSelf: 'center', borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(11,20,55,0.82)' },
+  hint: { flexShrink: 1, borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(11,20,55,0.82)' },
   hintText: { color: '#fff', fontSize: 12, lineHeight: 16, fontFamily: Fonts.semibold },
   tag: { maxWidth: 170, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', ...lift },
   tagTitle: { fontSize: 11.5, lineHeight: 15, fontFamily: Fonts.bold },

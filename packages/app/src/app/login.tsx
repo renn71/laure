@@ -101,7 +101,7 @@ export default function LoginScreen() {
             <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: 14 }}>
               <LogoMark size={52} onDark />
               <Text style={{ fontFamily: Fonts.black, fontSize: 38, lineHeight: 42, letterSpacing: -1.4, color: '#fff' }} accessibilityRole="header">
-                Dehesa
+                Desa
               </Text>
               <Text style={{ fontFamily: Fonts.semibold, fontSize: 14.5, lineHeight: 20, color: '#fff' }}>
                 Tu granja, jaula por jaula, en el bolsillo.

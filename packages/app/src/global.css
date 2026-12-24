@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    /* Dehesa (mismos valores que common/constants/theme.ts) */
+    /* Desa (mismos valores que common/constants/theme.ts) */
     --background: 227 53% 97%;
     --foreground: 228 67% 13%;
     --card: 0 0% 100%;

@@ -1,4 +1,4 @@
-# Dehesa (Greeet): pendientes, norma y referencias (2026-12-08)
+# Desa (Greeet): pendientes, norma y referencias (2026-12-08)
 
 Rama de trabajo: `laure` (parte de la foto de `D:\greeet` al 2026-11-06). Commits locales, sin `push`. Las secciones 1 a 3 describen lo que se encontró al revisar; el estado actual es este.
 

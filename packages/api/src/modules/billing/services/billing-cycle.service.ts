@@ -31,7 +31,7 @@ async function notifyFarmAdmins(farmId: string, subject: string, text: string): 
       admins.map((a) => a.userId),
       { title: subject, body: text.split("\n")[0], data: { type: "billing" } },
     );
-    for (const a of admins) if (a.user.email) await sendMail(a.user.email, `Dehesa · ${subject}`, text);
+    for (const a of admins) if (a.user.email) await sendMail(a.user.email, `Desa · ${subject}`, text);
   } catch (e) {
     console.error("[billing] aviso", e);
   }
@@ -40,7 +40,7 @@ async function notifyFarmAdmins(farmId: string, subject: string, text: string): 
 async function notifySuperadmins(subject: string, text: string): Promise<void> {
   try {
     const supers = await prisma.user.findMany({ where: { platformLevel: "superadmin", isActive: true }, select: { email: true } });
-    for (const u of supers) if (u.email) await sendMail(u.email, `Dehesa · ${subject}`, text);
+    for (const u of supers) if (u.email) await sendMail(u.email, `Desa · ${subject}`, text);
   } catch (e) {
     console.error("[billing] aviso superadmin", e);
   }
@@ -66,7 +66,7 @@ export async function runBillingCycle(now = new Date()): Promise<{ renewed: numb
       inv.subscription.farmId,
       "Factura vencida",
       `La factura ${inv.number} por ${bob(inv.amountBob)} venció el ${boDate(inv.dueDate)}.\n` +
-        `Podés seguir trabajando normal; si no se paga en ${graceDays()} días la granja queda en solo lectura (sin perder datos).\n` +
+        `Puedes seguir trabajando normal; si no se paga en ${graceDays()} días la granja queda en solo lectura (sin perder datos).\n` +
         `Los datos de pago están en Configuración → Mi plan.`,
     );
   }

@@ -318,7 +318,7 @@ export function AppSidebar() {
           <LogoMark size={32} />
           {!isCollapsed && (
             <div className="flex flex-col overflow-hidden">
-              <span className="text-[12px] font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">Dehesa</span>
+              <span className="text-[12px] font-semibold leading-tight tracking-tight text-sidebar-accent-foreground">Desa</span>
               <span className="text-[10px] leading-tight opacity-60 truncate">
                 {user?.activeFarm?.name ?? "Granja Porcina"}
               </span>

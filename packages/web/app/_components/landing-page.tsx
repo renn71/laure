@@ -20,7 +20,7 @@ import "./landing/landing.css";
 /* ─── Contenido ─────────────────────────────────────────────── */
 
 const SALES_WHATSAPP = "59167749450";
-const WHATSAPP_URL = `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más sobre Dehesa para mi granja.")}`;
+const WHATSAPP_URL = `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más sobre Desa para mi granja.")}`;
 
 const ROTATING = ["bajo control.", "en tu celular.", "sin cuadernos.", "al día."];
 
@@ -55,7 +55,7 @@ const DEMO_STEPS = [
 
 const FAQ = [
   {
-    q: "¿Qué es Dehesa?",
+    q: "¿Qué es Desa?",
     a: "Es un sistema para administrar granjas porcinas: reproducción, partos, destetes, lotes, sanidad, alimento, almacenes, ventas y finanzas. Tiene un panel web para la oficina y una app para el personal del galpón.",
   },
   {
@@ -68,7 +68,7 @@ const FAQ = [
   },
   {
     q: "¿Sirve para una granja pequeña?",
-    a: "Sí. Dehesa se adapta a tu estructura: puedes empezar con pocas madres y un galpón, y crecer agregando galpones, usuarios o más granjas.",
+    a: "Sí. Desa se adapta a tu estructura: puedes empezar con pocas madres y un galpón, y crecer agregando galpones, usuarios o más granjas.",
   },
   {
     q: "¿Cuánto cuesta?",
@@ -343,7 +343,7 @@ function Stat({ to, suffix = "", label }: { to: number; suffix?: string; label: 
   const v = useCountUp(to, inView);
   return (
     <div ref={ref} className="border-t border-[#12264f]/10 pt-6">
-      <p className="font-brand text-5xl font-semibold tracking-[-0.04em] md:text-6xl">
+      <p className="font-brand text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
         {v.toFixed(0)}
         <span className="text-[#2a57c4]">{suffix}</span>
       </p>
@@ -476,7 +476,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             scrolled ? "border border-[#dfe3ed] bg-white/85 shadow-[0_10px_40px_-20px_rgb(18_38_79/0.3)] backdrop-blur-xl" : "border border-transparent"
           }`}
         >
-          <a href="#top" aria-label="Dehesa — inicio">
+          <a href="#top" aria-label="Desa — inicio">
             <Logo size={28} tone="dark" />
           </a>
           <nav className="hidden items-center gap-1 text-[14px] text-[#434e6b] lg:flex">
@@ -513,7 +513,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
               App de campo que funciona sin señal
             </div>
 
-            <h1 className="font-brand text-[clamp(2.75rem,7vw,5.6rem)] font-semibold leading-[0.98] tracking-[-0.045em]">
+            <h1 className="font-brand text-[clamp(2.4rem,5.3vw,4.5rem)] font-bold leading-[0.98] tracking-[-0.045em]">
               <SplitWords text="Tu granja porcina," delay={150} />
               <br />
               <span className="lp-word"><span style={{ ["--d" as string]: "450ms" } as CSSProperties}><Rotator /></span></span>
@@ -615,13 +615,13 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
           <div className="grid gap-10 md:grid-cols-2 md:items-end">
             <Reveal>
               <Eyebrow>El ciclo completo</Eyebrow>
-              <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+              <h2 className="font-brand text-[clamp(1.9rem,4vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.04em]">
                 Del servicio a la venta, <span className="text-[#2a57c4]">sin perder el hilo.</span>
               </h2>
             </Reveal>
             <Reveal delay={120}>
               <p className="max-w-md text-lg leading-relaxed text-[#5a6480] md:ml-auto">
-                Dehesa sigue a cada madre y a cada lote por todas las etapas. Calcula fechas, avisa lo que toca hacer y guarda la historia completa.
+                Desa sigue a cada madre y a cada lote por todas las etapas. Calcula fechas, avisa lo que toca hacer y guarda la historia completa.
               </p>
             </Reveal>
           </div>
@@ -659,7 +659,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
         <div className="mx-auto max-w-7xl px-5">
           <Reveal className="mb-14 max-w-2xl">
             <Eyebrow>Módulos</Eyebrow>
-            <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+            <h2 className="font-brand text-[clamp(1.9rem,4vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.04em]">
               Hecho para el día a día de una granja porcina.
             </h2>
           </Reveal>
@@ -669,7 +669,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
               <CardHead
                 icon={HeartPulse}
                 title="Reproducción que se calcula sola"
-                desc="Registra el servicio y Dehesa arma el calendario: confirmación, traslado a maternidad, parto estimado y destete."
+                desc="Registra el servicio y Desa arma el calendario: confirmación, traslado a maternidad, parto estimado y destete."
               />
               <GestationRing />
               <div className="mt-auto grid grid-cols-3 gap-3 pt-8">
@@ -735,7 +735,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
           <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
             <Reveal className="max-w-2xl">
               <p className="mb-5 inline-flex rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#1d3f94]">Una plataforma, dos herramientas</p>
-              <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+              <h2 className="font-brand text-[clamp(1.9rem,4vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.04em]">
                 La oficina decide. <span className="text-[#2a57c4]">El galpón registra.</span>
               </h2>
             </Reveal>
@@ -838,7 +838,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
           <div>
             <Reveal>
               <Eyebrow>Tu granja, ordenada</Eyebrow>
-              <h2 className="font-brand text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
+              <h2 className="font-brand text-[clamp(1.9rem,4vw,3.2rem)] font-bold leading-[1.05] tracking-[-0.04em]">
                 Cada jaula tiene su lugar. <span className="text-[#2a57c4]">Y su historia.</span>
               </h2>
               <p className="mt-6 max-w-md text-lg leading-relaxed text-[#5a6480]">
@@ -884,8 +884,8 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             <div className="grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
               <div>
                 <Eyebrow light>Demo personalizada · sin costo</Eyebrow>
-                <h2 className="font-brand text-[clamp(2.4rem,5.5vw,4.6rem)] font-semibold leading-[0.98] tracking-[-0.045em]">
-                  Mira Dehesa funcionando con tu granja.
+                <h2 className="font-brand text-[clamp(2rem,4.4vw,3.6rem)] font-bold leading-[0.98] tracking-[-0.045em]">
+                  Mira Desa funcionando con tu granja.
                 </h2>
                 <p className="mt-6 max-w-md text-lg leading-relaxed text-white/75">
                   Te mostramos el sistema con tus galpones, tus fases y tu forma de trabajar. Sin compromiso.
@@ -936,7 +936,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
           <Reveal>
             <div className="lg:sticky lg:top-28">
               <Eyebrow>Preguntas frecuentes</Eyebrow>
-              <h2 className="font-brand text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1] tracking-[-0.04em]">
+              <h2 className="font-brand text-[clamp(1.9rem,4vw,3rem)] font-bold leading-[1.05] tracking-[-0.04em]">
                 Lo que más nos preguntan.
               </h2>
               <p className="mt-6 max-w-sm text-lg leading-relaxed text-[#5a6480]">
@@ -979,7 +979,7 @@ export default function LandingPage({ openLogin, openDemo = false, redirectTo }:
             <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="hover:text-[#12264f]">WhatsApp +591 67749450</a>
             <button onClick={openLoginDialog} className="font-medium text-[#12264f]">Ingresar</button>
           </nav>
-          <p className="text-[12px] text-[#a0a7b8]">© {new Date().getFullYear()} Dehesa</p>
+          <p className="text-[12px] text-[#a0a7b8]">© {new Date().getFullYear()} Desa</p>
         </div>
       </footer>
 

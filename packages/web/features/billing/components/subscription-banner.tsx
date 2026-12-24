@@ -42,7 +42,7 @@ export function SubscriptionBanner() {
     text = `La prueba gratis termina en ${Math.max(0, sub.daysLeft)} ${sub.daysLeft === 1 ? "día" : "días"}.`;
   } else if (sub.invoices.some(dueSoon)) {
     tone = "warn";
-    text = "Tenés una factura por vencer.";
+    text = "Tienes una factura por vencer.";
   }
   if (!tone) return null;
 

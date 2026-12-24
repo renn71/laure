@@ -74,7 +74,7 @@ export default function MoreScreen() {
             <ListItem first={false} title="Cerrar sesión" danger chevron={false} onPress={logout} />
           </Card>
         </Section>
-        <Text style={s.version}>Dehesa {Constants.expoConfig?.version ?? ''}</Text>
+        <Text style={s.version}>Desa {Constants.expoConfig?.version ?? ''}</Text>
       </View>
     </Screen>
   );
