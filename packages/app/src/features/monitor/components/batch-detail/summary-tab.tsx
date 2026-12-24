@@ -95,48 +95,16 @@ export function SummaryTab({
         );
       })()}
 
-      <SectionTitle title="Registrar" />
+      {Object.values(permissions).some(Boolean) && <SectionTitle title="Registrar" />}
       <View style={s.actionGrid}>
-        <ActionButton
-          icon="scale" label="Peso"
-          onPress={() => onAction('weight')}
-          disabled={!permissions.weight}
-        />
-        <ActionButton
-          icon="utensils" label="Alimento"
-          onPress={() => onAction('food')}
-          disabled={!permissions.food}
-        />
-        <ActionButton
-          icon="syringe" label="Tratamiento"
-          onPress={() => onAction('treatment')}
-          disabled={!permissions.treatment}
-        />
-        <ActionButton
-          icon="eye" label="Observación"
-          onPress={() => onAction('observation')}
-          disabled={!permissions.observation}
-        />
-        <ActionButton
-          icon="arrow-right-left" label="Mover lote"
-          onPress={() => onAction('move')}
-          disabled={!permissions.move}
-        />
-        <ActionButton
-          icon="split" label="Dividir lote"
-          onPress={() => onAction('split')}
-          disabled={!permissions.move}
-        />
-        <ActionButton
-          icon="trending-down" label="Bajas" danger
-          onPress={() => onAction('baja')}
-          disabled={!permissions.baja}
-        />
-        <ActionButton
-          icon="package-check" label="Cerrar lote" danger
-          onPress={() => onAction('close')}
-          disabled={!permissions.close}
-        />
+        {permissions.weight && <ActionButton icon="scale" label="Peso" onPress={() => onAction('weight')} />}
+        {permissions.food && <ActionButton icon="utensils" label="Alimento" onPress={() => onAction('food')} />}
+        {permissions.treatment && <ActionButton icon="syringe" label="Tratamiento" onPress={() => onAction('treatment')} />}
+        {permissions.observation && <ActionButton icon="eye" label="Observación" onPress={() => onAction('observation')} />}
+        {permissions.move && <ActionButton icon="arrow-right-left" label="Mover lote" onPress={() => onAction('move')} />}
+        {permissions.move && <ActionButton icon="split" label="Dividir lote" onPress={() => onAction('split')} />}
+        {permissions.baja && <ActionButton icon="trending-down" label="Bajas" danger onPress={() => onAction('baja')} />}
+        {permissions.close && <ActionButton icon="package-check" label="Cerrar lote" danger onPress={() => onAction('close')} />}
       </View>
     </>
   );

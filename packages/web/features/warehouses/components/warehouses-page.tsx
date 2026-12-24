@@ -22,6 +22,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { useAccess } from "@/features/access/hooks/use-access";
 import { canMe } from "@/features/access/lib/can";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { INVENTORY_CATEGORY_LABELS } from "@/features/inventory/types";
@@ -85,11 +86,10 @@ function MinStockCell({ farmId, row, canManage }: { farmId: string; row: Warehou
 }
 
 function WarehouseDetailSheet({
-  farmId, warehouse, canManage, onClose, onTransfer,
+  farmId, warehouse, onClose, onTransfer,
 }: {
   farmId: string;
   warehouse: Warehouse;
-  canManage: boolean;
   onClose: () => void;
   onTransfer: () => void;
 }) {
@@ -97,6 +97,7 @@ function WarehouseDetailSheet({
     queryKey: ["warehouse", farmId, warehouse.id],
     queryFn: () => getWarehouse(farmId, warehouse.id),
   });
+  const { can } = useAccess();
   const rows = (data?.stocks ?? []).filter((s) => s.quantity !== 0 || s.minStock != null);
   const bags = data?.foodBags ?? {};
 
@@ -131,9 +132,11 @@ function WarehouseDetailSheet({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground">Existencias</p>
-              <Link href={`/almacen/movimientos?almacen=${warehouse.id}`} className="text-xs text-muted-foreground hover:text-foreground">
-                Ver movimientos →
-              </Link>
+              {can("warehouse.movements.view") && (
+                <Link href={`/almacen/movimientos?almacen=${warehouse.id}`} className="text-xs text-muted-foreground hover:text-foreground">
+                  Ver movimientos →
+                </Link>
+              )}
             </div>
             {isLoading ? (
               <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}</div>
@@ -161,7 +164,7 @@ function WarehouseDetailSheet({
                           {fmtQty(r.quantity)} <span className="text-muted-foreground">{r.item.unit}</span>
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          <MinStockCell farmId={farmId} row={r} canManage={canManage} />
+                          <MinStockCell farmId={farmId} row={r} canManage={can("warehouse.places.edit")} />
                         </TableCell>
                       </TableRow>
                     );
@@ -179,7 +182,7 @@ function WarehouseDetailSheet({
           )}
         </div>
 
-        {canManage && warehouse.isActive && (
+        {can("warehouse.transfers.create") && warehouse.isActive && (
           <div className="border-t px-5 py-3">
             <Button type="button" variant="outline" className="w-full" onClick={onTransfer}>
               <ArrowLeftRight className="size-3.5" />Transferir desde este almacén
@@ -194,17 +197,19 @@ function WarehouseDetailSheet({
 // ── Tarjeta ───────────────────────────────────────────────────────────────────
 
 function WarehouseCard({
-  warehouse, canManage, valueBob, onOpen, onEdit, onDefault, onToggleActive, onDelete,
+  warehouse, valueBob, onOpen, onEdit, onDefault, onToggleActive, onDelete,
 }: {
   warehouse: Warehouse;
   valueBob?: number | null;
-  canManage: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onDefault: () => void;
   onToggleActive: () => void;
   onDelete: () => void;
 }) {
+  const { can } = useAccess();
+  const canEdit = can("warehouse.places.edit");
+  const canDelete = can("warehouse.places.delete");
   const responsible = fullName(warehouse.responsible);
   return (
     <Card
@@ -228,7 +233,7 @@ function WarehouseCard({
             </div>
           </div>
         </div>
-        {canManage && (
+        {(canEdit || canDelete) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
               <Button type="button" variant="ghost" size="icon" className="-mr-1.5 -mt-1.5 size-8" aria-label="Acciones">
@@ -236,20 +241,24 @@ function WarehouseCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52" onClick={(e) => e.stopPropagation()}>
-              <DropdownMenuItem onSelect={onEdit}><Pencil />Editar</DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href={`/almacen/movimientos?almacen=${warehouse.id}`}><History />Ver movimientos</Link>
-              </DropdownMenuItem>
-              {!warehouse.isDefault && warehouse.isActive && (
+              {canEdit && <DropdownMenuItem onSelect={onEdit}><Pencil />Editar</DropdownMenuItem>}
+              {can("warehouse.movements.view") && (
+                <DropdownMenuItem asChild>
+                  <Link href={`/almacen/movimientos?almacen=${warehouse.id}`}><History />Ver movimientos</Link>
+                </DropdownMenuItem>
+              )}
+              {canEdit && !warehouse.isDefault && warehouse.isActive && (
                 <DropdownMenuItem onSelect={onDefault}><Star />Marcar como principal</DropdownMenuItem>
               )}
               {!warehouse.isDefault && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={onToggleActive}><Power />{warehouse.isActive ? "Desactivar" : "Activar"}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive [&_svg]:text-destructive">
-                    <Trash2 />Eliminar
-                  </DropdownMenuItem>
+                  {canEdit && <DropdownMenuItem onSelect={onToggleActive}><Power />{warehouse.isActive ? "Desactivar" : "Activar"}</DropdownMenuItem>}
+                  {canDelete && (
+                    <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive [&_svg]:text-destructive">
+                      <Trash2 />Eliminar
+                    </DropdownMenuItem>
+                  )}
                 </>
               )}
             </DropdownMenuContent>
@@ -296,10 +305,10 @@ export function WarehousesPage() {
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const canManage = canMe(me, "warehouse.manage");
+  const canCreate = canMe(me, "warehouse.places.create");
   const { warehouses, isLoading } = useWarehouses(farmId);
   const { settings } = useInventoryContext(farmId);
-  const canSeeValue = !!settings?.showValuation && (canManage || canMe(me, "finance.view"));
+  const canSeeValue = !!settings?.showValuation && canMe(me, "warehouse.stock.costs");
   const { data: valuation } = useQuery({
     enabled: !!farmId && canSeeValue,
     queryKey: ["valuation", farmId],
@@ -348,12 +357,12 @@ export function WarehousesPage() {
       <PageHeader
         title="Almacenes"
         description="Lugares donde se guardan insumos, medicinas y alimento"
-        actions={<>{canManage && activeCount > 1 && (
+        actions={<>{canMe(me, "warehouse.transfers.create") && activeCount > 1 && (
             <Button type="button" variant="outline" onClick={() => setTransferFrom("")} className="px-2.5 sm:px-3.5" aria-label="Transferir">
               <ArrowLeftRight className="size-3.5" /><span className="hidden sm:inline">Transferir</span>
             </Button>
           )}
-          {canManage && (
+          {canCreate && (
             <Button type="button" onClick={() => { setEditTarget(null); setFormOpen(true); }}>
               <Plus className="size-3.5" />Nuevo<span className="hidden sm:inline"> almacén</span>
             </Button>
@@ -370,7 +379,6 @@ export function WarehousesPage() {
             <WarehouseCard
               key={w.id}
               warehouse={w}
-              canManage={canManage}
               valueBob={canSeeValue ? valuation?.byWarehouse.find((v) => v.warehouseId === w.id)?.valueBob ?? null : undefined}
               onOpen={() => setDetail(w)}
               onEdit={() => { setEditTarget(w); setFormOpen(true); }}
@@ -379,7 +387,7 @@ export function WarehousesPage() {
               onDelete={() => setDeleteTarget(w)}
             />
           ))}
-          {canManage && (
+          {canCreate && (
             <button
               type="button"
               onClick={() => { setEditTarget(null); setFormOpen(true); }}
@@ -405,7 +413,6 @@ export function WarehousesPage() {
         <WarehouseDetailSheet
           farmId={farmId}
           warehouse={warehouses.find((w) => w.id === detail.id) ?? detail}
-          canManage={canManage}
           onClose={() => setDetail(null)}
           onTransfer={() => { setTransferFrom(detail.id); setDetail(null); }}
         />

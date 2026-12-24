@@ -38,13 +38,14 @@ export function BatchDetail({
 }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
   const role = useActiveRole();
+  const seeFood = canPerform(role, 'view_food') && isFeatureOn('feedBags');
   const permissions = {
-    weight: canPerform(role, 'record_weight'),
+    weight: canPerform(role, 'weigh_batch'),
     food: canPerform(role, 'record_food') && isFeatureOn('feedBags'),
     treatment: canPerform(role, 'apply_treatment'),
     observation: canPerform(role, 'record_observation'),
-    move: canPerform(role, 'change_pen'),
-    baja: canPerform(role, 'discard_animal'),
+    move: canPerform(role, 'move_batch'),
+    baja: canPerform(role, 'discard_batch'),
     close: canPerform(role, 'close_batch'),
   };
 
@@ -73,7 +74,7 @@ export function BatchDetail({
         <ActivityIndicator size="large" color={C.textSubtle} style={{ marginVertical: Spacing.five }} />
       ) : activeAction.kind === 'none' ? (
         <>
-          <DetailTabs<ActiveTab> active={activeTab} onChange={setActiveTab} tabs={TABS} />
+          <DetailTabs<ActiveTab> active={activeTab} onChange={setActiveTab} tabs={TABS.filter((t) => t.value !== 'alimento' || seeFood)} />
 
           {activeTab === 'resumen' && (
             <SummaryTab batch={batch} basic={basic} todayFood={todayFood} onAction={activateAction} permissions={permissions} />

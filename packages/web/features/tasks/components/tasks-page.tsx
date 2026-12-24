@@ -8,7 +8,7 @@ import {
 } from "@/components/ds";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, CalendarCheck, Check, ClipboardList, Plus, Repeat, Trash2, UserCheck } from "lucide-react";
+import { AlarmClock, CalendarCheck, Check, ClipboardList, Pencil, Plus, Repeat, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -27,9 +27,9 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { usersCollectionPath } from "@/features/users/lib/paths";
 import type { FarmMembershipRowDto } from "@/features/auth/types";
-import { shortDate, todayInput, dateInputToIso } from "@/features/finance/lib/format";
+import { shortDate, toDateInput, todayInput, dateInputToIso } from "@/features/finance/lib/format";
 import {
-  createTask, deleteTask, fetchTaskSummary, listTasks,
+  createTask, deleteTask, fetchTaskSummary, listTasks, updateTask,
   TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS,
   type FarmTask as Task, type TaskPriority, type TaskStatus, type TaskType,
 } from "../lib/api";
@@ -48,12 +48,13 @@ const PRIORITY_TONE: Record<TaskPriority, Tone> = {
   URGENT: "danger",
 };
 
-function TaskMenu({ task, onComplete, onDelete }: { task: Task; onComplete: () => void; onDelete: () => void }) {
+function TaskMenu({ task, onComplete, onEdit, onDelete }: { task: Task; onComplete: () => void; onEdit: () => void; onDelete: () => void }) {
   return (
     <RowActions
       actions={[
-        { label: "Completar", icon: <Check />, primary: true, permission: ["tasks.complete", "tasks.manage"], onSelect: onComplete, hidden: task.status === "DONE" },
-        { label: "Eliminar", icon: <Trash2 />, onSelect: onDelete, destructive: true, permission: "tasks.manage" },
+        { label: "Completar", icon: <Check />, primary: true, permission: "tasks.list.complete", onSelect: onComplete, hidden: task.status === "DONE" },
+        { label: "Editar", icon: <Pencil />, permission: "tasks.list.edit", onSelect: onEdit, hidden: task.status === "DONE" },
+        { label: "Eliminar", icon: <Trash2 />, onSelect: onDelete, destructive: true, permission: "tasks.list.delete" },
       ]}
     />
   );
@@ -71,6 +72,7 @@ export function TasksPage() {
   const [types, setTypes] = useState<TaskType[]>([]);
   const [priorities, setPriorities] = useState<TaskPriority[]>([]);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Task | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<TaskType>("FEEDING");
@@ -116,23 +118,36 @@ export function TasksPage() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["tasks"] });
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      createTask(farmId, {
+  const openForm = (t: Task | null) => {
+    setEditing(t);
+    setTitle(t?.title ?? "");
+    setDescription(t?.description ?? "");
+    setType(t?.type ?? "FEEDING");
+    setPriority(t?.priority ?? "NORMAL");
+    setDueDate(t ? (t.dueDate ? toDateInput(new Date(t.dueDate)) : "") : todayInput());
+    setAssignedToId(t?.assignedTo?.id ?? "");
+    setRecurrenceDays(t?.recurrenceDays ? String(t.recurrenceDays) : "");
+    setOpen(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      // Al editar, vaciar un campo lo borra (null); al crear, simplemente no se envía.
+      const empty = editing ? null : undefined;
+      const body = {
         title: title.trim(),
-        description: description.trim() || undefined,
+        description: description.trim() || empty,
         type,
         priority,
-        dueDate: dateInputToIso(dueDate),
-        assignedToId: assignedToId || undefined,
-        recurrenceDays: recurrenceDays ? Number(recurrenceDays) : undefined,
-      }),
+        dueDate: dueDate ? dateInputToIso(dueDate) : undefined,
+        assignedToId: assignedToId || empty,
+        recurrenceDays: recurrenceDays ? Number(recurrenceDays) : empty,
+      };
+      return editing ? updateTask(farmId, editing.id, body) : createTask(farmId, body);
+    },
     onSuccess: () => {
-      toast.success("Tarea creada");
+      toast.success(editing ? "Tarea actualizada" : "Tarea creada");
       setOpen(false);
-      setTitle("");
-      setDescription("");
-      setRecurrenceDays("");
       invalidate();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -155,7 +170,7 @@ export function TasksPage() {
         title="Tareas"
         description="Lo que el personal debe hacer hoy en la granja. Se sincroniza con la app móvil."
         actions={
-          <Can permission={"tasks.manage"}><Button onClick={() => setOpen(true)}>
+          <Can permission="tasks.list.create"><Button onClick={() => openForm(null)}>
             <Plus className="size-3.5" />
             Nueva tarea
           </Button></Can>
@@ -213,7 +228,7 @@ export function TasksPage() {
                       <span>{t.assignedTo ? `${t.assignedTo.firstName} ${t.assignedTo.lastName}` : "Sin asignar"}</span>
                     </div>
                   </div>
-                  <TaskMenu task={t} onComplete={() => onCompleteTask(t)} onDelete={() => setDeleteTarget(t)} />
+                  <TaskMenu task={t} onComplete={() => onCompleteTask(t)} onEdit={() => openForm(t)} onDelete={() => setDeleteTarget(t)} />
                 </li>
               );
             })}
@@ -259,7 +274,7 @@ export function TasksPage() {
                       <StatusBadge tone={t.status === "DONE" ? "success" : "neutral"}>{TASK_STATUS_LABELS[t.status]}</StatusBadge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <TaskMenu task={t} onComplete={() => onCompleteTask(t)} onDelete={() => setDeleteTarget(t)} />
+                      <TaskMenu task={t} onComplete={() => onCompleteTask(t)} onEdit={() => openForm(t)} onDelete={() => setDeleteTarget(t)} />
                     </TableCell>
                   </TableRow>
                 );
@@ -285,7 +300,7 @@ export function TasksPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Nueva tarea</DialogTitle>
+            <DialogTitle>{editing ? "Editar tarea" : "Nueva tarea"}</DialogTitle>
             <DialogDescription>
               Al completarse, una tarea recurrente vuelve a crearse automáticamente con la nueva fecha.
             </DialogDescription>
@@ -348,8 +363,8 @@ export function TasksPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button onClick={() => createMutation.mutate()} disabled={!title.trim() || createMutation.isPending}>
-              Crear tarea
+            <Button onClick={() => saveMutation.mutate()} disabled={!title.trim() || saveMutation.isPending}>
+              {editing ? "Guardar" : "Crear tarea"}
             </Button>
           </DialogFooter>
         </DialogContent>

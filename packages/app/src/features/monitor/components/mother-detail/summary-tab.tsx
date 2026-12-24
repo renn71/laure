@@ -14,12 +14,14 @@ import { C } from '@/common/constants/theme';
 // ── Cycle section ─────────────────────────────────────────────────────────────
 
 export function CycleSection({
-  cycle, loading, animalStatus, onAction,
+  cycle, loading, animalStatus, onAction, canRecord,
 }: {
   cycle: ReproductiveCycle | null;
   loading: boolean;
   animalStatus: string;
   onAction: (kind: ActiveAction['kind']) => void;
+  /** Puede registrar servicios, partos y destetes; si no, solo ve el ciclo. */
+  canRecord: boolean;
 }) {
   if (animalStatus !== 'ALIVE') return null;
 
@@ -67,7 +69,7 @@ export function CycleSection({
                 )}
               </>
             )}
-            <ActionButton label="Iniciar nuevo ciclo" onPress={() => onAction('new-cycle')} />
+            {canRecord && <ActionButton label="Iniciar nuevo ciclo" onPress={() => onAction('new-cycle')} />}
           </>
         ) : cycle ? (
           <>
@@ -152,12 +154,14 @@ export function CycleSection({
                 </>
               );
             })()}
-            <ActionButton
-              label={cycleActionLabel[cycle.status]}
-              onPress={() => onAction(cycleActionKind[cycle.status])}
-              primary
-            />
-            {cycle.status === 'GESTATING' && !cycle.pregnancyCheckDate && (
+            {canRecord && (
+              <ActionButton
+                label={cycleActionLabel[cycle.status]}
+                onPress={() => onAction(cycleActionKind[cycle.status])}
+                primary
+              />
+            )}
+            {canRecord && cycle.status === 'GESTATING' && !cycle.pregnancyCheckDate && (
               <>
                 <ActionButton label="Diagnóstico de preñez" onPress={() => onAction('pregnancy-check')} />
                 <ActionButton label="Repetir servicio (IA)" onPress={() => onAction('service-repeat')} />
@@ -166,10 +170,10 @@ export function CycleSection({
             {cycle.status === 'GESTATING' && cycle.pregnancyConfirmed && (
               <Text style={s.cycleInfo}>Preñez confirmada</Text>
             )}
-            {(cycle.status === 'OPEN' || cycle.status === 'GESTATING') && (
+            {canRecord && (cycle.status === 'OPEN' || cycle.status === 'GESTATING') && (
               <ActionButton label="Registrar pérdida" onPress={() => onAction('loss')} danger />
             )}
-            {cycle.status === 'LACTATING' && (
+            {canRecord && cycle.status === 'LACTATING' && (
               <>
                 <ActionButton label="Murió un lechón" onPress={() => onAction('piglet-death')} danger />
                 <ActionButton label="Pasar lechones a una nodriza" onPress={() => onAction('foster')} />
@@ -191,6 +195,7 @@ export type SummaryTabPermissions = {
   observation: boolean;
   move: boolean;
   baja: boolean;
+  cycles: boolean;
 };
 
 export function SummaryTab({
@@ -207,7 +212,7 @@ export function SummaryTab({
 }) {
   return (
     <>
-      <CycleSection cycle={cycle} loading={cycleLoading} animalStatus={animalStatus} onAction={onAction} />
+      <CycleSection cycle={cycle} loading={cycleLoading} animalStatus={animalStatus} onAction={onAction} canRecord={permissions.cycles} />
 
       <SectionTitle title="Datos" />
       <View style={s.block}>
@@ -250,21 +255,21 @@ export function SummaryTab({
         );
       })()}
 
-      <SectionTitle title="Registrar" />
+      {Object.values(permissions).some(Boolean) && <SectionTitle title="Registrar" />}
       <View style={s.actionGrid}>
-        <ActionButton icon="scale" label="Peso" onPress={() => onAction('weight')} disabled={!permissions.weight} />
-        <ActionButton icon="utensils" label="Alimento" onPress={() => onAction('food')} disabled={!permissions.food} />
-        <ActionButton icon="syringe" label="Tratamiento" onPress={() => onAction('treatment')} disabled={!permissions.treatment} />
-        <ActionButton icon="eye" label="Observación" onPress={() => onAction('observation')} disabled={!permissions.observation} />
-        <ActionButton icon="arrow-right-left" label="Cambiar jaula" onPress={() => onAction('move')} disabled={!permissions.move} />
-        {cycle?.status === 'GESTATING' && (
+        {permissions.weight && <ActionButton icon="scale" label="Peso" onPress={() => onAction('weight')} />}
+        {permissions.food && <ActionButton icon="utensils" label="Alimento" onPress={() => onAction('food')} />}
+        {permissions.treatment && <ActionButton icon="syringe" label="Tratamiento" onPress={() => onAction('treatment')} />}
+        {permissions.observation && <ActionButton icon="eye" label="Observación" onPress={() => onAction('observation')} />}
+        {permissions.move && <ActionButton icon="arrow-right-left" label="Cambiar jaula" onPress={() => onAction('move')} />}
+        {permissions.cycles && cycle?.status === 'GESTATING' && (
           <ActionButton icon="baby" label="Nacimiento" onPress={() => onAction('parto')} />
         )}
-        {cycle?.status === 'LACTATING' && (
+        {permissions.cycles && cycle?.status === 'LACTATING' && (
           <ActionButton icon="baby" label="Destete" onPress={() => onAction('destete')} />
         )}
-        {animalStatus === 'ALIVE' && (
-          <ActionButton icon="trending-down" label="Baja" danger onPress={() => onAction('baja')} disabled={!permissions.baja} />
+        {animalStatus === 'ALIVE' && permissions.baja && (
+          <ActionButton icon="trending-down" label="Baja" danger onPress={() => onAction('baja')} />
         )}
       </View>
     </>

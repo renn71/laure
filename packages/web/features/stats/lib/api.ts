@@ -1,5 +1,6 @@
 import { apiFetch, readJson as json } from "@/lib/api";
 
+/** `null` = la persona no puede ver esa parte. */
 export type FarmStats = {
   animals: {
     totalMothers: number;
@@ -7,16 +8,16 @@ export type FarmStats = {
     lactating: number;
     open: number;
     totalBoars: number;
-  };
+  } | null;
   batches: {
     nursery: number;
     rearing: number;
     growing: number;
     finishing: number;
     total: number;
-  };
+  } | null;
   alerts: { unread: number };
-  mortality: { last30d: number };
+  mortality: { last30d: number } | null;
 };
 
 

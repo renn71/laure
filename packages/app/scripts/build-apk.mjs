@@ -1,7 +1,7 @@
 /**
  * Genera el APK release en tu PC, sin EAS (gratis, como liria).
  *
- *   pnpm --filter @greeet/app build:apk          → apunta a producción (https://dehesa-api.lezzz.lol)
+ *   pnpm --filter @greeet/app build:apk          → apunta a producción (https://desa-api.lezzz.lol)
  *   pnpm --filter @greeet/app build:apk:local    → apunta a la API de packages/app/.env.local
  *   pnpm --filter @greeet/app publish:apk -- --notes "Qué cambió"
  *       → sube la versión (1.0.0 → 1.0.1), compila contra producción y publica el APK en la API:
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHARED_DIR = path.resolve(APP_DIR, '..', 'shared');
 const BUILD_DIR = process.env.LAURE_BUILD_DIR || 'C:\\lbl';
-const PROD_API = 'https://dehesa-api.lezzz.lol';
+const PROD_API = 'https://desa-api.lezzz.lol';
 const target = process.argv.includes('--local') ? 'local' : 'prod';
 const publish = process.argv.includes('--publish');
 const notesIdx = process.argv.indexOf('--notes');

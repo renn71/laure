@@ -131,7 +131,7 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
               <TableCell className="text-right">
                 <RowActions
                   actions={[
-                    { label: "Marcar salida", icon: <LogOut />, primary: true, permission: "biosecurity.record", hidden: !!x.exitedAt, disabled: exit.isPending, onSelect: () => exit.mutate(x.id) },
+                    { label: "Marcar salida", icon: <LogOut />, primary: true, permission: "biosecurity.visits.create", hidden: !!x.exitedAt, disabled: exit.isPending, onSelect: () => exit.mutate(x.id) },
                   ]}
                 />
               </TableCell>
@@ -259,9 +259,9 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
               <TableCell className="text-right">
                 <RowActions
                   actions={[
-                    { label: "Ya avisé a SENASAG", icon: <MailCheck />, primary: true, permission: "biosecurity.record", hidden: x.type !== "DISEASE_SUSPICION" || !!x.notifiedAt, onSelect: () => notified.mutate(x.id) },
+                    { label: "Ya avisé a SENASAG", icon: <MailCheck />, primary: true, permission: "biosecurity.logs.create", hidden: x.type !== "DISEASE_SUSPICION" || !!x.notifiedAt, onSelect: () => notified.mutate(x.id) },
                     {
-                      label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "biosecurity.manage", disabled: remove.isPending, onSelect: () => remove.mutate(x.id),
+                      label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "biosecurity.logs.delete", disabled: remove.isPending, onSelect: () => remove.mutate(x.id),
                       confirm: { title: "¿Eliminar este registro?", description: "Se borra de la bitácora." },
                     },
                   ]}
@@ -283,15 +283,16 @@ export function BiosecurityPage() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { canAny } = useAccess();
-  const canRecord = canAny(["biosecurity.record"]);
+  const visits = canAny(["biosecurity.visits.view", "biosecurity.visits.create"]);
+  const logs = canAny(["biosecurity.logs.view", "biosecurity.logs.create"]);
   return (
-    <Tabs defaultValue="visitors" className="gap-4">
+    <Tabs key={visits ? "visitors" : "logs"} defaultValue={visits ? "visitors" : "logs"} className="gap-4">
       <TabsList>
-        <TabsTrigger value="visitors">Visitas y vehículos</TabsTrigger>
-        <TabsTrigger value="logs">Actividades</TabsTrigger>
+        {visits && <TabsTrigger value="visitors">Visitas y vehículos</TabsTrigger>}
+        {logs && <TabsTrigger value="logs">Actividades</TabsTrigger>}
       </TabsList>
-      <TabsContent value="visitors"><Visitors farmId={farmId} canRecord={canRecord} /></TabsContent>
-      <TabsContent value="logs"><Logs farmId={farmId} canRecord={canRecord} /></TabsContent>
+      {visits && <TabsContent value="visitors"><Visitors farmId={farmId} canRecord={canAny(["biosecurity.visits.create"])} /></TabsContent>}
+      {logs && <TabsContent value="logs"><Logs farmId={farmId} canRecord={canAny(["biosecurity.logs.create"])} /></TabsContent>}
     </Tabs>
   );
 }

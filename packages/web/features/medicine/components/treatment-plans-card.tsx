@@ -33,7 +33,7 @@ export function TreatmentPlansCard() {
   const { user } = useAuth();
   const farmId = user?.activeFarmId ?? "";
   const { canAny } = useAccess();
-  const canCreate = canAny(["medicine.treat", "medicine.manage"]);
+  const canCreate = canAny(["medicine.treatments.plan"]);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);

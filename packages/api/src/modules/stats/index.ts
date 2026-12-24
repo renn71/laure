@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { requireAuth } from "../../plugins/require-auth.js";
 import { assertTenant } from "../../core/route-authz.js";
+import { getFarmAccess, hasAnyPermission } from "../../core/access.js";
+import { visibleAlertTypes } from "../../core/alert-access.js";
 import { getFarmStats } from "./stats.service.js";
 import { getMotherProductivity } from "./mother-productivity.service.js";
 import { getBoarPerformance } from "./boar-performance.service.js";
@@ -10,7 +12,16 @@ import { getMortalityRegister } from "./mortality.service.js";
 async function statsHandler(request: FastifyRequest, reply: FastifyReply) {
   const { farmId } = request.params as { farmId: string };
   if (!(await assertTenant(reply, request.claims!, farmId))) return;
-  return getFarmStats(farmId);
+  const access = await getFarmAccess(request.claims!.sub, farmId);
+  const can = (...keys: string[]) => !!access && hasAnyPermission(access, keys);
+  const s = await getFarmStats(farmId, visibleAlertTypes((anyOf) => can(...anyOf)));
+  // Cada bloque del Panel sale solo si la persona puede ver esa vista; si no, llega vacío (null).
+  return {
+    animals: can("animals.mothers.view", "reports.mothers.view") ? s.animals : null,
+    batches: can("batches.lots.view", "reports.mortality.view") ? s.batches : null,
+    alerts: s.alerts,
+    mortality: can("reports.mortality.view") ? s.mortality : null,
+  };
 }
 
 export const statsModule: FastifyPluginAsync = async (fastify) => {

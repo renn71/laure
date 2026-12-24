@@ -96,7 +96,7 @@ export function AccountingPage() {
         revísalos con tu contador antes de declarar.
       </Callout>
       <Tabs defaultValue="vat">
-        <TabsList className="flex-wrap">
+        <TabsList>
           <TabsTrigger value="vat">IVA del mes</TabsTrigger>
           <TabsTrigger value="purchases">Libro de Compras</TabsTrigger>
           <TabsTrigger value="sales">Libro de Ventas</TabsTrigger>
@@ -289,7 +289,7 @@ function SalesBookTab({ farmId, year, month, closed }: { farmId: string; year: n
           >
             <Download className="size-4" /> CSV
           </Button>
-          <Can permission="accounting.manage">
+          <Can permission="accounting.books.create">
             <Button size="sm" disabled={closed} onClick={() => setCreating(true)}>
               <Plus className="size-4" /> Registrar factura
             </Button>
@@ -336,7 +336,7 @@ function SalesBookTab({ farmId, year, month, closed }: { farmId: string; year: n
                   <RowActions
                     actions={[
                       {
-                        label: "Anular factura", icon: <Ban />, destructive: true, permission: "accounting.manage", hidden: r.status !== "V" || closed,
+                        label: "Anular factura", icon: <Ban />, destructive: true, permission: "accounting.books.delete", hidden: r.status !== "V" || closed,
                         onSelect: () => setVoiding({ id: r.id, number: r.invoiceNumber }),
                       },
                     ]}
@@ -642,7 +642,7 @@ function CloseTab({
               <StatTile label="IVA" value={bob(Math.abs(s.vat.balanceBob))} hint={s.vat.balanceBob >= 0 ? "a pagar" : "saldo a favor"} />
             </StatGrid>
             {s.notes && <p className="text-sm text-muted-foreground">Nota: {s.notes}</p>}
-            <Can permission="accounting.manage">
+            <Can permission="accounting.books.close">
               {reopening ? (
                 <div className="space-y-2">
                   <FormField label="Motivo de la reapertura" required>
@@ -667,7 +667,7 @@ function CloseTab({
         ) : !finished ? (
           <Callout tone="info">El mes todavía no terminó; podrás cerrarlo a partir del día 1 del mes siguiente.</Callout>
         ) : (
-          <Can permission="accounting.manage" fallback={<p className="text-sm text-muted-foreground">Abierto.</p>}>
+          <Can permission="accounting.books.close" fallback={<p className="text-sm text-muted-foreground">Abierto.</p>}>
             <div className="space-y-3">
               <FormField label="Nota (opcional)">
                 <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej.: revisado con el contador" />

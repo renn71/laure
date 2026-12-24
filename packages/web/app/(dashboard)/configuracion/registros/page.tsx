@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EditOnly } from "@/components/edit-only";
 import { useAuth } from "@/hooks/use-auth";
 import { apiFetch } from "@/lib/api";
 
@@ -56,29 +57,31 @@ export default function RecordsSettingsPage() {
   const valid = value >= 1 && value <= 365;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Registros con fecha pasada</CardTitle>
-        <CardDescription>
-          Para que los indicadores sean confiables, solo un administrador puede registrar o corregir eventos (partos, destetes,
-          pesajes, bajas) con una fecha más antigua que este límite. Los demás usuarios ven un aviso para pedírselo a un administrador.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {isLoading ? (
-          <Skeleton className="h-10 w-48" />
-        ) : (
-          <div className="flex items-end gap-3">
-            <div className="space-y-1.5">
-              <Label>Días permitidos hacia atrás</Label>
-              <Input type="number" min={1} max={365} className="w-40" value={days} onChange={(e) => setDays(e.target.value)} />
+    <EditOnly permission="settings.farm.edit">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Registros con fecha pasada</CardTitle>
+          <CardDescription>
+            Para que los indicadores sean confiables, solo un administrador puede registrar o corregir eventos (partos, destetes,
+            pesajes, bajas) con una fecha más antigua que este límite. Los demás usuarios ven un aviso para pedírselo a un administrador.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isLoading ? (
+            <Skeleton className="h-10 w-48" />
+          ) : (
+            <div className="flex items-end gap-3">
+              <div className="space-y-1.5">
+                <Label>Días permitidos hacia atrás</Label>
+                <Input type="number" min={1} max={365} className="w-40" value={days} onChange={(e) => setDays(e.target.value)} />
+              </div>
+              <Button disabled={!valid || save.isPending || value === data?.retroactiveLimitDays} onClick={() => save.mutate()}>
+                Guardar
+              </Button>
             </div>
-            <Button disabled={!valid || save.isPending || value === data?.retroactiveLimitDays} onClick={() => save.mutate()}>
-              Guardar
-            </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </CardContent>
+      </Card>
+    </EditOnly>
   );
 }

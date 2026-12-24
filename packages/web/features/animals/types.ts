@@ -59,6 +59,9 @@ export const ANIMAL_STATUS_LABELS: Record<AnimalStatus, string> = {
   DISCARDED: "Descartado",
 };
 
+/** Vista (y permisos) de cada tipo: los lechones con arete se manejan con las madres. */
+export const animalView = (type: AnimalType) => (type === "BOAR" ? "animals.boars" : "animals.mothers");
+
 export const ANIMAL_TYPES: AnimalType[] = ["MOTHER", "PIGLET", "BOAR"];
 export const ANIMAL_STATUSES: AnimalStatus[] = ["ALIVE", "DEAD", "SOLD", "DISCARDED"];
 

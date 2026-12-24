@@ -22,8 +22,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     label: "Equipo",
     items: [
-      { label: "Usuarios", description: "Quién entra al sistema.", href: "/configuracion/usuarios", icon: UsersRound },
-      { label: "Roles", description: "Qué puede ver y hacer cada puesto.", href: "/configuracion/roles", icon: ShieldCheck },
+      { label: "Personal", description: "Quién entra al sistema.", href: "/configuracion/usuarios", icon: UsersRound },
+      { label: "Puestos", description: "Qué puede ver y hacer cada puesto.", href: "/configuracion/roles", icon: ShieldCheck },
     ],
   },
   {

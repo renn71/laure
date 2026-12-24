@@ -86,17 +86,17 @@ async function main() {
       ],
       users: [
         { email: "admin@farm.local", firstName: "Ana", lastName: "García", role: "FARM_ADMIN", pass: "farm" },
-        { email: "caretaker@farm.local", firstName: "Juan", lastName: "Quispe", role: "CARETAKER", pass: "user" },
+        { email: "caretaker@farm.local", firstName: "Juan", lastName: "Gutiérrez", role: "CARETAKER", pass: "user" },
         { email: "vet@farm.local", firstName: "María", lastName: "Flores", role: "VETERINARIAN", pass: "user" },
-        { email: "security@farm.local", firstName: "Carlos", lastName: "Mamani", role: "SECURITY", pass: "user" },
-        { email: "warehouse@farm.local", firstName: "Pedro", lastName: "Copa", role: "WAREHOUSE", pass: "user" },
+        { email: "security@farm.local", firstName: "Carlos", lastName: "Méndez", role: "SECURITY", pass: "user" },
+        { email: "warehouse@farm.local", firstName: "Pedro", lastName: "Salazar", role: "WAREHOUSE", pass: "user" },
       ],
       plan: "PRO",
     },
     {
       // Granja chica con "Solo lo básico": para probar los interruptores y la venta simple.
       names: ["Granja Doña Rosa"],
-      profile: { name: "Granja Doña Rosa", city: "Warnes", department: "Santa Cruz", ownerName: "Rosa Choque" },
+      profile: { name: "Granja Doña Rosa", city: "Warnes", department: "Santa Cruz", ownerName: "Rosa Jiménez" },
       penPrefix: "DR-",
       barns: [
         { code: "DR-G1", name: "Chiquero madres", envType: "REPRODUCTION", rows: 1, cols: 6 },
@@ -105,7 +105,7 @@ async function main() {
       ],
       warehouses: [{ name: "Depósito", code: "DEP", isDefault: true }],
       cash: [{ name: "Caja", type: "CASH", opening: 3000, isDefault: true }],
-      users: [{ email: "rosa@farm.local", firstName: "Rosa", lastName: "Choque", role: "FARM_ADMIN", pass: "farm" }],
+      users: [{ email: "rosa@farm.local", firstName: "Rosa", lastName: "Jiménez", role: "FARM_ADMIN", pass: "farm" }],
       plan: "BASIC",
     },
     {

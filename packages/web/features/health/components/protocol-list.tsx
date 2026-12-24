@@ -14,7 +14,7 @@ import { TARGET_LABELS, deleteHealthProtocol, describeSchedule, updateHealthProt
 export function ProtocolList({ farmId, protocols, onEdit }: { farmId: string; protocols: HealthProtocol[]; onEdit: (p: HealthProtocol) => void }) {
   const qc = useQueryClient();
   const { canAny } = useAccess();
-  const canManage = canAny(["medicine.manage"]);
+  const canManage = canAny(["medicine.calendar.edit"]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["health-protocols", farmId] });
 
   const toggle = useMutation({
@@ -58,9 +58,9 @@ export function ProtocolList({ farmId, protocols, onEdit }: { farmId: string; pr
                   )}
                   <RowActions
                     actions={[
-                      { label: "Editar", icon: <Pencil />, primary: true, permission: "medicine.manage", onSelect: () => onEdit(p) },
+                      { label: "Editar", icon: <Pencil />, primary: true, permission: "medicine.calendar.edit", onSelect: () => onEdit(p) },
                       {
-                        label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "medicine.manage", onSelect: () => remove.mutate(p.id),
+                        label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "medicine.calendar.delete", onSelect: () => remove.mutate(p.id),
                         confirm: { title: "Eliminar protocolo", description: `Se eliminará "${p.name}". Las tareas ya creadas se conservan.` },
                       },
                     ]}

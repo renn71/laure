@@ -144,10 +144,10 @@ function BagActions({ bag, canMove, className, ...h }: BagHandlers & { bag: Food
       className={className}
       actions={[
         ...(h.onHistory ? [{ label: "Ver consumos", icon: <Eye />, primary: true, onSelect: h.onHistory }] : []),
-        { label: "Registrar consumo", icon: <PackageMinus />, primary: true, hidden: empty, onSelect: h.onConsume },
+        { label: "Registrar consumo", icon: <PackageMinus />, primary: true, permission: "warehouse.food.feed", hidden: empty, onSelect: h.onConsume },
         { label: "Mover a otro almacén", icon: <ArrowLeftRight />, hidden: empty || !canMove, onSelect: h.onMove },
         {
-          label: "Marcar como vacía", icon: <PackageX />, destructive: true, hidden: empty, onSelect: h.onEmpty,
+          label: "Marcar como vacía", icon: <PackageX />, destructive: true, permission: "warehouse.food.edit", hidden: empty, onSelect: h.onEmpty,
           confirm: { title: `¿Marcar la bolsa #${bag.bagNumber} como vacía?`, description: "Dejará de contar como alimento disponible." },
         },
       ]}
@@ -302,7 +302,7 @@ export function FoodPage() {
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const { warehouses } = useWarehouses(farmId);
   const multiWarehouse = warehouses.filter((w) => w.isActive).length > 1;
-  const canMove = canMe(me, "warehouse.manage") && multiWarehouse;
+  const canMove = canMe(me, "warehouse.food.edit") && multiWarehouse;
   const [consumeTarget, setConsumeTarget] = useState<FoodBag | null>(null);
   const [moveTarget, setMoveTarget] = useState<FoodBag | null>(null);
   const qc = useQueryClient();

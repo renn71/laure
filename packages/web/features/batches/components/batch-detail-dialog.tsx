@@ -3,9 +3,7 @@
 import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Activity, ArrowRightLeft, Gauge, Hash, MapPin, Package2, Pill, Scale, ScrollText, Trash2, Utensils, TrendingUp,
-} from "lucide-react";
+import { Activity, ArrowRightLeft, Hash, MapPin, Package2, Pill, Scale, ScrollText, Trash2, Utensils } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -134,6 +132,7 @@ function BasicTab({ batch }: { batch: BatchRow }) {
 }
 
 function WeightsTab({ farmId, batchId }: { farmId: string; batchId: string }) {
+  const { can } = useAccess();
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -170,7 +169,7 @@ function WeightsTab({ farmId, batchId }: { farmId: string; batchId: string }) {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs text-muted-foreground whitespace-nowrap">{formatDate(w.recordedAt)}</span>
-            <Button
+            {can("batches.lots.weigh") && <Button
               size="icon"
               variant="ghost"
               className="h-6 w-6 text-muted-foreground hover:text-destructive"
@@ -178,7 +177,7 @@ function WeightsTab({ farmId, batchId }: { farmId: string; batchId: string }) {
               disabled={del.isPending}
             >
               <Trash2 className="size-3" />
-            </Button>
+            </Button>}
           </div>
         </div>
       ))}
@@ -450,8 +449,10 @@ function PerformanceTab({ farmId, batchId }: { farmId: string; batchId: string }
     { label: "Conversión alimenticia", value: fmt(data.feedConversion), hint: "kg alimento / kg ganado" },
     { label: "Alimento consumido", value: fmt(data.feedKg, " kg", 0) },
     { label: "Kg producidos", value: fmt(data.kgProduced, " kg", 0) },
-    { label: "Costo acumulado", value: `Bs ${fmt(data.totalCostBob)}` },
-    { label: "Costo por kg producido", value: data.costPerKgProducedBob == null ? "—" : `Bs ${fmt(data.costPerKgProducedBob)}` },
+    ...(data.totalCostBob == null ? [] : [
+      { label: "Costo acumulado", value: `Bs ${fmt(data.totalCostBob)}` },
+      { label: "Costo por kg producido", value: data.costPerKgProducedBob == null ? "—" : `Bs ${fmt(data.costPerKgProducedBob)}` },
+    ]),
   ];
   return (
     <div className="space-y-3">
@@ -464,10 +465,10 @@ function PerformanceTab({ farmId, batchId }: { farmId: string; batchId: string }
           </div>
         ))}
       </div>
-      {(data.kgProduced == null || data.costIncomplete) && (
+      {(data.kgProduced == null || (data.costIncomplete && data.totalCostBob != null)) && (
         <p className="text-xs text-muted-foreground">
           {data.kgProduced == null ? "Registra el peso de entrada y pesajes para calcular ganancia y conversión. " : ""}
-          {data.costIncomplete ? "Faltan costos de alimento o medicamentos sin precio; el costo puede estar subestimado." : ""}
+          {data.costIncomplete && data.totalCostBob != null ? "Faltan costos de alimento o medicamentos sin precio; el costo puede estar subestimado." : ""}
         </p>
       )}
     </div>
@@ -485,9 +486,10 @@ export function BatchDetailDialog({
   farmId: string;
   onClose: () => void;
 }) {
+  const { can, canAny } = useAccess();
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col gap-0 p-0">
+      <DialogContent className="max-w-4xl sm:max-w-4xl w-full max-h-[85vh] flex flex-col gap-0 p-0">
         <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <span className="font-mono text-lg">{batch.code}</span>
@@ -502,31 +504,37 @@ export function BatchDetailDialog({
         </DialogHeader>
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <Tabs defaultValue="activity">
-            <TabsList className="w-full mb-4 flex-wrap h-auto gap-1">
-              <TabsTrigger value="activity" className="flex items-center gap-1.5 text-xs">
-                <Activity className="size-3" />Actividad
+            <TabsList className="mb-4">
+              <TabsTrigger value="activity">
+                Actividad
               </TabsTrigger>
-              <TabsTrigger value="basic" className="flex items-center gap-1.5 text-xs">
-                <Hash className="size-3" />Datos
+              <TabsTrigger value="basic">
+                Datos
               </TabsTrigger>
-              <TabsTrigger value="weights" className="flex items-center gap-1.5 text-xs">
-                <Scale className="size-3" />Pesos
+              <TabsTrigger value="weights">
+                Pesos
               </TabsTrigger>
-              <TabsTrigger value="food" className="flex items-center gap-1.5 text-xs">
-                <Utensils className="size-3" />Alimento
+              {canAny(["warehouse.food.view", "warehouse.food.feed"]) && (
+                <TabsTrigger value="food">
+                  Alimento
+                </TabsTrigger>
+              )}
+              {can("observations.notes.view") && (
+                <TabsTrigger value="observations">
+                  Observaciones
+                </TabsTrigger>
+              )}
+              <TabsTrigger value="derived">
+                Transferencias
               </TabsTrigger>
-              <TabsTrigger value="observations" className="flex items-center gap-1.5 text-xs">
-                <ScrollText className="size-3" />Observaciones
+              <TabsTrigger value="performance">
+                Rendimiento
               </TabsTrigger>
-              <TabsTrigger value="derived" className="flex items-center gap-1.5 text-xs">
-                <ArrowRightLeft className="size-3" />Transferencias
-              </TabsTrigger>
-              <TabsTrigger value="performance" className="flex items-center gap-1.5 text-xs">
-                <Gauge className="size-3" />Rendimiento
-              </TabsTrigger>
-              <TabsTrigger value="economics" className="flex items-center gap-1.5 text-xs">
-                <TrendingUp className="size-3" />Economía
-              </TabsTrigger>
+              {can("batches.lots.costs") && (
+                <TabsTrigger value="economics">
+                  Economía
+                </TabsTrigger>
+              )}
             </TabsList>
 
             <TabsContent value="activity">

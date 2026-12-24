@@ -58,6 +58,7 @@ export default function TasksScreen() {
 
   const canComplete = canPerform(role, 'complete_task');
   const canManage = canPerform(role, 'manage_tasks');
+  const canEdit = canPerform(role, 'edit_tasks');
 
   const groups = useMemo(() => {
     const rows = list.data ?? [];
@@ -163,7 +164,7 @@ export default function TasksScreen() {
                     task={t}
                     busy={busyId === t.id}
                     onComplete={canComplete ? onComplete : undefined}
-                    onStart={canManage ? onStart : undefined}
+                    onStart={canEdit ? onStart : undefined}
                   />
                 </View>
               ))}

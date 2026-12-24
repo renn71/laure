@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AccessLink } from "@/components/access-link";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronRight, Eye, EyeOff, MousePointerClick, Search, Settings2, X } from "lucide-react";
@@ -238,9 +239,9 @@ export function SiteMapExplorer({
     }
     if (item.kind === "WAREHOUSE") {
       return (
-        <Link href="/almacen/existencias" className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground">
+        <AccessLink href="/almacen/existencias" className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground">
           Ver existencias <ChevronRight className="size-3.5" />
-        </Link>
+        </AccessLink>
       );
     }
     if (item.kind === "ENVIRONMENT") {
@@ -402,10 +403,10 @@ export function SiteMapExplorer({
               </ul>
             )}
             {loose > 0 && (
-              <Link href="/lotes" className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent">
+              <AccessLink href="/lotes" className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent">
                 <span className="flex-1">{loose} {loose === 1 ? "lote" : "lotes"} sin jaula: no {loose === 1 ? "aparece" : "aparecen"} en el mapa</span>
                 <ChevronRight className="size-3.5" />
-              </Link>
+              </AccessLink>
             )}
           </section>
         )}

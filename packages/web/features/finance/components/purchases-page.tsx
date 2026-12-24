@@ -8,7 +8,7 @@ import { useWarehouses } from "@/features/warehouses/hooks/use-warehouses";
 import { WarehouseSelect } from "@/features/warehouses/components/warehouse-select";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Download, PackageCheck, Plus, Trash2, Wallet } from "lucide-react";
+import { Ban, Download, PackageCheck, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,7 @@ import { SimpleEmpty, LoadingTable } from "@/components/ui/panel-states";
 
 import { useAuth } from "@/hooks/use-auth";
 import { listInventory } from "@/features/inventory/lib/api";
+import { EditPurchaseDialog } from "./edit-purchase-dialog";
 import { ReceiveOrderDialog } from "./receive-order-dialog";
 import {
   cancelPurchase, createPurchase, downloadCsv, listCashAccounts, listPurchases, listSuppliers, payPurchase,
@@ -74,6 +75,7 @@ export function PurchasesPage() {
   const [isOrder, setIsOrder] = useState(false);
   const { isOn } = useAccess();
   const [receiveTarget, setReceiveTarget] = useState<Purchase | null>(null);
+  const [editTarget, setEditTarget] = useState<Purchase | null>(null);
   const [payTarget, setPayTarget] = useState<Purchase | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState<PaymentMethod>("TRANSFER");
@@ -246,7 +248,7 @@ export function PurchasesPage() {
             <Download className="size-3.5" />
             CSV
           </Button>
-          <Can permission={"finance.manage"}><Button onClick={() => setOpen(true)}>
+          <Can permission="finance.purchases.create"><Button onClick={() => setOpen(true)}>
             <Plus className="size-3.5" />
             Nueva compra
           </Button></Can></>}
@@ -311,13 +313,14 @@ export function PurchasesPage() {
                     <RowActions
                       actions={[
                         p.status === "DRAFT"
-                          ? { label: "Recibir", icon: <PackageCheck />, primary: true, permission: "finance.manage", onSelect: () => setReceiveTarget(p) }
+                          ? { label: "Recibir", icon: <PackageCheck />, primary: true, permission: "finance.purchases.edit", onSelect: () => setReceiveTarget(p) }
                           : {
-                              label: "Pagar", icon: <Wallet />, primary: true, permission: "finance.manage", hidden: p.status !== "RECEIVED" || saldo <= 0.01,
+                              label: "Pagar", icon: <Wallet />, primary: true, permission: "finance.purchases.edit", hidden: p.status !== "RECEIVED" || saldo <= 0.01,
                               onSelect: () => { setPayTarget(p); setPayAmount(String(saldo.toFixed(2))); },
                             },
+                        { label: "Editar documento", icon: <Pencil />, permission: "finance.purchases.edit", hidden: p.status === "CANCELLED", onSelect: () => setEditTarget(p) },
                         {
-                          label: "Anular", icon: <Ban />, destructive: true, permission: "finance.manage", hidden: p.status === "CANCELLED",
+                          label: "Anular", icon: <Ban />, destructive: true, permission: "finance.purchases.delete", hidden: p.status === "CANCELLED",
                           onSelect: () => cancelMutation.mutate(p.id),
                           confirm: { title: "¿Anular esta compra?", description: `${p.supplier.name} · ${bob(p.totalBob)}.${p.status === "RECEIVED" ? " Se descuenta del stock lo que ingresó con ella." : ""}` },
                         },
@@ -342,6 +345,8 @@ export function PurchasesPage() {
           onReceived={invalidate}
         />
       )}
+
+      {editTarget && <EditPurchaseDialog farmId={farmId} purchase={editTarget} onClose={() => setEditTarget(null)} onSaved={invalidate} />}
 
       {/* Alta de compra */}
       <Dialog open={open} onOpenChange={setOpen}>
@@ -437,7 +442,7 @@ export function PurchasesPage() {
                     <SelectTrigger><SelectValue placeholder="Predeterminada" /></SelectTrigger>
                     <SelectContent>
                       {accounts.filter((a) => a.isActive).map((a) => (
-                        <SelectItem key={a.id} value={a.id}>{a.name} · {bob(a.balanceBob)}</SelectItem>
+                        <SelectItem key={a.id} value={a.id}>{a.name}{a.balanceBob == null ? "" : ` · ${bob(a.balanceBob)}`}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

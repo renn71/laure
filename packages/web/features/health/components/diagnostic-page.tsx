@@ -100,7 +100,7 @@ function Result({ farmId, problem, answers, result }: { farmId: string; problem:
 
       <Callout tone="warning" icon={<CircleAlert />}>Es una orientación, no un diagnóstico. Consulta a tu veterinario antes de tratar.</Callout>
 
-      <Can permission="tasks.manage">
+      <Can permission="tasks.list.create">
         <Button className="self-start" disabled={task.isPending || task.isSuccess} onClick={() => task.mutate()}>
           <ClipboardPlus className="size-3.5" /> {task.isSuccess ? "Tarea creada" : "Crear tarea con estos pasos"}
         </Button>

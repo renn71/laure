@@ -74,8 +74,8 @@ function CustomerCard({ customer, onEdit, onDelete }: { customer: Customer; onEd
           <RowActions
             className="-mr-1.5 -mt-1.5"
             actions={[
-              { label: "Editar", icon: <Pencil />, primary: true, permission: "sales.edit", onSelect: onEdit },
-              { label: "Desactivar", icon: <Ban />, destructive: true, permission: "sales.edit", onSelect: onDelete },
+              { label: "Editar", icon: <Pencil />, primary: true, permission: "sales.customers.edit", onSelect: onEdit },
+              { label: "Desactivar", icon: <Ban />, destructive: true, permission: "sales.customers.delete", onSelect: onDelete },
             ]}
           />
         </div>
@@ -215,8 +215,8 @@ export function CustomersPage() {
       cell: ({ row }) => (
         <RowActions
           actions={[
-            { label: "Editar", icon: <Pencil />, primary: true, permission: "sales.edit", onSelect: () => { setEdit(row.original); setOpen(true); } },
-            { label: "Desactivar", icon: <Ban />, destructive: true, permission: "sales.edit", onSelect: () => setDeleteTarget(row.original) },
+            { label: "Editar", icon: <Pencil />, primary: true, permission: "sales.customers.edit", onSelect: () => { setEdit(row.original); setOpen(true); } },
+            { label: "Desactivar", icon: <Ban />, destructive: true, permission: "sales.customers.delete", onSelect: () => setDeleteTarget(row.original) },
           ]}
         />
       ),
@@ -246,7 +246,7 @@ export function CustomersPage() {
       <PageHeader
         title="Clientes"
         description={<>{customers.length} compradores y mataderos registrados</>}
-        actions={<Can permission={"sales.create"}><Button onClick={() => { setEdit(null); setOpen(true); }}>
+        actions={<Can permission="sales.customers.create"><Button onClick={() => { setEdit(null); setOpen(true); }}>
           <Plus className="size-3.5" /> Nuevo cliente
         </Button></Can>}
       />
@@ -271,7 +271,7 @@ export function CustomersPage() {
           description="Registra el primer comprador o matadero para empezar a generar pedidos."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={<Button onClick={() => { setEdit(null); setOpen(true); }}><Plus className="size-3.5" /> Nuevo cliente</Button>}
+          action={<Can permission="sales.customers.create"><Button onClick={() => { setEdit(null); setOpen(true); }}><Plus className="size-3.5" /> Nuevo cliente</Button></Can>}
         />
       ) : viewMode === "table" ? (
         <Table>

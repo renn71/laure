@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, ListChecks, Plus } from "lucide-react";
+import { CalendarClock, Plus } from "lucide-react";
 
 import { Can } from "@/components/can";
 import { Page, PageHeader } from "@/components/ds";
@@ -30,7 +30,7 @@ export function HealthCalendarPage() {
   });
 
   const add = (
-    <Can permission="medicine.manage">
+    <Can permission="medicine.calendar.create">
       <Button onClick={() => setEditing("new")}><Plus className="size-3.5" /> Nuevo protocolo</Button>
     </Can>
   );
@@ -40,11 +40,10 @@ export function HealthCalendarPage() {
       <PageHeader title="Calendario sanitario" description="Vacunas y desparasitaciones: qué toca aplicar y cuándo." actions={add} />
       <PageTabs
         tabs={[
-          { value: "calendario", label: "Calendario", icon: CalendarClock, count: items.filter((i) => i.day < today).length, tone: "danger", content: <HealthAgenda farmId={farmId} /> },
+          { value: "calendario", label: "Calendario", count: items.filter((i) => i.day < today).length, tone: "danger", content: <HealthAgenda farmId={farmId} /> },
           {
             value: "protocolos",
             label: "Protocolos",
-            icon: ListChecks,
             count: data.length,
             content: isLoading ? (
               <Skeleton className="h-60 w-full" />

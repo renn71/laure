@@ -80,3 +80,6 @@ export const INVENTORY_CATEGORY_STYLES: Record<InventoryCategory, string> = {
   TOOL: "bg-muted text-muted-foreground border-border",
   OTHER: "bg-muted text-muted-foreground border-border",
 };
+
+/** Basta uno para "Registrar movimiento"; las entradas y los ajustes piden el primero. */
+export const MOVEMENT_PERMISSIONS = ["warehouse.movements.create", "medicine.treatments.create", "warehouse.food.feed"];

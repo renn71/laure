@@ -19,7 +19,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createAnimal, listPens } from "../lib/api";
-import { ANIMAL_TYPE_LABELS, ANIMAL_TYPES } from "../types";
+import { useAccess } from "@/features/access/hooks/use-access";
+import { ANIMAL_TYPE_LABELS, ANIMAL_TYPES, animalView } from "../types";
 import type { AnimalType } from "../types";
 
 type Props = { farmId: string; onCreated: () => void };
@@ -29,7 +30,10 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
   const [open, setOpen] = useState(false);
 
   const [earTag, setEarTag] = useState("");
-  const [type, setType] = useState<AnimalType>("PIGLET");
+  const { can } = useAccess();
+  const types = ANIMAL_TYPES.filter((t) => can(`${animalView(t)}.create`));
+  const [pickedType, setType] = useState<AnimalType>("PIGLET");
+  const type = types.includes(pickedType) ? pickedType : (types[0] ?? pickedType);
   const [penId, setPenId] = useState<string>("");
   const [breed, setBreed] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -109,7 +113,7 @@ export function CreateAnimalDialog({ farmId, onCreated }: Props) {
               <Select value={type} onValueChange={(v) => setType(v as AnimalType)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {ANIMAL_TYPES.map((t) => (
+                  {types.map((t) => (
                     <SelectItem key={t} value={t}>{ANIMAL_TYPE_LABELS[t]}</SelectItem>
                   ))}
                 </SelectContent>

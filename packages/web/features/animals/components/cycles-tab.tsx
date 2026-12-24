@@ -20,6 +20,7 @@ import {
   type CycleStatus,
   type ServiceType,
 } from "../lib/cycles-api";
+import { useAccess } from "@/features/access/hooks/use-access";
 import { listAnimals } from "../lib/api";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -82,6 +83,7 @@ function ActiveCyclePanel({
   const [showLoss, setShowLoss] = useState(false);
   const [lossType, setLossType] = useState<ReproLossType | "">("");
   const [showFoster, setShowFoster] = useState(false);
+  const canCycle = useAccess().can("animals.mothers.cycles");
   const [nurseId, setNurseId] = useState("");
   const [fosterCount, setFosterCount] = useState("");
   const { data: lactatingMothers = [] } = useQuery({
@@ -173,14 +175,14 @@ function ActiveCyclePanel({
           <span className="font-semibold text-sm">Ciclo #{cycle.cycleNumber}</span>
           <CycleStatusBadge status={cycle.status} />
         </div>
-        {nextAction && (
+        {nextAction && canCycle && (
           <Button size="sm" variant="outline" onClick={() => setShowForm((v) => !v)}>
             {showForm ? "Cancelar" : nextAction}
           </Button>
         )}
       </div>
 
-      {cycle.status === "LACTATING" && (
+      {cycle.status === "LACTATING" && canCycle && (
         <div className="space-y-2">
           <Button size="sm" variant="outline" onClick={() => setShowFoster((v) => !v)}>
             {showFoster ? "Cancelar traspaso" : "Pasar lechones a una nodriza"}
@@ -327,6 +329,7 @@ function ActiveCyclePanel({
 // ── Historical cycle row ───────────────────────────────────────────────────────
 
 function HistoryCycleRow({ cycle, farmId, animalId }: { cycle: ReproductiveCycle; farmId: string; animalId: string }) {
+  const { can } = useAccess();
   const [open, setOpen] = useState(false);
 
   return (
@@ -378,7 +381,7 @@ function HistoryCycleRow({ cycle, farmId, animalId }: { cycle: ReproductiveCycle
             (new Date(cycle.weaningDate).getTime() - new Date(cycle.actualFarrowDate).getTime()) / 86_400_000 < 21 && (
               <InfoRow label="Destete" value={<Badge variant="outline">Temprano (&lt; 21 días)</Badge>} />
             )}
-          {cycle.status === "WEANED" && open && <CycleCostRows farmId={farmId} animalId={animalId} cycleId={cycle.id} />}
+          {cycle.status === "WEANED" && open && can("animals.mothers.costs") && <CycleCostRows farmId={farmId} animalId={animalId} cycleId={cycle.id} />}
         </div>
       )}
     </div>
@@ -404,6 +407,7 @@ function CycleCostRows({ farmId, animalId, cycleId }: { farmId: string; animalId
 // ── Main tab component ────────────────────────────────────────────────────────
 
 export function CyclesTab({ farmId, animalId }: { farmId: string; animalId: string }) {
+  const { can } = useAccess();
   const qc = useQueryClient();
 
   const { data: cycles, isLoading: loadingAll } = useQuery({
@@ -466,14 +470,14 @@ export function CyclesTab({ farmId, animalId }: { farmId: string; animalId: stri
       ) : (
         <div className="border-dashed border-2 rounded-md p-4 text-center space-y-1.5">
           <p className="text-sm text-muted-foreground">Sin ciclo activo</p>
-          <Button
+          {can("animals.mothers.cycles") && <Button
             size="sm"
             onClick={() => create.mutate()}
             disabled={create.isPending}
           >
             <Plus className="size-3.5 mr-1.5" />
             Iniciar nuevo ciclo
-          </Button>
+          </Button>}
           {create.isError && (
             <p className="text-xs text-destructive">{(create.error as Error).message}</p>
           )}

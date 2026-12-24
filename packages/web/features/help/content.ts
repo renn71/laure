@@ -439,16 +439,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     related: ["usuarios", "infraestructura"],
   },
   {
-    key: "usuarios", title: "Usuarios y roles", group: "config", icon: UsersRound, url: "/configuracion/usuarios",
+    key: "usuarios", title: "Personal y puestos", group: "config", icon: UsersRound, url: "/configuracion/usuarios",
     alsoFor: ["/configuracion/roles", "/users"],
     summary: "Quién entra al sistema y qué puede hacer.",
-    about: "Cada persona entra con su propio correo. El rol decide qué ve: el cuidador no ve el dinero, por ejemplo.",
+    about: "Cada persona entra con su propio correo. El puesto decide qué pantallas ve y qué puede hacer en cada una: el cuidador no ve el dinero, por ejemplo.",
     tasks: [
-      { title: "Agregar a alguien", steps: ["Abre Configuración → “Usuarios” y toca “Nuevo”.", "Pon su nombre, correo y una contraseña.", "Elige su rol."] },
+      { title: "Agregar a alguien", steps: ["Abre Configuración → “Personal” y toca “Nuevo”.", "Pon su nombre, correo y una contraseña.", "Elige su puesto."] },
       { title: "Si alguien ya no trabaja en la granja", steps: ["Búscalo en la lista.", "Toca “Dar de baja”. Ya no podrá entrar, pero lo que registró se conserva."] },
-      { title: "Crear un rol propio", steps: ["Abre “Roles” y toca “Nuevo rol”.", "Marca lo que puede ver y hacer."] },
+      { title: "Decidir qué puede ver y hacer un puesto", steps: ["Abre Configuración → “Puestos y permisos” y elige el puesto.", "En cada pantalla marca Ver, Crear, Editar o Eliminar. Abajo salen permisos propios, como “Pesar” o “Ver costos”.", "Con “Nada”, “Solo ver” y “Todo” cambias una sección completa de una vez.", "Toca “Guardar”. A quienes tienen ese puesto les cambia el menú solo."] },
+      { title: "Crear un puesto nuevo", steps: ["Toca “Nuevo puesto”, elige un ejemplo o usa “Duplicar” para partir de uno que ya tienes.", "Ponle nombre, marca sus permisos y guarda.", "Asígnalo en “Personal” → “Cambiar puesto”."] },
     ],
-    notes: ["No compartan una misma cuenta: así se sabe quién hizo cada cosa.", "Nadie puede cambiar su propio acceso. Lo tiene que hacer otro administrador."],
+    notes: ["No compartan una misma cuenta: así se sabe quién hizo cada cosa.", "Nadie puede cambiar su propio acceso. Lo tiene que hacer otro administrador.", "Nadie puede dar un permiso que no tiene."],
     related: ["configuracion", "cuenta"],
   },
   {

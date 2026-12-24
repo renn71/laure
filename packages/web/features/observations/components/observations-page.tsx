@@ -39,8 +39,8 @@ export function ObservationsPage() {
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const isAdmin = canMe(me, "observations.delete");
-  const canCreate = canMe(me, "observations.create");
+  const isAdmin = canMe(me, "observations.notes.delete");
+  const canCreate = canMe(me, "observations.notes.create");
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });

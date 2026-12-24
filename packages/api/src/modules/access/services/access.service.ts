@@ -12,7 +12,7 @@ import {
   syncLegacyRole,
   type FarmAccess,
 } from "../../../core/access.js";
-import { effectiveModules, isKnownPermission, MODULES, normalizeModules } from "../../../core/modules.js";
+import { effectiveModules, expandPermissions, legacyPermissions, MODULES, normalizeModules } from "../../../core/modules.js";
 import { ROLE_TEMPLATES } from "../../../core/role-templates.js";
 
 /** Quien ejecuta el cambio: `null` = superadmin de plataforma (sin límites); si no, su acceso en la granja. */
@@ -36,6 +36,7 @@ export function catalogDto(moduleKeys?: string[]) {
       core: !!m.core,
       defaultEnabled: m.defaultEnabled,
       dependsOn: m.dependsOn ?? [],
+      views: m.views,
       permissions: m.permissions,
     })),
     templates: ROLE_TEMPLATES.map((t) => ({
@@ -43,7 +44,7 @@ export function catalogDto(moduleKeys?: string[]) {
       name: t.name,
       description: t.description,
       isAdmin: t.isAdmin,
-      permissions: t.permissions,
+      permissions: expandPermissions(t.permissions),
     })),
   };
 }
@@ -69,7 +70,7 @@ export async function setFarmModules(farmId: string, modules: string[]): Promise
 // ── Roles ─────────────────────────────────────────────────────────────────────
 
 function cleanPermissions(list: string[]): string[] {
-  return [...new Set(list)].filter(isKnownPermission).sort();
+  return expandPermissions(list);
 }
 
 function roleDto(r: {
@@ -85,7 +86,7 @@ function roleDto(r: {
     id: r.id,
     name: r.name,
     description: r.description,
-    permissions: Array.isArray(r.permissions) ? (r.permissions as string[]) : [],
+    permissions: expandPermissions(r.permissions),
     isAdmin: r.isAdmin,
     isSystem: r.isSystem,
     members: r._count?.members ?? 0,
@@ -146,7 +147,7 @@ export async function updateRole(
   const role = await prisma.role.findFirst({ where: { id: roleId, farmId } });
   if (!role) throw new AppError(404, "Rol no encontrado", "ROLE_NOT_FOUND");
 
-  const permissions = data.permissions ? cleanPermissions(data.permissions) : (role.permissions as string[]);
+  const permissions = data.permissions ? cleanPermissions(data.permissions) : expandPermissions(role.permissions);
   const isAdmin = data.isAdmin ?? role.isAdmin;
   assertCanGrant(actor, { isAdmin, permissions });
   if (role.isAdmin && actor && !actor.isAdmin) throw new AppError(403, "Solo un administrador puede editar este rol", "CANNOT_GRANT");
@@ -177,7 +178,7 @@ export async function updateRole(
 export async function deleteRole(farmId: string, roleId: string, actor: Actor) {
   const role = await prisma.role.findFirst({ where: { id: roleId, farmId }, include: { _count: { select: { members: true } } } });
   if (!role) throw new AppError(404, "Rol no encontrado", "ROLE_NOT_FOUND");
-  if (actor && !actor.isAdmin && (role.isAdmin || !(role.permissions as string[]).every((k) => actor.permissions.includes(k)))) {
+  if (actor && !actor.isAdmin && (role.isAdmin || !expandPermissions(role.permissions).every((k) => actor.permissions.includes(k)))) {
     throw new AppError(403, "No puedes eliminar un rol con más permisos que los tuyos", "CANNOT_GRANT");
   }
   if (role.isSystem) throw new AppError(409, "Los roles base no se pueden eliminar; puedes editarlos", "ROLE_IS_SYSTEM");
@@ -194,7 +195,7 @@ async function resolveRoles(farmId: string, actor: Actor, roleIds: string[]) {
   if (unique.length === 0) throw new AppError(400, "Asigna al menos un rol", "ROLE_REQUIRED");
   const roles = await prisma.role.findMany({ where: { farmId, id: { in: unique } } });
   if (roles.length !== unique.length) throw new AppError(400, "Algún rol no existe en esta granja", "ROLE_NOT_FOUND");
-  for (const r of roles) assertCanGrant(actor, { isAdmin: r.isAdmin, permissions: (r.permissions as string[]) ?? [] });
+  for (const r of roles) assertCanGrant(actor, { isAdmin: r.isAdmin, permissions: expandPermissions(r.permissions) });
   return roles;
 }
 
@@ -306,7 +307,7 @@ export async function accessForSession(userId: string, farmId: string | null) {
     isAdmin: a.isAdmin,
     modules: a.modules,
     features: a.features,
-    permissions: a.permissions,
+    permissions: [...a.permissions, ...legacyPermissions(a.permissions)],
     roles: a.roles,
     subscriptionStatus: a.subscriptionStatus,
     readOnly: a.subscriptionBlocked,

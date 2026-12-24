@@ -63,7 +63,11 @@ export default function WarehouseScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
-  const canOperate = canPerform(useActiveRole(), 'operate_warehouse');
+  const role = useActiveRole();
+  const canOperate = canPerform(role, 'operate_warehouse');
+  const seeTransfers = canPerform(role, 'view_transfers');
+  const seeFood = canPerform(role, 'view_food') && isFeatureOn('feedBags');
+  const canReceive = canPerform(role, 'receive_transfers');
   const [picked, setPicked] = useState<Item | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
@@ -75,14 +79,14 @@ export default function WarehouseScreen() {
     try {
       const [i, b] = await Promise.all([
         apiGet<Item[]>(token, `/farms/${farmId}/inventory`),
-        isFeatureOn('feedBags') ? apiGet<BagProjection[]>(token, `/farms/${farmId}/food/projection`) : Promise.resolve([]),
+        seeFood ? apiGet<BagProjection[]>(token, `/farms/${farmId}/food/projection`) : Promise.resolve([]),
       ]);
       setItems(i);
       setBags(b);
-      if (canOperate) {
+      if (canOperate || seeTransfers) {
         const [w, t] = await Promise.all([
           apiGet<Warehouse[] | { warehouses: Warehouse[] }>(token, `/farms/${farmId}/warehouses`),
-          apiGet<Transfer[]>(token, `/farms/${farmId}/warehouses/transfers?status=IN_TRANSIT`),
+          seeTransfers ? apiGet<Transfer[]>(token, `/farms/${farmId}/warehouses/transfers?status=IN_TRANSIT`) : [],
         ]);
         setWarehouses((Array.isArray(w) ? w : w.warehouses).filter((x) => x.isActive !== false));
         setTransfers(t);
@@ -92,7 +96,7 @@ export default function WarehouseScreen() {
     } finally {
       setRefreshing(false);
     }
-  }, [token, farmId, canOperate]);
+  }, [token, farmId, canOperate, seeTransfers, seeFood]);
 
   async function receive(id: string) {
     if (!token || !farmId) return;
@@ -130,7 +134,7 @@ export default function WarehouseScreen() {
       }}
       header={<ScreenHeader title="Almacén" back right={<SyncIndicator compact />} />}>
       <View style={{ gap: Spacing.four }}>
-        {isFeatureOn('feedBags') ? (
+        {seeFood ? (
           <SegmentedControl
             value={tab}
             onChange={setTab}
@@ -154,7 +158,7 @@ export default function WarehouseScreen() {
                     first={idx === 0}
                     title={`${t.fromWarehouse.name} → ${t.toWarehouse.name}`}
                     subtitle={t.lines.map((l) => `${l.item.name}: ${fmt(l.quantity)} ${l.item.unit}`).join(' · ')}
-                    right={<Button size="sm" variant="outline" label="Recibir" loading={receiving === t.id} onPress={() => void receive(t.id)} />}
+                    right={canReceive ? <Button size="sm" variant="outline" label="Recibir" loading={receiving === t.id} onPress={() => void receive(t.id)} /> : undefined}
                   />
                 ))}
               </Section>

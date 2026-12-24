@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
-import Link from "next/link";
+import { AccessLink } from "@/components/access-link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ function ExecutionBlock({ ex }: { ex: SaleExecutionDetail }) {
         </p>
       ) : (
         <p className="text-muted-foreground">
-          Aún sin liquidar — <Link className="underline" href="/ventas/liquidaciones">registrar liquidación</Link>
+          Aún sin liquidar <AccessLink className="underline" href="/ventas/liquidaciones">registrar liquidación</AccessLink>
         </p>
       )}
       {ex.installments.length > 0 && (

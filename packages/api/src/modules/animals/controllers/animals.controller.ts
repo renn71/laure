@@ -1,6 +1,8 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { assertTenant, assertAdmin } from "../../../core/route-authz.js";
 import { createAnimalSchema, patchAnimalSchema, statusTransitionSchema, moveAnimalSchema, sellAnimalSchema, importAnimalsSchema } from "../schemas/animals.schema.js";
+import { getFarmAccess } from "../../../core/access.js";
+import { animalListScope } from "../../../core/animal-access.js";
 import * as animalsService from "../services/animals.service.js";
 import { importAnimals } from "../services/import.service.js";
 
@@ -8,7 +10,8 @@ export async function listAnimalsHandler(request: FastifyRequest, reply: Fastify
   const { farmId } = request.params as { farmId: string };
   if (!(await assertTenant(reply, request.claims!, farmId))) return;
   const query = request.query as { type?: string; status?: string; penId?: string; search?: string };
-  return animalsService.listAnimals(farmId, query);
+  const access = await getFarmAccess(request.claims!.sub, farmId);
+  return animalsService.listAnimals(farmId, query, animalListScope(access?.permissions ?? []));
 }
 
 export async function createAnimalHandler(request: FastifyRequest, reply: FastifyReply) {

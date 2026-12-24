@@ -49,7 +49,7 @@ export default function PerfilPage() {
               <p className="font-medium">{user.email}</p>
             </div>
             <div>
-              <p className="text-muted-foreground mb-1">{roles.length > 1 ? "Roles" : "Rol"}</p>
+              <p className="text-muted-foreground mb-1">{roles.length > 1 ? "Puestos" : "Puesto"}</p>
               <div className="flex flex-wrap gap-1">
                 {roles.length ? roles.map((r) => <Badge key={r.id} variant="secondary">{r.name}</Badge>) : <span className="font-medium">—</span>}
               </div>

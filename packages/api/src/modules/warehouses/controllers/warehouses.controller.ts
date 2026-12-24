@@ -20,7 +20,6 @@ import { getValuation } from "../services/valuation.service.js";
 import { inventoryContext } from "../services/access.service.js";
 import { getInventorySettingsWithLocks, updateInventorySettingsAsTenant } from "../services/settings.service.js";
 
-const MANAGE = ["warehouse.manage"];
 type Params = { farmId: string; id: string; itemId: string };
 
 function parse<S extends ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
@@ -34,10 +33,8 @@ async function tenant(request: FastifyRequest, reply: FastifyReply) {
   const p = request.params as Params;
   return (await assertTenant(reply, request.claims!, p.farmId)) ? p : null;
 }
-async function manager(request: FastifyRequest, reply: FastifyReply) {
-  const p = request.params as Params;
-  return (await assertCan(reply, request.claims!, p.farmId, MANAGE)) ? p : null;
-}
+/** Escrituras: el permiso de cada vista (transferencias, conteos, almacenes) lo exige el hook global. */
+const manager = tenant;
 
 // ── Almacenes ─────────────────────────────────────────────────────────────────
 
@@ -94,7 +91,7 @@ export async function getSettingsHandler(request: FastifyRequest, reply: Fastify
 
 export async function updateSettingsHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = request.params as Params;
-  if (!(await assertCan(reply, request.claims!, p.farmId, ["settings.farm"]))) return;
+  if (!(await assertCan(reply, request.claims!, p.farmId, ["settings.farm.edit"]))) return;
   const body = parse(tenantSettingsSchema, request.body);
   return updateInventorySettingsAsTenant(p.farmId, body);
 }
@@ -120,7 +117,7 @@ export async function exportMovementsHandler(request: FastifyRequest, reply: Fas
 
 export async function valuationHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = request.params as Params;
-  if (!(await assertCan(reply, request.claims!, p.farmId, ["warehouse.manage", "finance.view", "reports.view"]))) return;
+  if (!(await assertCan(reply, request.claims!, p.farmId, ["warehouse.stock.costs"]))) return;
   const { warehouseId } = request.query as { warehouseId?: string };
   return getValuation(p.farmId, warehouseId || undefined);
 }

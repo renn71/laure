@@ -48,7 +48,7 @@ services:
       - uploads:/app/uploads
       - mobile_releases:/app/releases
     ports:
-      # Solo accesible desde la VM: lo publica cloudflared (dehesa-api.lezzz.lol, la usa la app del celular).
+      # Solo accesible desde la VM: lo publica cloudflared (desa-api.lezzz.lol, la usa la app del celular).
       - "127.0.0.1:3106:3020"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3020/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -68,7 +68,7 @@ services:
       # La web reenvía a la API por la red interna; el navegador solo habla con la web.
       API_INTERNAL_URL: http://api:3020
     ports:
-      # Lo publica cloudflared (dehesa.lezzz.lol).
+      # Lo publica cloudflared (desa.lezzz.lol).
       - "127.0.0.1:3105:3021"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3021/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]

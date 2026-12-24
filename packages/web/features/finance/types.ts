@@ -116,6 +116,7 @@ export type Purchase = {
   status: PurchaseStatus;
   documentNumber: string | null;
   invoiceNumber: string | null;
+  invoiceAuthCode: string | null;
   purchasedAt: string;
   terms: PaymentTerms;
   creditDays: number;
@@ -148,6 +149,10 @@ export type Expense = {
   paidAt: string | null;
   paymentMethod: PaymentMethod | null;
   documentRef: string | null;
+  invoiceNumber: string | null;
+  invoiceAuthCode: string | null;
+  invoiceNit: string | null;
+  invoiceName: string | null;
   notes: string | null;
   supplier: { id: string; name: string } | null;
   cashAccount: { id: string; name: string } | null;
@@ -162,7 +167,8 @@ export type CashAccount = {
   bankName: string | null;
   accountNumber: string | null;
   openingBalanceBob: number;
-  balanceBob: number;
+  /** `null` si la persona no puede ver «Caja y bancos». */
+  balanceBob: number | null;
   isDefault: boolean;
   isActive: boolean;
   notes: string | null;

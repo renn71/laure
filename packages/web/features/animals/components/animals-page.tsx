@@ -27,7 +27,7 @@ import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/d
 import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { deleteAnimal, listAnimals, sellAnimal, transitionStatus, MORTALITY_CAUSE_LABELS, type MortalityCause } from "../lib/api";
 import { Input } from "@/components/ui/input";
-import { ANIMAL_STATUS_LABELS, ANIMAL_TYPE_LABELS, ANIMAL_TYPES, ANIMAL_STATUSES } from "../types";
+import { ANIMAL_STATUS_LABELS, ANIMAL_TYPE_LABELS, ANIMAL_TYPES, ANIMAL_STATUSES, animalView } from "../types";
 import type { AnimalRow, AnimalStatus, AnimalType } from "../types";
 import { AnimalLocationHistory } from "./animal-location-history";
 import { AnimalQrDialog } from "./animal-qr-dialog";
@@ -63,7 +63,7 @@ function formatDate(iso: string) {
 
 function StatusDialog({ animal, farmId, onClose }: { animal: AnimalRow; farmId: string; onClose: () => void }) {
   const qc = useQueryClient();
-  const canSell = animal.type === "MOTHER" || animal.type === "BOAR";
+  const canSell = useAccess().can("sales.quick.create") && (animal.type === "MOTHER" || animal.type === "BOAR");
   const [target, setTarget] = useState<"DEAD" | "SOLD" | "DISCARDED">(canSell ? "SOLD" : "DEAD");
   const TARGETS: Array<"DEAD" | "SOLD" | "DISCARDED"> = canSell ? ["DEAD", "SOLD", "DISCARDED"] : ["DEAD", "DISCARDED"];
   const [cause, setCause] = useState<MortalityCause>("UNKNOWN");
@@ -184,16 +184,18 @@ type RowActionHandlers = {
   onDelete: () => void;
 };
 
-function AnimalActions({ animal, isAdmin, className, ...h }: RowActionHandlers & { animal: AnimalRow; isAdmin: boolean; className?: string }) {
+function AnimalActions({ animal, className, ...h }: RowActionHandlers & { animal: AnimalRow; className?: string }) {
+  const { can } = useAccess();
+  const may = (action: string) => can(`${animalView(animal.type)}.${action}`);
   const actions: RowAction[] = [
     { label: "Ver ficha", icon: <Eye />, primary: true, onSelect: () => h.onDetail?.(), hidden: !h.onDetail },
-    { label: "Editar", icon: <Pencil />, primary: true, onSelect: h.onEdit, hidden: !isAdmin },
+    { label: "Editar", icon: <Pencil />, primary: true, onSelect: h.onEdit, hidden: !may("edit") },
     { label: "Historial de ubicaciones", icon: <Clock />, onSelect: () => h.onHistory?.(), hidden: !h.onHistory },
     { label: "Historial de pesos", icon: <Scale />, onSelect: () => h.onWeights?.(), hidden: !h.onWeights },
     { label: "QR de trazabilidad", icon: <QrCode />, onSelect: h.onQr, hidden: animal.type !== "MOTHER" },
-    { label: "Mover a jaula", icon: <ArrowRightLeft />, onSelect: h.onMove, hidden: !isAdmin },
-    { label: "Cambiar estado", icon: <Ban />, onSelect: h.onStatus, hidden: !isAdmin || animal.status !== "ALIVE" },
-    { label: "Eliminar", icon: <Trash2 />, onSelect: h.onDelete, destructive: true, hidden: !isAdmin },
+    { label: "Mover a jaula", icon: <ArrowRightLeft />, onSelect: h.onMove, hidden: !may("move") },
+    { label: "Cambiar estado", icon: <Ban />, onSelect: h.onStatus, hidden: !may("discard") || animal.status !== "ALIVE" },
+    { label: "Eliminar", icon: <Trash2 />, onSelect: h.onDelete, destructive: true, hidden: !may("delete") },
   ];
   return <RowActions actions={actions} className={className} />;
 }
@@ -228,10 +230,9 @@ function GridSkeleton() {
 }
 
 function AnimalCard({
-  animal, isAdmin, onDetail, ...handlers
+  animal, onDetail, ...handlers
 }: RowActionHandlers & {
   animal: AnimalRow;
-  isAdmin: boolean;
 }) {
   return (
     <Card className="flex flex-col gap-3 p-3.5 transition-colors hover:border-foreground/15">
@@ -246,7 +247,7 @@ function AnimalCard({
           )}
           <p className="mt-0.5 text-xs text-muted-foreground">{ANIMAL_TYPE_LABELS[animal.type]}</p>
         </div>
-        <AnimalActions animal={animal} isAdmin={isAdmin} className="-mr-1.5 -mt-1.5" onDetail={onDetail} {...handlers} />
+        <AnimalActions animal={animal} className="-mr-1.5 -mt-1.5" onDetail={onDetail} {...handlers} />
       </div>
       <StatusLabel status={animal.status} />
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t pt-3 text-xs">
@@ -266,8 +267,7 @@ function AnimalCard({
 export function AnimalsPage() {
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const isAdmin = canMe(me, "animals.edit");
-  const canCreate = canMe(me, "animals.create");
+  const canCreate = canMe(me, "animals.mothers.create") || canMe(me, "animals.boars.create");
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -367,7 +367,6 @@ export function AnimalsPage() {
         return (
           <AnimalActions
             animal={a}
-            isAdmin={isAdmin}
             onHistory={() => { setWeightOpenId(null); setHistoryOpenId((p) => p === a.id ? null : a.id); }}
             onWeights={() => { setHistoryOpenId(null); setWeightOpenId((p) => p === a.id ? null : a.id); }}
             onDetail={a.type === "MOTHER" ? () => setMotherTarget(a) : undefined} onQr={() => setQrTarget(a)}
@@ -379,7 +378,7 @@ export function AnimalsPage() {
         );
       },
     },
-  ], [isAdmin]);
+  ], []);
 
   const table = useReactTable({
     data: filtered, columns,
@@ -465,7 +464,6 @@ export function AnimalsPage() {
                 </div>
                 <AnimalActions
                   animal={a}
-                  isAdmin={isAdmin}
                   onDetail={a.type === "MOTHER" ? () => setMotherTarget(a) : undefined} onQr={() => setQrTarget(a)}
                   onEdit={() => setEditTarget(a)}
                   onMove={() => setMoveTarget(a)}
@@ -496,7 +494,7 @@ export function AnimalsPage() {
                 {weightOpenId === row.original.id && (
                   <TableRow className="hover:bg-transparent"><TableCell colSpan={columns.length} className="bg-muted/30 px-4 py-3">
                     <p className="mb-2 text-xs font-medium text-muted-foreground">Historial de pesos</p>
-                    <AnimalWeightHistory farmId={farmId} animalId={row.original.id} isAdmin={isAdmin} />
+                    <AnimalWeightHistory farmId={farmId} animalId={row.original.id} canWeigh={canMe(me, `${animalView(row.original.type)}.weigh`)} />
                   </TableCell></TableRow>
                 )}
               </Fragment>
@@ -510,7 +508,6 @@ export function AnimalsPage() {
             <AnimalCard
               key={row.original.id}
               animal={row.original}
-              isAdmin={isAdmin}
               onEdit={() => setEditTarget(row.original)}
               onMove={() => setMoveTarget(row.original)}
               onStatus={() => setStatusTarget(row.original)}

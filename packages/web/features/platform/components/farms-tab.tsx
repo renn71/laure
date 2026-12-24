@@ -93,7 +93,7 @@ function CreateFarmDialog({ open, onClose }: { open: boolean; onClose: () => voi
         <DialogHeader>
           <DialogTitle>Nueva empresa</DialogTitle>
           <DialogDescription>
-            Elige qué módulos va a usar. Podrás activar o quitar módulos después, y cada empresa define sus propios roles.
+            Elige qué módulos va a usar. Podrás activar o quitar módulos después, y cada empresa define sus propios puestos.
           </DialogDescription>
         </DialogHeader>
 
@@ -218,13 +218,13 @@ function ManageFarmDialog({ farm, onClose }: { farm: PlatformFarm; onClose: () =
       <DialogContent className="max-h-[92vh] sm:max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{farm.name}</DialogTitle>
-          <DialogDescription>Módulos que usa esta empresa, los roles de su personal y su configuración de inventario.</DialogDescription>
+          <DialogDescription>Módulos que usa esta empresa, los puestos de su personal y su configuración de inventario.</DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="modules">
           <TabsList>
             <TabsTrigger value="modules">Módulos</TabsTrigger>
             <TabsTrigger value="features">Funciones</TabsTrigger>
-            <TabsTrigger value="roles">Roles y permisos</TabsTrigger>
+            <TabsTrigger value="roles">Puestos y permisos</TabsTrigger>
             <TabsTrigger value="inventory">Inventario</TabsTrigger>
           </TabsList>
           <TabsContent value="modules" className="space-y-4 pt-2">

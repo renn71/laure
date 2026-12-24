@@ -54,7 +54,8 @@ export function RowActions({ actions, className }: { actions: RowAction[]; class
   const inline = allowed.filter((a) => a.primary && !a.destructive);
   const rest = allowed.filter((a) => !a.primary || a.destructive);
   const menu = [...rest.filter((a) => !a.destructive), ...rest.filter((a) => a.destructive)].filter((a) => !a.hidden);
-  if (allowed.length === 0) return null;
+  // Sin nada que hacer en ninguna fila, la columna entera se esconde (ver globals.css).
+  if (allowed.length === 0) return <span data-no-actions hidden />;
 
   const run = (a: RowAction) => (a.confirm ? setConfirming(a) : a.onSelect?.());
   const link = (a: RowAction, children: React.ReactNode, label?: string) =>

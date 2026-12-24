@@ -1,7 +1,7 @@
 import { prisma } from "@greeet/database";
 import type { FarmRole } from "@greeet/database";
 import { activeModules, featureState, resolveFeatureSettings } from "./features.js";
-import { isKnownPermission, moduleOfPermission, permissionsOfModules } from "./modules.js";
+import { expandPermissions, moduleOfPermission, permissionsOfModules } from "./modules.js";
 import { ROLE_TEMPLATES } from "./role-templates.js";
 
 export type FarmAccess = {
@@ -41,7 +41,7 @@ export async function ensureFarmRoles(farmId: string): Promise<void> {
         farmId,
         name: t.name,
         description: t.description,
-        permissions: t.permissions,
+        permissions: expandPermissions(t.permissions),
         isAdmin: t.isAdmin,
         isSystem: true,
         legacyRole: t.legacyRole,
@@ -107,10 +107,7 @@ async function loadAccess(userId: string, farmId: string): Promise<FarmAccess | 
     for (const k of permissionsOfModules(modules)) granted.add(k);
   }
   for (const r of roles) {
-    const list = Array.isArray(r.permissions) ? r.permissions : [];
-    for (const k of list) {
-      if (typeof k === "string" && isKnownPermission(k) && moduleSet.has(moduleOfPermission(k))) granted.add(k);
-    }
+    for (const k of expandPermissions(r.permissions)) if (moduleSet.has(moduleOfPermission(k))) granted.add(k);
   }
 
   return {

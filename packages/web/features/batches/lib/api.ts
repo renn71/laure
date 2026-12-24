@@ -86,6 +86,15 @@ export async function closeBatch(
   return json(await apiFetch(url(farmId, `/${id}/close`), { method: "POST", json: body }));
 }
 
+/** Bajas por muerte: descuenta cabezas del lote y, si no queda ninguna, lo cierra. */
+export async function registerBatchDeaths(
+  farmId: string,
+  id: string,
+  body: { count: number; cause?: string; notes?: string; recordedAt?: string },
+): Promise<BatchRow> {
+  return json(await apiFetch(url(farmId, `/${id}/events`), { method: "POST", json: { type: "MORTALITY", ...body } }));
+}
+
 export async function addBatchWeight(
   farmId: string,
   id: string,
@@ -111,7 +120,8 @@ export type BatchPerformance = {
   feedKg: number;
   kgProduced: number | null;
   feedConversion: number | null;
-  totalCostBob: number;
+  /** `null` sin permiso «Ver costos». */
+  totalCostBob: number | null;
   costPerKgProducedBob: number | null;
   costIncomplete: boolean;
 };

@@ -40,12 +40,15 @@ export default function SalesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
-  const canSell = canPerform(useActiveRole(), 'create_sale') && isFeatureOn('quickSale');
+  const role = useActiveRole();
+  const canSell = canPerform(role, 'create_sale') && isFeatureOn('quickSale');
+  const seeOrders = canPerform(role, 'view_orders');
+  const seeReceivables = canPerform(role, 'view_receivables');
 
   const load = useCallback(async () => {
     if (!token || !farmId) return;
     try {
-      const [o, r] = await Promise.all([listSalesOrders(token, farmId), listReceivables(token, farmId)]);
+      const [o, r] = await Promise.all([seeOrders ? listSalesOrders(token, farmId) : [], seeReceivables ? listReceivables(token, farmId) : []]);
       setOrders(o);
       setReceivables(r);
       setError(null);
@@ -55,7 +58,7 @@ export default function SalesScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token, farmId]);
+  }, [token, farmId, seeOrders, seeReceivables]);
 
   useEffect(() => {
     void load();
@@ -91,7 +94,7 @@ export default function SalesScreen() {
           <LoadingState />
         ) : (
           <>
-            <View style={s.hero}>
+            {seeReceivables ? <View style={s.hero}>
               <Text style={s.heroLabel}>Por cobrar</Text>
               <Text style={s.heroValue} numberOfLines={1} adjustsFontSizeToFit>
                 {bob(total(receivables))} <Text style={s.heroUnit}>Bs</Text>
@@ -101,7 +104,7 @@ export default function SalesScreen() {
                   {upcoming.length ? `${bob(total(overdue))} Bs ya vencidos` : 'Todo ya venció'}, {overdue.length} {overdue.length === 1 ? 'cuota' : 'cuotas'}
                 </Text>
               ) : null}
-            </View>
+            </View> : null}
 
             {openOrders.length > 0 ? (
               <Section title="Pedidos abiertos" list>

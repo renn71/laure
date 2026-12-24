@@ -3,6 +3,7 @@
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
 import Link from "next/link";
+import { AccessLink } from "@/components/access-link";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlarmClock, AlertTriangle, ArrowRight, Baby, Banknote, Boxes, ClipboardList, HandCoins, Heart, Loader2,
@@ -94,10 +95,10 @@ function ListRow({ href, children, right }: { href?: string; children: React.Rea
 
 function PanelLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+    <AccessLink href={href} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
       {label}
       <ArrowRight className="size-3" />
-    </Link>
+    </AccessLink>
   );
 }
 
@@ -121,12 +122,12 @@ export default function DashboardHomePage() {
 
   const { isAdmin } = useAccess();
   const can = (perm: string) => canMe(me, perm);
-  const seeAnimals = can("animals.view");
-  const seeBatches = can("batches.view");
-  const seeTasks = can("tasks.view");
-  const seeFinance = can("finance.view");
-  const seeInventory = can("medicine.view") || can("warehouse.view");
-  const seeAlerts = can("observations.view");
+  const seeAnimals = can("animals.mothers.view");
+  const seeBatches = can("batches.lots.view");
+  const seeTasks = can("tasks.list.view");
+  const seeFinance = can("finance.overview.view");
+  const seeInventory = can("medicine.items.view") || can("warehouse.stock.view");
+  const seeAlerts = can("observations.notes.view");
 
   const on = !!farmId;
   const stats = useQuery({ queryKey: ["stats", farmId], queryFn: () => getFarmStats(farmId), enabled: on, staleTime: 60_000, refetchInterval: 60_000 });
@@ -216,14 +217,14 @@ export default function DashboardHomePage() {
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[84px] w-full" />)
         ) : (
           <>
-            <StatTile label="Madres" value={s?.animals.totalMothers ?? 0} hint={`${s?.animals.totalBoars ?? 0} verracos`} icon={Heart} />
-            <StatTile
+            {s?.animals && <StatTile label="Madres" value={s.animals.totalMothers} hint={`${s.animals.totalBoars} verracos`} icon={Heart} />}
+            {seeBatches && <StatTile
               label="Animales en lotes"
-              value={seeBatches ? animalsInBatches : "—"}
-              hint={`${s?.batches.total ?? 0} lotes activos`}
+              value={animalsInBatches}
+              hint={`${s?.batches?.total ?? 0} lotes activos`}
               icon={Boxes}
               tone="info"
-            />
+            />}
             <StatTile
               label="Alertas sin leer"
               value={s?.alerts.unread ?? 0}
@@ -231,13 +232,13 @@ export default function DashboardHomePage() {
               icon={AlertTriangle}
               tone={(s?.alerts.unread ?? 0) > 0 ? "danger" : undefined}
             />
-            <StatTile
+            {s?.mortality && <StatTile
               label="Bajas (30 días)"
-              value={s?.mortality.last30d ?? 0}
+              value={s.mortality.last30d}
               hint="Muertes registradas"
               icon={Skull}
-              tone={(s?.mortality.last30d ?? 0) > 0 ? "warning" : undefined}
-            />
+              tone={s.mortality.last30d > 0 ? "warning" : undefined}
+            />}
           </>
         )}
       </StatGrid>
@@ -269,8 +270,8 @@ export default function DashboardHomePage() {
       )}
 
       {/* Distribución del plantel */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel
+      {(loadingStats || s?.animals || s?.batches) && <div className="grid gap-4 lg:grid-cols-2">
+        {(loadingStats || s?.animals) && <Panel
           title="Ciclo reproductivo"
           description="Estado de las madres de la granja"
           actions={seeAnimals ? <PanelLink href="/animales" label="Animales" /> : undefined}
@@ -280,14 +281,14 @@ export default function DashboardHomePage() {
           ) : (
             <SplitBar
               items={[
-                { label: "Gestantes", value: s?.animals.gestating ?? 0, tone: "info" },
-                { label: "Lactando", value: s?.animals.lactating ?? 0, tone: "accent" },
-                { label: "Abiertas", value: s?.animals.open ?? 0, tone: "neutral" },
+                { label: "Gestantes", value: s?.animals?.gestating ?? 0, tone: "info" },
+                { label: "Lactando", value: s?.animals?.lactating ?? 0, tone: "accent" },
+                { label: "Abiertas", value: s?.animals?.open ?? 0, tone: "neutral" },
               ]}
             />
           )}
-        </Panel>
-        <Panel
+        </Panel>}
+        {(loadingStats || s?.batches) && <Panel
           title="Lotes por fase"
           description="Lotes activos según etapa productiva"
           actions={seeBatches ? <PanelLink href="/lotes" label="Lotes" /> : undefined}
@@ -297,15 +298,15 @@ export default function DashboardHomePage() {
           ) : (
             <SplitBar
               items={[
-                { label: "Cría", value: s?.batches.nursery ?? 0, tone: "success" },
-                { label: "Recría", value: s?.batches.rearing ?? 0, tone: "warning" },
-                ...(s?.batches.growing ? [{ label: "Crecimiento", value: s.batches.growing, tone: "warning" as const }] : []),
-                { label: "Engorde", value: s?.batches.finishing ?? 0, tone: "info" },
+                { label: "Cría", value: s?.batches?.nursery ?? 0, tone: "success" },
+                { label: "Recría", value: s?.batches?.rearing ?? 0, tone: "warning" },
+                ...(s?.batches?.growing ? [{ label: "Crecimiento", value: s.batches.growing, tone: "warning" as const }] : []),
+                { label: "Engorde", value: s?.batches?.finishing ?? 0, tone: "info" },
               ]}
             />
           )}
-        </Panel>
-      </div>
+        </Panel>}
+      </div>}
 
       {/* Requiere atención + alertas */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -337,7 +338,7 @@ export default function DashboardHomePage() {
             )}
             {seeInventory && (
               <ListRow
-                href="/almacen/existencias"
+                href={can("warehouse.stock.view") ? "/almacen/existencias" : "/medicina"}
                 right={<StatusBadge tone={lowStock.length > 0 ? "warning" : "neutral"}>{lowStock.length}</StatusBadge>}
               >
                 <span className="flex items-center gap-2 text-[13px]"><PackageMinus className="size-3.5 text-muted-foreground" />Insumos con stock bajo</span>

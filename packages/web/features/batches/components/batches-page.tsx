@@ -15,7 +15,7 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, Eye, Package, Plus, Scale, Scissors, X } from "lucide-react";
+import { ArrowRightLeft, Eye, Package, Plus, Scale, Scissors, Skull, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls } from "@/components/ui/data-table-helpers";
 
+import { MORTALITY_CAUSE_LABELS, type MortalityCause } from "@/features/animals/lib/api";
+import { dateInputToIso, todayInput } from "@/features/finance/lib/format";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { listEnvironments, listPens } from "@/features/infrastructure/lib/api";
 import { ENV_TYPE_LABELS } from "@/features/infrastructure/types";
@@ -41,6 +43,7 @@ import {
   transferBatch,
   closeBatch,
   addBatchWeight,
+  registerBatchDeaths,
   splitBatch,
 } from "../lib/api";
 import { BatchDetailDialog } from "./batch-detail-dialog";
@@ -403,6 +406,83 @@ function WeightDialog({ batch, farmId, onClose }: { batch: BatchRow; farmId: str
   );
 }
 
+// ── Deaths dialog ─────────────────────────────────────────────────────────────
+
+function DeathsDialog({ batch, farmId, onClose }: { batch: BatchRow; farmId: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [count, setCount] = useState("1");
+  const [cause, setCause] = useState<MortalityCause>("UNKNOWN");
+  const [date, setDate] = useState(todayInput);
+  const [notes, setNotes] = useState("");
+
+  const mut = useMutation({
+    mutationFn: () =>
+      registerBatchDeaths(farmId, batch.id, {
+        count: Number(count),
+        cause,
+        notes: notes.trim() || undefined,
+        // Hoy: la hora real del registro. Otro día: al mediodía de esa fecha.
+        recordedAt: date === todayInput() ? undefined : dateInputToIso(date),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["batches", farmId] });
+      qc.invalidateQueries({ queryKey: ["stats", farmId] });
+      toast.success(Number(count) === 1 ? "Baja registrada" : "Bajas registradas");
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const n = Number(count);
+  const valid = Number.isInteger(n) && n > 0 && n <= batch.currentQuantity && !!date && date <= todayInput();
+
+  return (
+    <Dialog open onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Registrar bajas — {batch.code}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="deaths-count">Animales muertos *</Label>
+              <Input id="deaths-count" type="number" min={1} max={batch.currentQuantity} value={count} onChange={(e) => setCount(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="deaths-date">Fecha</Label>
+              <Input id="deaths-date" type="date" max={todayInput()} value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {n === batch.currentQuantity ? "Es todo el lote: se cerrará al guardar." : `El lote tiene ${batch.currentQuantity} animales.`}
+          </p>
+          <div className="space-y-1.5">
+            <Label>Causa</Label>
+            <Select value={cause} onValueChange={(v) => setCause(v as MortalityCause)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(Object.keys(MORTALITY_CAUSE_LABELS) as MortalityCause[]).map((c) => (
+                  <SelectItem key={c} value={c}>{MORTALITY_CAUSE_LABELS[c]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="deaths-notes">Notas</Label>
+            <Textarea id="deaths-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button variant="destructive" disabled={!valid || mut.isPending} onClick={() => mut.mutate()}>
+            {mut.isPending ? "Guardando…" : "Registrar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Split dialog ──────────────────────────────────────────────────────────────
 
 function SplitDialog({ batch, farmId, onClose }: { batch: BatchRow; farmId: string; onClose: () => void }) {
@@ -532,6 +612,7 @@ type DialogState =
   | { type: "detail"; batch: BatchRow }
   | { type: "transfer"; batch: BatchRow }
   | { type: "weight"; batch: BatchRow }
+  | { type: "deaths"; batch: BatchRow }
   | { type: "split"; batch: BatchRow }
   | { type: "close"; batch: BatchRow }
   | null;
@@ -634,10 +715,11 @@ export function BatchesPage() {
           <RowActions
             actions={[
               { label: "Ver lote", icon: <Eye />, primary: true, onSelect: () => setDialog({ type: "detail", batch: b }) },
-              { label: "Registrar peso", icon: <Scale />, primary: true, permission: "batches.weigh", hidden: closed, onSelect: () => setDialog({ type: "weight", batch: b }) },
-              { label: "Dividir lote", icon: <Scissors />, permission: "batches.transfer", hidden: closed, onSelect: () => setDialog({ type: "split", batch: b }) },
-              { label: "Transferir de sección", icon: <ArrowRightLeft />, permission: "batches.transfer", hidden: closed, onSelect: () => setDialog({ type: "transfer", batch: b }) },
-              { label: "Cerrar lote", icon: <X />, destructive: true, permission: "batches.close", hidden: closed, onSelect: () => setDialog({ type: "close", batch: b }) },
+              { label: "Registrar peso", icon: <Scale />, primary: true, permission: "batches.lots.weigh", hidden: closed, onSelect: () => setDialog({ type: "weight", batch: b }) },
+              { label: "Registrar bajas", icon: <Skull />, permission: "batches.lots.edit", hidden: closed, onSelect: () => setDialog({ type: "deaths", batch: b }) },
+              { label: "Dividir lote", icon: <Scissors />, permission: "batches.lots.transfer", hidden: closed, onSelect: () => setDialog({ type: "split", batch: b }) },
+              { label: "Transferir de sección", icon: <ArrowRightLeft />, permission: "batches.lots.transfer", hidden: closed, onSelect: () => setDialog({ type: "transfer", batch: b }) },
+              { label: "Cerrar lote", icon: <X />, destructive: true, permission: "batches.lots.close", hidden: closed, onSelect: () => setDialog({ type: "close", batch: b }) },
             ]}
           />
         );
@@ -682,7 +764,7 @@ export function BatchesPage() {
       <PageHeader
         title="Lotes"
         description="Grupos de lechones por sección"
-        actions={<Can permission={"batches.create"}><Button onClick={() => setDialog({ type: "create" })}>
+        actions={<Can permission={"batches.lots.create"}><Button onClick={() => setDialog({ type: "create" })}>
           <Plus className="size-3.5" />
           Nuevo lote
         </Button></Can>}
@@ -793,6 +875,9 @@ export function BatchesPage() {
       )}
       {dialog?.type === "transfer" && (
         <TransferDialog batch={dialog.batch} farmId={farmId} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.type === "deaths" && (
+        <DeathsDialog batch={dialog.batch} farmId={farmId} onClose={() => setDialog(null)} />
       )}
       {dialog?.type === "weight" && (
         <WeightDialog batch={dialog.batch} farmId={farmId} onClose={() => setDialog(null)} />

@@ -36,7 +36,7 @@ function formatDate(iso: string) {
 
 export function BarnsView() {
   const envTypes = useEnvTypes();
-  const { farmId, isAdmin, loadingMe, me, router, qc } = useInfraData();
+  const { farmId, canCreate, loadingMe, me, router, qc } = useInfraData();
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -144,13 +144,13 @@ export function BarnsView() {
         <RowActions
           actions={[
             { label: "Ver mapa", icon: <Eye />, primary: true, href: `/configuracion/infraestructura/jaulas?barnId=${row.original.id}` },
-            { label: "Editar", icon: <Pencil />, primary: true, hidden: !isAdmin, onSelect: () => setEditing(row.original) },
-            { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: () => setConfirmDel(row.original) },
+            { label: "Editar", icon: <Pencil />, primary: true, permission: "infrastructure.setup.edit", onSelect: () => setEditing(row.original) },
+            { label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "infrastructure.setup.delete", onSelect: () => setConfirmDel(row.original) },
           ]}
         />
       ),
     },
-  ], [isAdmin]);
+  ], []);
 
   const table = useReactTable({
     data: filtered, columns,
@@ -176,7 +176,7 @@ export function BarnsView() {
       <PageHeader
         title="Galpones"
         description={<>{barns.length} galpón{barns.length !== 1 ? "es" : ""}</>}
-        actions={<>{isAdmin && environments.length > 0 && (
+        actions={<>{canCreate && environments.length > 0 && (
           <BarnDialog farmId={farmId} environments={environments} onDone={() => refetch()}>
             <Button type="button" size="sm"><Plus className="mr-1.5 size-4" /> Nuevo galpón</Button>
           </BarnDialog>
@@ -205,7 +205,7 @@ export function BarnsView() {
           description="Crea el primer galpón para empezar a gestionar las jaulas de tu granja."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={isAdmin && environments.length > 0 && (
+          action={canCreate && environments.length > 0 && (
             <BarnDialog farmId={farmId} environments={environments} onDone={() => refetch()}>
               <Button size="sm"><Plus className="mr-1.5 size-4" /> Nuevo galpón</Button>
             </BarnDialog>

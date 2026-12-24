@@ -23,7 +23,7 @@ import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
 
 import { fetchMe } from "@/features/auth/lib/fetch-me";
-import { INVENTORY_CATEGORY_LABELS, MOVEMENT_TYPE_LABELS, MOVEMENT_TYPE_STYLES } from "../types";
+import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, MOVEMENT_PERMISSIONS, MOVEMENT_TYPE_LABELS, MOVEMENT_TYPE_STYLES } from "../types";
 import type { InventoryCategory, InventoryItem } from "../types";
 import { deleteInventoryItem, listInventory, listMovements } from "../lib/api";
 import { AddMovementDialog } from "./add-movement-dialog";
@@ -138,10 +138,9 @@ function GridSkeleton() {
 }
 
 function InventoryCard({
-  item, isAdmin, onMovement, onEdit, onDelete,
+  item, onMovement, onEdit, onDelete,
 }: {
   item: InventoryItem;
-  isAdmin: boolean;
   onMovement: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -165,9 +164,9 @@ function InventoryCard({
           <RowActions
             className="-mr-1.5 -mt-1.5"
             actions={[
-              { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, onSelect: onMovement },
-              { label: "Editar", icon: <Pencil />, hidden: !isAdmin, onSelect: onEdit },
-              { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: onDelete },
+              { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, permission: MOVEMENT_PERMISSIONS, onSelect: onMovement },
+              { label: "Editar", icon: <Pencil />, permission: "warehouse.stock.edit", onSelect: onEdit },
+              { label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "warehouse.stock.delete", onSelect: onDelete },
             ]}
           />
         </div>
@@ -196,7 +195,7 @@ function InventoryCard({
 export function InventoryPage({ category }: { category?: InventoryCategory }) {
   const { data: me, isLoading: meLoading } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const farmId = me?.activeFarmId ?? me?.memberships[0]?.farmId ?? null;
-  const isAdmin = canMe(me, "warehouse.manage");
+  const canCreate = canMe(me, "warehouse.stock.create");
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -257,15 +256,15 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
           <RowActions
             actions={[
               { label: "Ver movimientos", icon: <Eye />, primary: true, onSelect: () => setExpandedId((p) => p === item.id ? null : item.id) },
-              { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, onSelect: () => setMovementTarget(item) },
-              { label: "Editar", icon: <Pencil />, hidden: !isAdmin, onSelect: () => setEditTarget(item) },
-              { label: "Eliminar", icon: <Trash2 />, destructive: true, hidden: !isAdmin, onSelect: () => setDeleteTarget(item) },
+              { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, permission: MOVEMENT_PERMISSIONS, onSelect: () => setMovementTarget(item) },
+              { label: "Editar", icon: <Pencil />, permission: "warehouse.stock.edit", onSelect: () => setEditTarget(item) },
+              { label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "warehouse.stock.delete", onSelect: () => setDeleteTarget(item) },
             ]}
           />
         );
       },
     },
-  ], [isAdmin]);
+  ], []);
 
   const table = useReactTable({
     data: filtered, columns,
@@ -299,7 +298,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
       <PageHeader
         title={category === "MEDICINE" ? "Medicamentos" : "Inventario"}
         description={category === "MEDICINE" ? "Medicamentos y vacunas: stock, lotes, retiro y aplicaciones" : "Medicamentos, alimento y herramientas de la granja: stock, mínimos y movimientos"}
-        actions={<>{isAdmin && <CreateItemDialog farmId={farmId} />}</>}
+        actions={<>{canCreate && <CreateItemDialog farmId={farmId} />}</>}
       />
 
       <StockSectionTabs category={category}>
@@ -323,7 +322,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
           description="Agrega medicamentos, alimentos y herramientas para hacer seguimiento del stock."
           hasFilters={hasFilters}
           onClear={clearAll}
-          action={isAdmin && <CreateItemDialog farmId={farmId} />}
+          action={canCreate && <CreateItemDialog farmId={farmId} />}
         />
       ) : viewMode === "table" ? (
         <Table>
@@ -352,7 +351,6 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
             <InventoryCard
               key={row.original.id}
               item={row.original}
-              isAdmin={isAdmin}
               onMovement={() => setMovementTarget(row.original)}
               onEdit={() => setEditTarget(row.original)}
               onDelete={() => setDeleteTarget(row.original)}
@@ -375,7 +373,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
 
 
       {movementTarget && (
-        <AddMovementDialog open onOpenChange={(v) => { if (!v) setMovementTarget(null); }} farmId={farmId} item={movementTarget} isAdmin={isAdmin} />
+        <AddMovementDialog open onOpenChange={(v) => { if (!v) setMovementTarget(null); }} farmId={farmId} item={movementTarget} isAdmin={canMe(me, "warehouse.movements.create")} />
       )}
       {editTarget && <EditItemDialog item={editTarget} farmId={farmId!} onClose={() => setEditTarget(null)} />}
       {deleteTarget && <DeleteItemDialog item={deleteTarget} farmId={farmId!} onClose={() => setDeleteTarget(null)} />}

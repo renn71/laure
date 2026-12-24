@@ -24,7 +24,7 @@ const longDay = (day: string) => {
 /** Pendientes y próximas aplicaciones de la granja, compartido por la pestaña y su contador. */
 export function useHealthAgenda(farmId: string) {
   const { canAny } = useAccess();
-  const canTasks = canAny(["tasks.view"]);
+  const canTasks = canAny(["tasks.list.view"]);
   const pending = useQuery({ queryKey: ["tasks", farmId, "PENDING"], queryFn: () => listTasks(farmId, { status: "PENDING" }), enabled: !!farmId && canTasks });
   const started = useQuery({ queryKey: ["tasks", farmId, "IN_PROGRESS"], queryFn: () => listTasks(farmId, { status: "IN_PROGRESS" }), enabled: !!farmId && canTasks });
   const upcoming = useQuery({ queryKey: ["health-protocols", farmId, "upcoming"], queryFn: () => listUpcomingApplications(farmId), enabled: !!farmId });
@@ -162,7 +162,7 @@ export function HealthAgenda({ farmId }: { farmId: string }) {
               description={"description" in g ? g.description : undefined}
               actions={selected ? <Button type="button" variant="ghost" size="sm" onClick={() => setPicked(null)}>Ver todas</Button> : undefined}
             />
-            <Rows items={g.rows} today={today} canComplete={canAny(["tasks.complete", "tasks.manage"])} pending={pending} onComplete={(i) => i.task && complete(i.task)} />
+            <Rows items={g.rows} today={today} canComplete={canAny(["tasks.list.complete"])} pending={pending} onComplete={(i) => i.task && complete(i.task)} />
           </section>
         ))}
       </div>

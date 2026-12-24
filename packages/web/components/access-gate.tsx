@@ -9,7 +9,7 @@ import { useAccess } from "@/features/access/hooks/use-access";
 import { useAuth } from "@/hooks/use-auth";
 import { featureForPath, permissionsForPath } from "@/lib/route-access";
 
-/** Bloquea la pantalla si el usuario entra por URL a una sección que sus roles no permiten. */
+/** Bloquea la pantalla si el usuario entra por URL a una pantalla que su puesto no permite. */
 export function AccessGate({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const { ready, canAny, isOn } = useAccess();
@@ -36,7 +36,7 @@ export function AccessGate({ children }: PropsWithChildren) {
 
   return (
     <Blocked title="No tienes acceso a esta sección" href="/dashboard" link="Volver al panel">
-      Tus roles no incluyen este módulo, o no está activo en tu granja. Pide a un administrador que revise tus permisos.
+      Tu puesto no incluye esta pantalla, o no está activa en tu granja. Pide a un administrador que la encienda en Configuración → Puestos y permisos.
     </Blocked>
   );
 }
