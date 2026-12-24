@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -38,6 +40,10 @@ export function CreateItemDialog({ farmId }: Props) {
   const [stock, setStock] = useState<StockLine[]>([]);
   const [specs, setSpecs] = useState<MedicineSpecs>({});
   const [lot, setLot] = useState({ number: "", expires: "" });
+  const draft = useFormDraft("inventory.item", {
+    open,
+    fields: { name: [name, setName], category: [category, setCategory], unit: [unit, setUnit], minStock: [minStock, setMinStock], withdrawalDays: [withdrawalDays, setWithdrawalDays], notes: [notes, setNotes], stock: [stock, setStock], specs: [specs, setSpecs], lot: [lot, setLot] },
+  });
   const { isOn } = useAccess();
   const lotData = isOn("lots") && category !== "TOOL" && lot.number.trim() && lot.expires ? { lotNumber: lot.number.trim(), expiresAt: `${lot.expires}T12:00:00Z` } : {};
 
@@ -65,6 +71,7 @@ export function CreateItemDialog({ farmId }: Props) {
           : {}),
       }),
     onSuccess: async () => {
+      draft.clear();
       await Promise.all(["inventory", "warehouses", "warehouse", "kardex", "valuation"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       toast.success("Insumo creado");
       setOpen(false);
@@ -86,13 +93,14 @@ export function CreateItemDialog({ farmId }: Props) {
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
       <DialogTrigger asChild>
-        <Button><Plus className="size-3.5" />Nuevo<span className="hidden sm:inline"> insumo</span></Button>
+        <Button><Plus className="size-3.5" /><DraftLabel form="inventory.item">Nuevo<span className="hidden sm:inline"> insumo</span></DraftLabel></Button>
       </DialogTrigger>
       <DialogContent showCloseButton={false} className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Nuevo insumo</DialogTitle>
           <DialogDescription>Agrega un producto al inventario y, si quieres, su stock inicial en cada almacén.</DialogDescription>
         </DialogHeader>
+        <DraftNotice draft={draft} />
         <div className="grid gap-4 py-1">
           <div className="space-y-1.5">
             <Label htmlFor="item-name">Nombre *</Label>

@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftLabel, DraftNotice } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { fmtQty } from "@/lib/format";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +41,8 @@ export function TreatmentPlansCard() {
   const [form, setForm] = useState(EMPTY);
   const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
 
+  const draft = useFormDraft("medicine.plan", { open, fields: { form: [form, setForm] } });
+
   const { data: plans = [] } = useQuery({ queryKey: ["treatment-plans", farmId], queryFn: () => listTreatmentPlans(farmId), enabled: !!farmId });
   const { data: farm } = useQuery({ queryKey: ["farm-profile", farmId], queryFn: () => getProfile(farmId), enabled: !!farmId, retry: false });
   const { data: items = [] } = useQuery({ queryKey: ["inventory", farmId, "for-plans"], queryFn: () => listInventory(farmId), enabled: open });
@@ -69,6 +73,7 @@ export function TreatmentPlansCard() {
         notes: form.notes.trim() || undefined,
       }),
     onSuccess: (plan) => {
+      draft.clear();
       toast.success("Tratamiento programado: cada dosis quedó en Tareas");
       if (plan.warning) toast.warning(plan.warning, { duration: 12000 });
       setForm(EMPTY);
@@ -89,7 +94,7 @@ export function TreatmentPlansCard() {
         </div>
         {canCreate && (
           <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="size-3.5" /> Programar
+            <Plus className="size-3.5" /> <DraftLabel form="medicine.plan">Programar</DraftLabel>
           </Button>
         )}
       </CardHeader>
@@ -143,6 +148,7 @@ export function TreatmentPlansCard() {
             <DialogTitle>Programar tratamiento</DialogTitle>
             <DialogDescription>Para un lote, la dosis es el total que se aplica a todo el lote cada vez.</DialogDescription>
           </DialogHeader>
+          <DraftNotice draft={draft} />
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1.5">
               <Label>Medicamento *</Label>

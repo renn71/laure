@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban } from "lucide-react";
 import { toast } from "sonner";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { Page, PageHeader } from "@/components/ds/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,6 +42,8 @@ export function QuickSalePage() {
   const [open, setOpen] = useState(false);
   const [voiding, setVoiding] = useState<{ id: string; reason: string } | null>(null);
   const set = (patch: Partial<typeof EMPTY>) => setF((prev) => ({ ...prev, ...patch }));
+
+  const draft = useFormDraft("sales.quick", { open, fields: { f: [f, setF] } });
 
   const { data: batches = [] } = useQuery({ queryKey: ["batches", farmId, "ACTIVE"], queryFn: () => listBatches(farmId, { status: "ACTIVE" }), enabled: !!farmId });
   const { data: customers = [] } = useQuery({ queryKey: ["customers", farmId], queryFn: () => listCustomers(farmId), enabled: !!farmId });
@@ -85,6 +89,7 @@ export function QuickSalePage() {
       });
     },
     onSuccess: async () => {
+      draft.clear();
       toast.success(f.paid ? "Venta registrada y cobrada" : "Venta registrada; queda en cuentas por cobrar");
       setF({ ...EMPTY, date: f.date });
       setOpen(false);
@@ -110,7 +115,7 @@ export function QuickSalePage() {
         description="Cuántos, de qué lote, a qué precio y si ya cobraste. Queda en caja, márgenes y cuentas por cobrar."
         actions={
           <Can permission="sales.quick.create">
-            <Button onClick={() => setOpen(true)}>Nueva venta</Button>
+            <Button onClick={() => setOpen(true)}><DraftLabel form="sales.quick">Nueva venta</DraftLabel></Button>
           </Can>
         }
       />
@@ -121,6 +126,7 @@ export function QuickSalePage() {
             <DialogTitle>Nueva venta</DialogTitle>
             <DialogDescription>El costo del lote se calcula solo para mostrar el margen.</DialogDescription>
           </DialogHeader>
+          <DraftNotice draft={draft} />
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5 sm:col-span-2">

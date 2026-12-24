@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
@@ -31,6 +33,8 @@ export function CreateObservationDialog({ farmId }: Props) {
   const [penId, setPenId] = useState("");
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  // La foto no se guarda en el borrador: hay que volver a elegirla.
+  const draft = useFormDraft("observations.new", { open, fields: { type: [type, setType], animalId: [animalId, setAnimalId], penId: [penId, setPenId], notes: [notes, setNotes] } });
   const { isOn } = useAccess();
 
   const { data: animals = [] } = useQuery({
@@ -55,6 +59,7 @@ export function CreateObservationDialog({ farmId }: Props) {
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       }),
     onSuccess: async () => {
+      draft.clear();
       await qc.invalidateQueries({ queryKey: ["observations", farmId] });
       await qc.invalidateQueries({ queryKey: ["alerts", farmId] });
       toast.success("Observación registrada");
@@ -73,13 +78,14 @@ export function CreateObservationDialog({ farmId }: Props) {
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
       <DialogTrigger asChild>
-        <Button size="sm"><Plus className="size-3.5" />Nueva observación</Button>
+        <Button size="sm"><Plus className="size-3.5" /><DraftLabel form="observations.new">Nueva observación</DraftLabel></Button>
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Registrar observación</DialogTitle>
           <DialogDescription>Registra lo observado en un animal o jaula.</DialogDescription>
         </DialogHeader>
+        <DraftNotice draft={draft} note="Si tenías una foto, vuelve a elegirla." />
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label>Tipo *</Label>

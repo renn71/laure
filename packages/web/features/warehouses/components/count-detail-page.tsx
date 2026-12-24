@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { FilterBar, FilterSelect, SearchField, Toolbar } from "@/components/ds";
 import { matchesSearch } from "@/lib/search";
 import { fmtQty } from "@/lib/format";
@@ -51,6 +53,8 @@ export function CountDetailPage({ id }: { id: string }) {
   }, [count, edits]);
 
   const editable = count?.status === "DRAFT" && canManage;
+
+  const unsaved = useFormDraft(`warehouse.count.${id}`, { open: editable, fields: { edits: [edits, setEdits] } });
 
   const rows = useMemo(() => {
     if (!count) return [];
@@ -149,6 +153,7 @@ export function CountDetailPage({ id }: { id: string }) {
         <div className="space-y-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-64 w-full" /></div>
       ) : (
         <>
+          <DraftNotice draft={unsaved} />
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">

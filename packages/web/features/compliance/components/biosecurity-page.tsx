@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { matchesSearch } from "@/lib/search";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,9 +44,11 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
   const hasFilters = !!search.trim() || filterCount > 0;
   const clearAll = () => { setSearch(""); setWhere(""); setRange({ from: "", to: "" }); };
 
+  const draft = useFormDraft("biosecurity.visitor", { open, fields: { v: [v, setV] } });
   const add = useMutation({
     mutationFn: () => createVisitor(farmId, { ...v, lastPigContact: v.lastPigContact ? new Date(v.lastPigContact).toISOString() : null }),
     onSuccess: (r) => {
+      draft.clear();
       if (r.warning) toast.warning(r.warning, { duration: 10000 });
       else toast.success("Ingreso registrado");
       setV(EMPTY_VISITOR);
@@ -76,7 +80,7 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
           />
           <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
         </FilterBar>
-        {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}>Registrar ingreso</Button>}
+        {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}><DraftLabel form="biosecurity.visitor">Registrar ingreso</DraftLabel></Button>}
       </Toolbar>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -84,6 +88,7 @@ function Visitors({ farmId, canRecord }: { farmId: string; canRecord: boolean })
             <DialogTitle>Registrar ingreso</DialogTitle>
             <DialogDescription>Personas y vehículos que entran con animales, alimento u otros.</DialogDescription>
           </DialogHeader>
+          <DraftNotice draft={draft} />
           <div className="grid gap-3 sm:grid-cols-2">
             {field("visitorName", "Nombre *")}
             {field("purpose", "Motivo *")}
@@ -166,9 +171,11 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
   const hasFilters = !!search.trim() || filterCount > 0;
   const clearAll = () => { setSearch(""); setType(""); setRange({ from: "", to: "" }); };
   const onError = (e: Error) => toast.error(e.message);
+  const draft = useFormDraft("biosecurity.log", { open, fields: { f: [f, setF] } });
   const add = useMutation({
     mutationFn: () => createLog(farmId, f),
     onSuccess: () => {
+      draft.clear();
       toast.success("Registrado");
       setF({ ...EMPTY_LOG, type: f.type });
       setOpen(false);
@@ -194,7 +201,7 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
           <FilterSelect label="Actividad" allLabel="Todas" value={type} onChange={setType} options={(Object.keys(LOG_TYPES) as LogType[]).map((t) => ({ value: t, label: LOG_TYPES[t] }))} />
           <DateRangeFilter optional from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
         </FilterBar>
-        {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}>Registrar actividad</Button>}
+        {canRecord && <Button className="sm:ml-auto" onClick={() => setOpen(true)}><DraftLabel form="biosecurity.log">Registrar actividad</DraftLabel></Button>}
       </Toolbar>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -206,6 +213,7 @@ function Logs({ farmId, canRecord }: { farmId: string; canRecord: boolean }) {
                 : "Limpieza, desinfección, control de plagas y demás tareas de bioseguridad."}
             </DialogDescription>
           </DialogHeader>
+          <DraftNotice draft={draft} />
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Tipo</Label>

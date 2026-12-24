@@ -1,5 +1,7 @@
 "use client";
 
+import { DraftNotice, DraftLabel } from "@/components/form-draft";
+import { useFormDraft } from "@/hooks/use-form-draft";
 import { matchesSearch } from "@/lib/search";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Can } from "@/components/can";
@@ -99,6 +101,15 @@ export function PurchasesPage() {
   const { active: warehouses, defaultWarehouse } = useWarehouses(farmId);
   const [lines, setLines] = useState<LineDraft[]>([{ ...EMPTY_LINE }]);
 
+  const draft = useFormDraft("finance.purchase", {
+    open,
+    fields: {
+      isOrder: [isOrder, setIsOrder], supplierId: [supplierId, setSupplierId], category: [category, setCategory], purchasedAt: [purchasedAt, setPurchasedAt], terms: [terms, setTerms], creditDays: [creditDays, setCreditDays], installmentCount: [installmentCount, setInstallmentCount],
+      invoiceNumber: [invoiceNumber, setInvoiceNumber], invoiceAuthCode: [invoiceAuthCode, setInvoiceAuthCode], invoiceNonTaxable: [invoiceNonTaxable, setInvoiceNonTaxable], cashAccountId: [cashAccountId, setCashAccountId], paymentMethod: [paymentMethod, setPaymentMethod],
+      discountBob: [discountBob, setDiscountBob], taxBob: [taxBob, setTaxBob], notes: [notes, setNotes], warehouseId: [warehouseId, setWarehouseId], lines: [lines, setLines],
+    },
+  });
+
   const fromIso = dateInputToIso(from);
   const toIso = dateInputToIso(to, true);
 
@@ -185,6 +196,7 @@ export function PurchasesPage() {
         })),
       }),
     onSuccess: () => {
+      draft.clear();
       toast.success(isOrder ? "Pedido guardado. Recíbelo cuando llegue." : "Compra registrada");
       setOpen(false);
       resetForm();
@@ -250,7 +262,7 @@ export function PurchasesPage() {
           </Button>
           <Can permission="finance.purchases.create"><Button onClick={() => setOpen(true)}>
             <Plus className="size-3.5" />
-            Nueva compra
+            <DraftLabel form="finance.purchase">Nueva compra</DraftLabel>
           </Button></Can></>}
       />
 
@@ -357,6 +369,7 @@ export function PurchasesPage() {
               Las líneas ligadas a un insumo suman stock. Indique kg por bolsa para generar bolsas de alimento.
             </DialogDescription>
           </DialogHeader>
+          <DraftNotice draft={draft} />
 
           {isOn("purchaseOrders") && (
             <label className="flex items-center gap-2 text-sm">
