@@ -12,20 +12,21 @@ export const BRAND = {
 type Tone = "auto" | "dark" | "light";
 
 const INK: Record<Tone, string> = { auto: "text-[#0A1F3D] dark:text-white", dark: "text-[#0A1F3D]", light: "text-white" };
-/** Poste del isotipo: azul de marca sobre claro, blanco sobre oscuro. */
-const STEM: Record<Tone, string> = { auto: "fill-[#0066D6] dark:fill-white", dark: "fill-[#0066D6]", light: "fill-white" };
-const THREAD: Record<Tone, string> = { auto: "fill-[#F0583A] dark:fill-[#FF7354]", dark: "fill-[#F0583A]", light: "fill-[#FF7354]" };
 
-/** D de dos cintas: el poste (azul) y la vuelta (coral), que pasa por delante arriba y por detrás abajo. La chica lleva cortes más anchos. */
+/** Una d de un solo trazo que termina en la colita del cerdo, en un solo color. La chica lleva el trazo más grueso. */
 const FULL = {
-  viewBox: "22 10 195 236",
-  stem: "M62 10H100V33H62ZM62 91H100V246H62Z",
-  bowl: "M22 43H126A91 91 0 0 1 126 225H110V187H126A53 53 0 0 0 126 81H22ZM22 187H52V225H22Z",
+  viewBox: "20 14 196 234",
+  ratio: 0.838,
+  stroke: 28,
+  line: "M202 28V150A84 84 0 0 1 34 150A78 78 0 0 1 112 72A48 48 0 0 1 160 120A36 36 0 0 1 124 156",
+  tip: { cx: 122, cy: 154, r: 22 },
 };
 const SMALL = {
-  viewBox: "18 4 197 246",
-  stem: "M60 4H106V27H60ZM60 103H106V250H60Z",
-  bowl: "M18 42H126A89 89 0 0 1 126 220H121V174H126A43 43 0 0 0 126 88H18ZM18 174H45V220H18Z",
+  viewBox: "18 10 200 240",
+  ratio: 0.833,
+  stroke: 36,
+  line: "M200 28V150A82 82 0 0 1 36 150A74 74 0 0 1 110 76A36 36 0 0 1 146 112A30 30 0 0 1 116 142",
+  tip: { cx: 116, cy: 144, r: 26 },
 };
 
 /** Isotipo Desa. `size` es el alto en px; por debajo de 36 usa el dibujo simplificado. */
@@ -43,15 +44,15 @@ export function LogoMark({
   const art = size < 36 ? SMALL : FULL;
   return (
     <svg
-      width={Math.round(size * 0.82)}
+      width={Math.round(size * art.ratio)}
       height={size}
       viewBox={art.viewBox}
       role="img"
       aria-label={title}
-      className={cn("shrink-0", className)}
+      className={cn("shrink-0", INK[tone], className)}
     >
-      <path d={art.stem} className={STEM[tone]} />
-      <path d={art.bowl} className={THREAD[tone]} />
+      <path d={art.line} fill="none" stroke="currentColor" strokeWidth={art.stroke} strokeLinecap="round" />
+      <circle {...art.tip} fill="currentColor" />
     </svg>
   );
 }
