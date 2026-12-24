@@ -8,11 +8,11 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://dehesa-api.lezzz.lol" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://desa-api.lezzz.lol" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://dehesa-api.lezzz.lol" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://desa-api.lezzz.lol" }
     }
   }
 }
