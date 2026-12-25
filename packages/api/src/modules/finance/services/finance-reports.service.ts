@@ -48,6 +48,7 @@ export async function getProfitAndLoss(farmId: string, from?: string, to?: strin
       where: {
         farmId,
         recordedAt: range,
+        voidedAt: null,
         type: { in: ["EXIT", "ANIMAL_TREATMENT", "BATCH_TREATMENT"] },
         item: { category: "MEDICINE" },
         // Las salidas que anulan una compra no son consumo.
@@ -67,7 +68,7 @@ export async function getProfitAndLoss(farmId: string, from?: string, to?: strin
   if (itemIds.length > 0) {
     const ins = await prisma.inventoryMovement.groupBy({
       by: ["itemId"],
-      where: { farmId, itemId: { in: itemIds }, type: "ENTRY", unitCostBob: { not: null } },
+      where: { farmId, itemId: { in: itemIds }, type: "ENTRY", voidedAt: null, unitCostBob: { not: null } },
       _avg: { unitCostBob: true },
     });
     for (const row of ins) avgCosts.set(row.itemId, Number(row._avg.unitCostBob ?? 0));

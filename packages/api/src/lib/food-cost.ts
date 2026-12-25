@@ -1,31 +1,14 @@
 import { prisma, MovementType } from "@greeet/database";
+import { kgPerUnit } from "./food-units.js";
 
-/**
- * El alimento se compra en la unidad del insumo (kg, bolsa, saco, quintal…) pero se consume en kg.
- * Devuelve cuántos kg hay en una unidad del insumo; para unidades tipo bolsa usa el peso de la bolsa.
- * null = no se puede convertir (falta el peso de la bolsa).
- */
-export function kgPerUnit(unit: string, bagWeightKg?: number | null): number | null {
-  const u = unit.trim().toLowerCase().replace(/\.$/, "");
-  if (/^(kg|kgs|kilo|kilos|kilogramo|kilogramos)$/.test(u)) return 1;
-  if (/^(g|gr|gramo|gramos)$/.test(u)) return 0.001;
-  if (/^(t|tn|ton|tonelada|toneladas)$/.test(u)) return 1000;
-  // Quintal boliviano (100 libras).
-  if (/^(qq|quintal|quintales)$/.test(u)) return 46;
-  if (/^(lb|lbs|libra|libras)$/.test(u)) return 0.46;
-  return bagWeightKg && bagWeightKg > 0 ? bagWeightKg : null;
-}
-
-export function isKgUnit(unit: string): boolean {
-  return kgPerUnit(unit, null) === 1;
-}
+export { kgPerUnit };
 
 /** Costo unitario promedio ponderado por cantidad de las últimas entradas con costo (Bs por unidad del insumo). */
 export async function avgUnitCostByItem(farmId: string, itemIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (itemIds.length === 0) return out;
   const entries = await prisma.inventoryMovement.findMany({
-    where: { farmId, itemId: { in: itemIds }, type: MovementType.ENTRY, unitCostBob: { not: null }, quantity: { gt: 0 } },
+    where: { farmId, itemId: { in: itemIds }, type: MovementType.ENTRY, voidedAt: null, unitCostBob: { not: null }, quantity: { gt: 0 } },
     select: { itemId: true, unitCostBob: true, quantity: true },
     orderBy: { recordedAt: "desc" },
   });

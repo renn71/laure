@@ -13,7 +13,7 @@ export async function getValuation(farmId: string, warehouseId?: string) {
     prisma.inventoryItem.findMany({ where: { farmId }, select: { id: true, name: true, unit: true, category: true, stock: true }, orderBy: { name: "asc" } }),
     prisma.warehouseStock.findMany({ where: { farmId, ...(warehouseId ? { warehouseId } : {}) }, select: { warehouseId: true, itemId: true, quantity: true } }),
     prisma.inventoryMovement.findMany({
-      where: { farmId, type: MovementType.ENTRY, unitCostBob: { not: null } },
+      where: { farmId, type: MovementType.ENTRY, voidedAt: null, unitCostBob: { not: null } },
       select: { itemId: true, quantity: true, unitCostBob: true, recordedAt: true },
     }),
     prisma.warehouse.findMany({ where: { farmId, ...(warehouseId ? { id: warehouseId } : {}) }, select: { id: true, name: true } }),

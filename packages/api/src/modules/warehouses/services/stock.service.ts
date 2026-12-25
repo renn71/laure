@@ -1,4 +1,4 @@
-import { prisma, Prisma } from "@greeet/database";
+import { prisma, Prisma, TransferStatus } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
 import { fmtQty } from "../../../lib/format.js";
 import { planAlerts, type WantedAlert } from "../../alerts/lib/plan-alerts.js";
@@ -41,6 +41,19 @@ export async function getWarehouseQuantity(db: Db, warehouseId: string, itemId: 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
+ * Bloquea la existencia de un insumo en un almacén hasta el final de la transacción: dos personas que mueven lo mismo
+ * a la vez se atienden de a una (si no, ambas leerían el mismo saldo y los mismos lotes).
+ */
+export async function lockStock(tx: Prisma.TransactionClient, warehouseId: string, itemId: string) {
+  await tx.$executeRaw`SELECT 1 FROM warehouse_stocks WHERE warehouse_id = ${warehouseId} AND item_id = ${itemId} FOR UPDATE`;
+}
+
+/** Turno para tomar el próximo número (T-12, C-4) de la granja: evita dos con el mismo. */
+export async function lockNumbering(tx: Prisma.TransactionClient, farmId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"warehouse-number:" + farmId}))`;
+}
+
+/**
  * Suma `delta` (puede ser negativo) al stock del insumo en el almacén y al total.
  * Falla si el almacén quedaría en negativo. Devuelve el saldo del almacén tras el cambio.
  */
@@ -74,7 +87,8 @@ export async function applyStockDelta(
   const raw = await getWarehouseQuantity(tx, warehouseId, itemId);
   const next = round(raw);
   if (next !== raw) await tx.warehouseStock.update({ where: key, data: { quantity: next } });
-  const item = await tx.inventoryItem.update({ where: { id: itemId }, data: { stock: { increment: d } } });
+  // Un insumo archivado al que le vuelve a entrar stock deja de estar archivado: si no, ese stock no se vería.
+  const item = await tx.inventoryItem.update({ where: { id: itemId }, data: { stock: { increment: d }, ...(d > 0 ? { archivedAt: null } : {}) } });
   if (round(item.stock) !== item.stock) await tx.inventoryItem.update({ where: { id: itemId }, data: { stock: round(item.stock) } });
   return next;
 }
@@ -84,6 +98,7 @@ export async function setStockAbsolute(
   tx: Prisma.TransactionClient,
   args: { farmId: string; warehouseId: string; itemId: string; quantity: number },
 ): Promise<number> {
+  await lockStock(tx, args.warehouseId, args.itemId);
   const current = await getWarehouseQuantity(tx, args.warehouseId, args.itemId);
   const delta = round(args.quantity - current);
   await applyStockDelta(tx, { ...args, delta });
@@ -98,18 +113,38 @@ export async function recomputeItemTotal(db: Db, itemId: string) {
   return total;
 }
 
-/** Avisos de stock bajo: el total del insumo contra su mínimo y cada almacén contra el suyo, si lo tiene. */
+/** Lo que salió de un almacén y todavía no llegó al otro: por insumo, y por insumo y almacén de destino. */
+export async function inTransitStock(farmId: string, itemId?: string) {
+  const lines = await prisma.inventoryTransferLine.findMany({
+    where: { itemId, transfer: { farmId, status: TransferStatus.IN_TRANSIT } },
+    select: { itemId: true, quantity: true, transfer: { select: { toWarehouseId: true } } },
+  });
+  const byItem = new Map<string, number>();
+  const byDestination = new Map<string, number>();
+  for (const l of lines) {
+    const key = `${l.itemId}:${l.transfer.toWarehouseId}`;
+    byItem.set(l.itemId, round((byItem.get(l.itemId) ?? 0) + l.quantity));
+    byDestination.set(key, round((byDestination.get(key) ?? 0) + l.quantity));
+  }
+  return { byItem, byDestination };
+}
+
+/**
+ * Avisos de stock bajo: el total del insumo contra su mínimo y cada almacén contra el suyo, si lo tiene.
+ * Lo que está en camino cuenta como disponible: ya es de la granja y está por llegar.
+ */
 export async function lowStockAlerts(farmId: string, itemId?: string): Promise<WantedAlert[]> {
-  const [items, rows] = await Promise.all([
-    prisma.inventoryItem.findMany({ where: { farmId, id: itemId, minStock: { not: null } }, select: { name: true, unit: true, stock: true, minStock: true } }),
+  const [transit, items, rows] = await Promise.all([
+    inTransitStock(farmId, itemId),
+    prisma.inventoryItem.findMany({ where: { farmId, id: itemId, archivedAt: null, minStock: { not: null } }, select: { id: true, name: true, unit: true, stock: true, minStock: true } }),
     prisma.warehouseStock.findMany({
-      where: { farmId, itemId, minStock: { not: null } },
-      select: { quantity: true, minStock: true, warehouse: { select: { name: true } }, item: { select: { name: true, unit: true } } },
+      where: { farmId, itemId, minStock: { not: null }, item: { archivedAt: null } },
+      select: { itemId: true, warehouseId: true, quantity: true, minStock: true, warehouse: { select: { name: true } }, item: { select: { name: true, unit: true } } },
     }),
   ]);
   const wanted: WantedAlert[] = [];
-  const add = (prefix: string, quantity: number, min: number, unit: string, legacy: string[] = []) => {
-    if (quantity > min) return;
+  const add = (prefix: string, quantity: number, coming: number, min: number, unit: string, legacy: string[] = []) => {
+    if (quantity + coming > min) return;
     wanted.push({
       type: "STOCK_LOW",
       severity: quantity <= 0 ? "HIGH" : "MEDIUM",
@@ -117,8 +152,8 @@ export async function lowStockAlerts(farmId: string, itemId?: string): Promise<W
       message: `${prefix}${fmtQty(quantity)} ${unit} (mín: ${fmtQty(min)})`,
     });
   };
-  for (const i of items) add(`Stock bajo: ${i.name} — `, i.stock, i.minStock!, i.unit, [`${i.name}: stock bajo (`]);
-  for (const r of rows) add(`Stock bajo en ${r.warehouse.name}: ${r.item.name} — `, r.quantity, r.minStock!, r.item.unit);
+  for (const i of items) add(`Stock bajo: ${i.name} — `, i.stock, transit.byItem.get(i.id) ?? 0, i.minStock!, i.unit, [`${i.name}: stock bajo (`]);
+  for (const r of rows) add(`Stock bajo en ${r.warehouse.name}: ${r.item.name} — `, r.quantity, transit.byDestination.get(`${r.itemId}:${r.warehouseId}`) ?? 0, r.minStock!, r.item.unit);
   return wanted;
 }
 

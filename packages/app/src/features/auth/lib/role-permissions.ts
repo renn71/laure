@@ -29,6 +29,12 @@ const ACTION_PERMISSIONS = {
   operate_warehouse: ['warehouse.movements.create'],
   view_transfers: ['warehouse.transfers.view'],
   receive_transfers: ['warehouse.transfers.edit'],
+  create_transfers: ['warehouse.transfers.create'],
+  view_counts: ['warehouse.counts.view'],
+  open_counts: ['warehouse.counts.create'],
+  count_stock: ['warehouse.counts.edit'],
+  view_purchases: ['warehouse.orders.view'],
+  receive_purchases: ['warehouse.orders.edit'],
   record_visitor: ['biosecurity.visits.create'],
   record_activity: ['biosecurity.logs.create'],
 } satisfies Record<string, string[]>;
@@ -50,7 +56,7 @@ const LEGACY_ACTIONS: Record<FarmRole, ActionKey[]> = {
   CARETAKER: ['create_mother', 'record_cycles', 'create_batch', 'weigh_animal', 'weigh_batch', 'record_food', 'view_food', 'move_animal', 'move_batch', 'discard_animal', 'discard_batch', 'record_observation', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor', 'record_activity'],
   VETERINARIAN: ['apply_treatment', 'record_cycles', 'weigh_animal', 'weigh_batch', 'record_observation', 'discard_animal', 'view_tasks', 'complete_task', 'view_monitor', 'view_warehouse', 'record_visitor', 'record_activity'],
   SECURITY: ['record_observation', 'view_tasks', 'complete_task', 'record_visitor', 'record_activity'],
-  WAREHOUSE: ['view_food', 'view_tasks', 'complete_task', 'view_warehouse', 'operate_warehouse', 'view_transfers', 'receive_transfers'],
+  WAREHOUSE: ['view_food', 'view_tasks', 'complete_task', 'view_warehouse', 'operate_warehouse', 'view_transfers', 'receive_transfers', 'create_transfers', 'view_counts', 'open_counts', 'count_stock', 'view_purchases', 'receive_purchases'],
 };
 
 export function canPerform(role: FarmRole | null | undefined, action: ActionKey): boolean {

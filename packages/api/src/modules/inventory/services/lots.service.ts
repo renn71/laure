@@ -1,5 +1,6 @@
 import { Prisma } from "@greeet/database";
 import { AppError } from "../../../core/errors.js";
+import { lockStock } from "../../warehouses/services/stock.service.js";
 import { isExpired, pickLots, type LotTake } from "../../../lib/lots.js";
 
 /**
@@ -72,6 +73,7 @@ export async function consumeLots(
   tx: Tx,
   args: { itemId: string; warehouseId: string; quantity: number; at: Date; treatment: boolean; lotId?: string },
 ): Promise<LotUse> {
+  await lockStock(tx, args.warehouseId, args.itemId);
   const lots = await openLots(tx, args.itemId, args.warehouseId);
 
   if (args.lotId) {

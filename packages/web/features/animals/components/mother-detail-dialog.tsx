@@ -403,7 +403,7 @@ function actionTitle(action: AnimalActivityAction, details: Record<string, unkno
     case "WEIGHT_DELETED":    return "Registro de peso eliminado";
     case "FOOD_GIVEN":        return `${fmtQty(d.quantityKg)} kg${d.itemName ? ` de ${d.itemName}` : ""}`;
     case "OBSERVATION_ADDED": return `Obs: ${OBS_ES[d.type as string] ?? d.type}`;
-    case "TREATMENT_APPLIED": return `${d.itemName} — ${fmtQty(d.quantity)} ${d.itemUnit}`;
+    case "TREATMENT_APPLIED": return `${d.itemName} — ${fmtQty(d.quantity)} ${d.itemUnit}${d.voided ? " (anulado)" : ""}`;
     case "UPDATED":           return "Información actualizada";
     default:                  return action;
   }

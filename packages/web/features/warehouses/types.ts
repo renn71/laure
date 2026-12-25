@@ -101,6 +101,8 @@ export type KardexMovement = {
   targetWarehouse: { id: string; name: string } | null;
   transfer: { id: string; number: number; status: TransferStatus } | null;
   count: { id: string; number: number } | null;
+  /** Anulado: no cuenta en costos ni reportes. */
+  voidedAt?: string | null;
 };
 
 export type KardexPage = { items: KardexMovement[]; total: number; page: number; pageSize: number; pageCount: number };
@@ -135,7 +137,17 @@ export type InventoryTransfer = {
   toWarehouse: { id: string; name: string };
   createdBy: PersonRef | null;
   receivedBy: PersonRef | null;
-  lines: { id: string; itemId: string; quantity: number; item: { id: string; name: string; unit: string; category: InventoryCategory } }[];
+  lines: { id: string; itemId: string; quantity: number; receivedQuantity?: number | null; item: { id: string; name: string; unit: string; category: InventoryCategory } }[];
+};
+
+/** Pedido de compra que todavía no llegó, sin precios. */
+export type PendingOrder = {
+  id: string;
+  purchasedAt: string;
+  notes: string | null;
+  supplier: { id: string; name: string };
+  warehouse: { id: string; name: string } | null;
+  lines: { id: string; itemId: string | null; description: string; quantity: number; unit: string; bagWeightKg: number | null; item: { name: string; unit: string; category: InventoryCategory } | null }[];
 };
 
 export type TransferInput = {

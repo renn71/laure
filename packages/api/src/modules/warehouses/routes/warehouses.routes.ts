@@ -9,7 +9,11 @@ export const warehousesRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/warehouses/movements", c.listMovementsHandler);
   fastify.get("/warehouses/movements/export", c.exportMovementsHandler);
+  fastify.post("/warehouses/movements/:id/void", c.voidMovementHandler);
   fastify.get("/warehouses/valuation", c.valuationHandler);
+
+  fastify.get("/warehouses/orders", c.listOrdersHandler);
+  fastify.post("/warehouses/orders/:id/receive", c.receiveOrderHandler);
 
   fastify.get("/warehouses/transfers", c.listTransfersHandler);
   fastify.post("/warehouses/transfers", c.createTransferHandler);

@@ -14,6 +14,9 @@ export type InventoryItem = {
   specs: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
+  archivedAt?: string | null;
+  /** Salió de un almacén y todavía no llegó al otro (no está en `stock`). */
+  inTransit?: number;
   /** Stock por almacén (el total está en `stock`). */
   stocks?: { warehouseId: string; quantity: number; minStock: number | null; warehouse: { id: string; name: string; isActive: boolean } }[];
   /** Solo al filtrar por almacén: existencia en ese almacén. */
@@ -36,6 +39,7 @@ export type InventoryMovement = {
   animal: { id: string; earTag: string } | null;
   balanceAfter?: number | null;
   lotNumber?: string | null;
+  voidedAt?: string | null;
   batch?: { id: string; code: string } | null;
   warehouse?: { id: string; name: string } | null;
   targetWarehouse?: { id: string; name: string } | null;

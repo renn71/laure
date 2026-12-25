@@ -78,13 +78,13 @@ export async function getWarehouse(farmId: string, id: string) {
   if (!warehouse) throw new AppError(404, "Almacén no encontrado", "WAREHOUSE_NOT_FOUND");
 
   const stocks = await prisma.warehouseStock.findMany({
-    where: { warehouseId: id },
+    where: { warehouseId: id, item: { archivedAt: null } },
     include: { item: { select: { id: true, name: true, category: true, unit: true, minStock: true } } },
     orderBy: { item: { name: "asc" } },
   });
   const bagCounts = await prisma.foodBag.groupBy({
     by: ["status"],
-    where: { warehouseId: id, status: { not: FoodBagStatus.EMPTY } },
+    where: { warehouseId: id, transferId: null, status: { not: FoodBagStatus.EMPTY } },
     _count: { _all: true },
   });
 

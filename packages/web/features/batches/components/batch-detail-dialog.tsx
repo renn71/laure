@@ -296,7 +296,7 @@ function actionTitle(action: BatchActivityAction, details: Record<string, unknow
     case "OBSERVATION_ADDED":
       return `Observación registrada${d.type ? `: ${d.type}` : ""}`;
     case "TREATMENT_APPLIED":
-      return `Tratamiento: ${d.itemName ?? "—"} — ${fmtQty(d.quantity)} ${d.itemUnit ?? ""}`;
+      return `Tratamiento: ${d.itemName ?? "—"} — ${fmtQty(d.quantity)} ${d.itemUnit ?? ""}${d.voided ? " (anulado)" : ""}`;
     case "UPDATED":
       return "Información actualizada";
     default:

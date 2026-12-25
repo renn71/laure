@@ -34,6 +34,24 @@ export const createTransferSchema = z.object({
   recordedAt: z.string().datetime({ offset: true }).optional(),
 });
 
+/** Lo que llegó de cada insumo, si no llegó todo. Sin líneas: llegó completa. */
+export const receiveTransferSchema = z.object({
+  lines: z.array(z.object({ itemId: z.string().min(1), quantity: z.number().nonnegative() })).max(100).optional(),
+});
+
+export const voidMovementSchema = z.object({ reason: z.string().trim().max(200).optional() });
+
+/** Recepción de un pedido desde el almacén: cantidades y envases, sin precios ni pagos. */
+export const receiveOrderSchema = z.object({
+  warehouseId: z.string().optional(),
+  lines: z.array(z.object({
+    id:        z.string().min(1),
+    quantity:  z.number().positive().optional(),
+    lotNumber: z.string().trim().min(1).max(60).optional(),
+    expiresAt: z.string().datetime({ offset: true }).optional(),
+  })).max(200).default([]),
+});
+
 export const listTransfersQuerySchema = z.object({
   status:      z.nativeEnum(TransferStatus).optional(),
   warehouseId: z.string().optional(),

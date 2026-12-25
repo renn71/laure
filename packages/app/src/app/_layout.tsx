@@ -79,6 +79,8 @@ function ThemedStack() {
         <Stack.Screen name="sync" />
         <Stack.Screen name="diagnostic" />
         <Stack.Screen name="almacen/index" />
+        <Stack.Screen name="almacen/transferir" />
+        <Stack.Screen name="almacen/conteo" />
         <Stack.Screen name="visitas" />
         <Stack.Screen name="(main)" />
       </Stack>

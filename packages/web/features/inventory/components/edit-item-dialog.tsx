@@ -31,8 +31,8 @@ export function EditItemDialog({ farmId, item, onClose }: { farmId: string; item
       updateInventoryItem(farmId, item.id, {
         name: form.name.trim(),
         unit: form.unit.trim(),
-        ...(form.minStock !== "" ? { minStock: Number(form.minStock) } : {}),
-        notes: form.notes.trim(),
+        minStock: form.minStock === "" ? null : Number(form.minStock),
+        notes: form.notes.trim() || null,
         ...(medicine
           ? { withdrawalDays: form.withdrawalDays === "" ? null : Number(form.withdrawalDays), specs: { ...item.specs, ...specs } }
           : {}),

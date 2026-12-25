@@ -8,6 +8,9 @@ import {
   createTransferSchema,
   listTransfersQuerySchema,
   listMovementsQuerySchema,
+  receiveTransferSchema,
+  voidMovementSchema,
+  receiveOrderSchema,
   createCountSchema,
   updateCountLinesSchema,
   tenantSettingsSchema,
@@ -16,6 +19,8 @@ import * as warehouses from "../services/warehouses.service.js";
 import * as movements from "../services/movements.service.js";
 import * as transfers from "../services/transfers.service.js";
 import * as counts from "../services/counts.service.js";
+import { listPendingOrders, receiveOrder } from "../services/orders.service.js";
+import { voidMovement } from "../../inventory/services/void.service.js";
 import { getValuation } from "../services/valuation.service.js";
 import { inventoryContext } from "../services/access.service.js";
 import { getInventorySettingsWithLocks, updateInventorySettingsAsTenant } from "../services/settings.service.js";
@@ -115,6 +120,12 @@ export async function exportMovementsHandler(request: FastifyRequest, reply: Fas
     .send(csv);
 }
 
+export async function voidMovementHandler(request: FastifyRequest, reply: FastifyReply) {
+  const p = await manager(request, reply); if (!p) return;
+  const { reason } = parse(voidMovementSchema, request.body ?? {});
+  return voidMovement(p.farmId, p.id, request.claims!.sub, reason);
+}
+
 export async function valuationHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = request.params as Params;
   if (!(await assertCan(reply, request.claims!, p.farmId, ["warehouse.stock.costs"]))) return;
@@ -138,12 +149,26 @@ export async function createTransferHandler(request: FastifyRequest, reply: Fast
 
 export async function receiveTransferHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
-  return transfers.receiveTransfer(p.farmId, p.id, request.claims!.sub);
+  const body = parse(receiveTransferSchema, request.body ?? {});
+  return transfers.receiveTransfer(p.farmId, p.id, request.claims!.sub, body);
 }
 
 export async function cancelTransferHandler(request: FastifyRequest, reply: FastifyReply) {
   const p = await manager(request, reply); if (!p) return;
   return transfers.cancelTransfer(p.farmId, p.id, request.claims!.sub);
+}
+
+// ── Compras por recibir ───────────────────────────────────────────────────────
+
+export async function listOrdersHandler(request: FastifyRequest, reply: FastifyReply) {
+  const p = await tenant(request, reply); if (!p) return;
+  return listPendingOrders(p.farmId);
+}
+
+export async function receiveOrderHandler(request: FastifyRequest, reply: FastifyReply) {
+  const p = await manager(request, reply); if (!p) return;
+  const body = parse(receiveOrderSchema, request.body ?? {});
+  return receiveOrder(p.farmId, p.id, body, request.claims!.sub);
 }
 
 // ── Conteos físicos ───────────────────────────────────────────────────────────

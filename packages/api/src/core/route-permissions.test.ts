@@ -53,6 +53,11 @@ test("el dinero exige finanzas, no almacén ni ventas", () => {
     denies("POST", path, "finance.purchases.view");
   }
   denies("GET", "purchases", "warehouse.stock.view");
+  // El almacén recibe lo comprado por su propia ruta, que no muestra precios.
+  denies("POST", "purchases/x/receive", "warehouse.orders.edit");
+  needs("POST", "warehouses/orders/x/receive", "warehouse.orders.edit");
+  needs("POST", "warehouses/movements/x/void", "warehouse.movements.delete");
+  denies("POST", "warehouses/movements/x/void", "warehouse.places.edit");
   denies("GET", "cash-accounts", "sales.orders.view");
 });
 

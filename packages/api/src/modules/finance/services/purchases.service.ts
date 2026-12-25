@@ -241,8 +241,11 @@ async function settle(
   }
 }
 
-/** Recibe un pedido: se ajusta a lo que llegó (cantidad, costo, lote) y recién entonces mueve stock y dinero. */
-export async function receivePurchase(farmId: string, id: string, body: z.infer<typeof receivePurchaseSchema>, userId: string) {
+/**
+ * Recibe un pedido: se ajusta a lo que llegó (cantidad, costo, lote) y recién entonces mueve stock y dinero.
+ * `payLater`: lo recibe el almacén, que no maneja la caja. Un pedido al contado queda por pagar para que lo pague Finanzas.
+ */
+export async function receivePurchase(farmId: string, id: string, body: z.infer<typeof receivePurchaseSchema>, userId: string, opts: { payLater?: boolean } = {}) {
   const order = await prisma.purchase.findFirst({ where: { id, farmId }, include: { lines: true, supplier: true } });
   if (!order) throw new AppError(404, "Pedido no encontrado", "PURCHASE_NOT_FOUND");
   if (order.status !== PurchaseStatus.DRAFT) throw new AppError(409, "Este pedido ya fue recibido o anulado", "PURCHASE_NOT_PENDING");
@@ -272,7 +275,7 @@ export async function receivePurchase(farmId: string, id: string, body: z.infer<
     const claimed = await tx.purchase.updateMany({ where: { id, status: PurchaseStatus.DRAFT }, data: { status: PurchaseStatus.RECEIVED } });
     if (claimed.count === 0) throw new AppError(409, "Este pedido ya fue recibido", "PURCHASE_NOT_PENDING");
 
-    const isCash = order.terms === PaymentTerms.CASH;
+    const isCash = order.terms === PaymentTerms.CASH && !opts.payLater;
     const cashAccountId = isCash ? await resolveCashAccountId(tx, farmId, body.cashAccountId) : null;
     const warehouse = order.appliesToStock ? await resolveWarehouse(tx, farmId, body.warehouseId ?? order.warehouseId) : null;
     for (const l of lines) {
@@ -294,6 +297,7 @@ export async function receivePurchase(farmId: string, id: string, body: z.infer<
         subtotalBob,
         totalBob,
         paidBob: isCash ? totalBob : 0,
+        ...(order.terms === PaymentTerms.CASH && opts.payLater ? { terms: PaymentTerms.CREDIT, creditDays: 0, installmentCount: 1 } : {}),
         cashAccountId,
         warehouseId: warehouse?.id ?? null,
         invoiceNumber: body.invoiceNumber ?? order.invoiceNumber,
@@ -422,9 +426,12 @@ export async function cancelPurchase(farmId: string, id: string, userId: string)
   await assertPeriodOpen(prisma, farmId, purchase.purchasedAt);
 
   return prisma.$transaction(async (tx) => {
+    // Primero se marca anulada: dos clics seguidos no pueden sacar el stock ni devolver el dinero dos veces.
+    const claimed = await tx.purchase.updateMany({ where: { id, status: purchase.status }, data: { status: PurchaseStatus.CANCELLED } });
+    if (claimed.count === 0) throw new AppError(409, "La compra ya fue anulada", "PURCHASE_CANCELLED");
     // Bolsas de alimento creadas por la compra: si alguna ya se abrió, la compra ya se usó y no se anula.
-    const bags = await tx.foodBag.findMany({ where: { farmId, notes: `Compra ${purchase.id}` }, select: { id: true, status: true } });
-    if (bags.some((b) => b.status !== FoodBagStatus.SEALED)) {
+    const bags = await tx.foodBag.findMany({ where: { farmId, notes: `Compra ${purchase.id}` }, select: { id: true, status: true, transferId: true } });
+    if (bags.some((b) => b.status !== FoodBagStatus.SEALED || b.transferId)) {
       throw new AppError(409, "Ya se abrieron bolsas de esta compra; registra una devolución o ajuste en vez de anularla", "PURCHASE_ALREADY_USED");
     }
     if (bags.length > 0) await tx.foodBag.deleteMany({ where: { id: { in: bags.map((b) => b.id) } } });

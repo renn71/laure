@@ -6,10 +6,11 @@ function inv(farmId: string, path: string) {
 }
 
 
-export async function listInventory(farmId: string, category?: InventoryCategory, warehouseId?: string): Promise<InventoryItem[]> {
+export async function listInventory(farmId: string, category?: InventoryCategory, warehouseId?: string, archived = false): Promise<InventoryItem[]> {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (warehouseId) params.set("warehouseId", warehouseId);
+  if (archived) params.set("archived", "true");
   const qs = params.toString() ? `?${params.toString()}` : "";
   return json(await apiFetch(inv(farmId, qs)));
 }
@@ -33,7 +34,7 @@ export async function createInventoryItem(
 export async function updateInventoryItem(
   farmId: string,
   id: string,
-  body: { name?: string; category?: InventoryCategory; unit?: string; minStock?: number | null; withdrawalDays?: number | null; notes?: string | null; specs?: Record<string, unknown> },
+  body: { name?: string; category?: InventoryCategory; unit?: string; minStock?: number | null; withdrawalDays?: number | null; notes?: string | null; specs?: Record<string, unknown>; archived?: boolean },
 ): Promise<InventoryItem> {
   return json(await apiFetch(inv(farmId, `/${id}`), { method: "PATCH", json: body }));
 }

@@ -8,8 +8,8 @@ import * as inventoryService from "../services/inventory.service.js";
 export async function listItemsHandler(request: FastifyRequest, reply: FastifyReply) {
   const { farmId } = request.params as { farmId: string };
   if (!(await assertTenant(reply, request.claims!, farmId))) return;
-  const { category, warehouseId } = request.query as { category?: string; warehouseId?: string };
-  return inventoryService.listItems(farmId, category, warehouseId);
+  const { category, warehouseId, archived } = request.query as { category?: string; warehouseId?: string; archived?: string };
+  return inventoryService.listItems(farmId, category, warehouseId, archived === "true");
 }
 
 export async function createItemHandler(request: FastifyRequest, reply: FastifyReply) {

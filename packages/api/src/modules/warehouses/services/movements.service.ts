@@ -73,7 +73,7 @@ export async function exportMovementsCsv(farmId: string, q: Query): Promise<stri
   });
   const header = [
     "Fecha", "Insumo", "Unidad", "Tipo", "Almacén", "Contraparte", "Entrada", "Salida", "Saldo almacén",
-    "Costo unitario (Bs)", "Animal", "Lote", "Transferencia", "Conteo", "Diagnóstico", "Notas", "Usuario",
+    "Costo unitario (Bs)", "Animal", "Lote", "Transferencia", "Conteo", "Diagnóstico", "Notas", "Usuario", "Anulado",
   ];
   const lines = rows.map((m) => {
     const incoming = INCOMING_TYPES.includes(m.type);
@@ -96,6 +96,7 @@ export async function exportMovementsCsv(farmId: string, q: Query): Promise<stri
       m.diagnosis ?? "",
       m.notes ?? "",
       m.user ? `${m.user.firstName} ${m.user.lastName}` : "",
+      m.voidedAt ? "Sí" : "",
     ].map(csvCell).join(",");
   });
   // BOM para que Excel abra bien los acentos.

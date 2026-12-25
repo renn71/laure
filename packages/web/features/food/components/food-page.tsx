@@ -122,7 +122,7 @@ function MoveBagDialog({ farmId, bag, warehouses, onClose }: { farmId: string; b
           <DialogTitle>Mover bolsa #{bag.bagNumber}</DialogTitle>
           <DialogDescription>
             {bag.item.name} · ahora en {bag.warehouse?.name ?? "sin almacén"}
-            {bag.status === "SEALED" ? ". El stock del insumo se traslada con la bolsa." : "."}
+            . El stock se traslada con la bolsa.
           </DialogDescription>
         </DialogHeader>
         <WarehouseSelect warehouses={warehouses} value={target} onChange={setTarget} exclude={bag.warehouseId ?? undefined} placeholder="Almacén de destino" />
@@ -148,7 +148,7 @@ function BagActions({ bag, canMove, className, ...h }: BagHandlers & { bag: Food
         { label: "Mover a otro almacén", icon: <ArrowLeftRight />, hidden: empty || !canMove, onSelect: h.onMove },
         {
           label: "Marcar como vacía", icon: <PackageX />, destructive: true, permission: "warehouse.food.edit", hidden: empty, onSelect: h.onEmpty,
-          confirm: { title: `¿Marcar la bolsa #${bag.bagNumber} como vacía?`, description: "Dejará de contar como alimento disponible." },
+          confirm: { title: `¿Marcar la bolsa #${bag.bagNumber} como vacía?`, description: "Lo que le quede se descuenta del stock." },
         },
       ]}
     />
@@ -311,6 +311,8 @@ export function FoodPage() {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["food-bags", farmId] });
       await qc.invalidateQueries({ queryKey: ["food-projection", farmId] });
+      await qc.invalidateQueries({ queryKey: ["inventory", farmId] });
+      await qc.invalidateQueries({ queryKey: ["kardex", farmId] });
       toast.success("Bolsa marcada como vacía");
     },
     onError: (e: Error) => toast.error(e.message),

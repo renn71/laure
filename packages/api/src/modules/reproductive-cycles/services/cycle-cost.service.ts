@@ -50,6 +50,7 @@ export async function getCycleCost(farmId: string, cycleId: string): Promise<Cyc
     where: {
       farmId,
       cycleId,
+      voidedAt: null,
       type: { in: [MovementType.ANIMAL_TREATMENT, MovementType.BATCH_TREATMENT] },
     },
     select: { quantity: true, unitCostBob: true, itemId: true },

@@ -2,11 +2,11 @@
 
 import { fmtQty } from "@/lib/format";
 import { LoginRedirect } from "@/components/login-redirect";
-import { DateRangeFilter, FilterBar, FilterSelect, PageHeader, Toolbar } from "@/components/ds";
+import { DateRangeFilter, FilterBar, FilterSelect, PageHeader, RowActions, Toolbar } from "@/components/ds";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowLeft, ArrowRight, Download, History, Loader2 } from "lucide-react";
+import { ArrowLeftRight, ArrowLeft, ArrowRight, Download, History, Loader2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { useWarehouses } from "../hooks/use-warehouses";
 import { isTransfer, movementDirection, type KardexMovement } from "../types";
 import { warehouseFilterOptions } from "./warehouse-select";
 import { TransferDialog } from "./transfer-dialog";
+import { VoidMovementDialog } from "./void-movement-dialog";
 
 const PAGE_SIZE = 50;
 const FILTER_TYPES: MovementType[] = ["ENTRY", "EXIT", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "ANIMAL_TREATMENT", "BATCH_TREATMENT", "DISCARD"];
@@ -34,7 +35,19 @@ export const DIRECTION_STYLE = {
 
 const SHORT_LABEL: Partial<Record<MovementType, string>> = { TRANSFER_OUT: "Transf. salida", TRANSFER_IN: "Transf. entrada" };
 
+/** Transferencias, conteos, compras y consumos de bolsas se corrigen desde su propia pantalla. */
+const VOIDABLE: MovementType[] = ["ENTRY", "EXIT", "DISCARD", "ANIMAL_TREATMENT", "BATCH_TREATMENT"];
+const canVoid = (m: KardexMovement) =>
+  !m.voidedAt && !m.transfer && !m.count && VOIDABLE.includes(m.type) && !/^(Compra |Anulación de compra |Consumo bolsa #|Bolsa #\d+ vaciada)/.test(m.notes ?? "");
+
 function TypeTag({ m }: { m: KardexMovement }) {
+  if (m.voidedAt) {
+    return (
+      <span className="inline-flex w-fit items-center whitespace-nowrap rounded-[6px] bg-muted px-2 py-0.5 text-[11px] font-medium leading-4 text-muted-foreground">
+        {SHORT_LABEL[m.type] ?? MOVEMENT_TYPE_LABELS[m.type]} anulada
+      </span>
+    );
+  }
   return (
     <span className={cn("inline-flex w-fit items-center rounded-[6px] px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap", DIRECTION_STYLE[movementDirection(m)])}>
       {SHORT_LABEL[m.type] ?? MOVEMENT_TYPE_LABELS[m.type]}
@@ -42,11 +55,15 @@ function TypeTag({ m }: { m: KardexMovement }) {
   );
 }
 
+function MovementActions({ m, onVoid }: { m: KardexMovement; onVoid: (m: KardexMovement) => void }) {
+  return <RowActions actions={[{ label: "Anular", icon: <Undo2 />, permission: "warehouse.movements.delete", hidden: !canVoid(m), onSelect: () => onVoid(m) }]} />;
+}
+
 function SignedQty({ m }: { m: KardexMovement }) {
   const dir = movementDirection(m);
   const sign = dir === "in" ? "+" : dir === "out" ? "−" : "=";
   return (
-    <span className="tabular-nums whitespace-nowrap">
+    <span className={cn("tabular-nums whitespace-nowrap", m.voidedAt && "text-muted-foreground line-through")}>
       {sign}{fmtQty(m.quantity)} <span className="text-muted-foreground">{m.item.unit}</span>
     </span>
   );
@@ -55,15 +72,15 @@ function SignedQty({ m }: { m: KardexMovement }) {
 function Place({ m }: { m: KardexMovement }) {
   if (!isTransfer(m.type) || !m.targetWarehouse) return <span>{m.warehouse?.name ?? "—"}</span>;
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">
       {m.warehouse?.name ?? "—"}
-      <span className="text-xs text-muted-foreground">{m.type === "TRANSFER_OUT" ? `→ ${m.targetWarehouse.name}` : `← ${m.targetWarehouse.name}`}</span>
+      <span className="whitespace-nowrap text-xs text-muted-foreground">{m.type === "TRANSFER_OUT" ? `→ ${m.targetWarehouse.name}` : `← ${m.targetWarehouse.name}`}</span>
     </span>
   );
 }
 
 function reference(m: KardexMovement) {
-  return [m.animal?.earTag, m.batch ? `Lote ${m.batch.code}` : null, m.diagnosis, m.notes].filter(Boolean).join(" · ");
+  return [m.animal?.earTag, m.batch ? `Lote ${m.batch.code}` : null, m.diagnosis, m.notes?.replace(/ompra c[a-z0-9]{20,}/, "ompra")].filter(Boolean).join(" · ");
 }
 
 function formatDateTime(iso: string) {
@@ -85,6 +102,7 @@ export function KardexPage() {
   const [page, setPage] = useState(1);
   const [transferOpen, setTransferOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [voiding, setVoiding] = useState<KardexMovement | null>(null);
 
   const whFilter = warehouseId || undefined;
   const itemFilter = itemId || undefined;
@@ -184,7 +202,10 @@ export function KardexPage() {
                   <TypeTag m={m} />
                   <span>{formatDateTime(m.recordedAt)}</span>
                 </div>
-                {reference(m) && <p className="truncate text-xs text-muted-foreground">{reference(m)}</p>}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-xs text-muted-foreground">{reference(m)}</p>
+                  <MovementActions m={m} onVoid={setVoiding} />
+                </div>
               </li>
             ))}
           </ul>
@@ -199,8 +220,8 @@ export function KardexPage() {
                 <TableHead>Almacén</TableHead>
                 <TableHead className="text-right">Cantidad</TableHead>
                 <TableHead className="hidden text-right lg:table-cell">Saldo</TableHead>
-                <TableHead className="hidden xl:table-cell">Referencia</TableHead>
-                <TableHead className="hidden lg:table-cell">Usuario</TableHead>
+                <TableHead className="hidden lg:table-cell">Referencia</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -209,15 +230,16 @@ export function KardexPage() {
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(m.recordedAt)}</TableCell>
                   <TableCell className="font-medium">{m.item.name}</TableCell>
                   <TableCell><TypeTag m={m} /></TableCell>
-                  <TableCell className="text-muted-foreground"><Place m={m} /></TableCell>
+                  <TableCell className="max-w-44 text-muted-foreground"><Place m={m} /></TableCell>
                   <TableCell className="text-right"><SignedQty m={m} /></TableCell>
-                  <TableCell className="hidden text-right tabular-nums text-muted-foreground lg:table-cell">
+                  <TableCell className="hidden whitespace-nowrap text-right tabular-nums text-muted-foreground lg:table-cell">
                     {m.balanceAfter != null ? `${fmtQty(m.balanceAfter)} ${m.item.unit}` : "—"}
                   </TableCell>
-                  <TableCell className="hidden max-w-56 truncate text-muted-foreground xl:table-cell">{reference(m) || "—"}</TableCell>
-                  <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
-                    {m.user ? `${m.user.firstName} ${m.user.lastName}` : "—"}
+                  <TableCell className="hidden max-w-56 text-muted-foreground lg:table-cell">
+                    <p className="truncate" title={reference(m)}>{reference(m) || "—"}</p>
+                    {m.user && <p className="truncate text-xs">{m.user.firstName} {m.user.lastName}</p>}
                   </TableCell>
+                  <TableCell className="text-right"><MovementActions m={m} onVoid={setVoiding} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -244,6 +266,7 @@ export function KardexPage() {
         </div>
       )}
 
+      {voiding && <VoidMovementDialog farmId={farmId} movement={voiding} onClose={() => setVoiding(null)} />}
       {transferOpen && (
         <TransferDialog farmId={farmId} open initialFromId={whFilter} initialItemId={itemFilter} onOpenChange={setTransferOpen} />
       )}

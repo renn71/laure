@@ -18,11 +18,13 @@ import { listInventory } from "@/features/inventory/lib/api";
 import { AddMovementDialog } from "@/features/inventory/components/add-movement-dialog";
 import { CreateItemDialog } from "@/features/inventory/components/create-item-dialog";
 import { StockSectionTabs } from "@/features/inventory/components/stock-section-tabs";
+import { useItemActions } from "@/features/inventory/hooks/use-item-actions";
 import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, MOVEMENT_PERMISSIONS, type InventoryCategory, type InventoryItem } from "@/features/inventory/types";
 import { useInventoryContext, useWarehouses } from "../hooks/use-warehouses";
 import { getValuation } from "../lib/api";
 import { bob } from "../types";
 import { warehouseFilterOptions } from "./warehouse-select";
+import { PendingOrders } from "./pending-orders";
 import { TransferDialog } from "./transfer-dialog";
 
 
@@ -66,17 +68,27 @@ export function StockPage() {
   const [warehouseId, setWarehouseId] = useState("");
   const [category, setCategory] = useState<InventoryCategory | "">("");
   const [search, setSearch] = useState("");
-  const [onlyAlerts, setOnlyAlerts] = useState(false);
+  const [stockView, setStockView] = useState<"" | "low" | "archived">("");
+  const onlyAlerts = stockView === "low";
+  const archived = stockView === "archived";
   const [movementItem, setMovementItem] = useState<InventoryItem | null>(null);
   const [transfer, setTransfer] = useState<{ from?: string; itemId?: string } | null>(null);
 
   const whFilter = warehouseId || undefined;
 
-  const { data: items = [], isLoading } = useQuery({
+  const { data: current = [], isLoading: loadingCurrent } = useQuery({
     enabled: !!farmId,
     queryKey: ["inventory", farmId],
     queryFn: () => listInventory(farmId!),
   });
+  const { data: old = [], isLoading: loadingOld } = useQuery({
+    enabled: !!farmId && archived,
+    queryKey: ["inventory", farmId, "archived"],
+    queryFn: () => listInventory(farmId!, undefined, undefined, true),
+  });
+  const items = archived ? old : current;
+  const isLoading = archived ? loadingOld : loadingCurrent;
+  const { itemActions, itemDialogs } = useItemActions(farmId);
 
   const rows = useMemo(() => {
     return items
@@ -86,7 +98,9 @@ export function StockPage() {
         const min = whFilter ? row?.minStock ?? null : item.minStock;
         const cost = valuation?.items.find((v) => v.itemId === item.id)?.unitCostBob ?? null;
         const value = cost != null ? Math.round(Math.max(qty, 0) * cost * 100) / 100 : null;
-        return { item, qty, min, level: levelOf(qty, min), present: whFilter ? !!row : true, value };
+        // Lo que está en camino ya es de la granja: no hace falta reponerlo.
+        const coming = whFilter ? 0 : item.inTransit ?? 0;
+        return { item, qty, min, level: item.archivedAt ? ("none" as const) : levelOf(qty + coming, min), present: whFilter ? !!row : true, value };
       })
       .filter((r) => r.present || r.qty !== 0)
       .filter((r) => !category || r.item.category === category)
@@ -97,13 +111,13 @@ export function StockPage() {
   const totalValue = rows.reduce((acc, r) => acc + (r.value ?? 0), 0);
 
   const alertCount = useMemo(
-    () => items.filter((i) => { const l = levelOf(i.stock, i.minStock); return l === "low" || l === "out"; }).length,
-    [items],
+    () => current.filter((i) => { const l = levelOf(i.stock + (i.inTransit ?? 0), i.minStock); return l === "low" || l === "out"; }).length,
+    [current],
   );
 
-  const filterCount = [whFilter, category, onlyAlerts].filter(Boolean).length;
+  const filterCount = [whFilter, category, stockView].filter(Boolean).length;
   const hasFilters = !!search.trim() || filterCount > 0;
-  function clearAll() { setWarehouseId(""); setCategory(""); setSearch(""); setOnlyAlerts(false); }
+  function clearAll() { setWarehouseId(""); setCategory(""); setSearch(""); setStockView(""); }
 
   if (meLoading) return null;
   if (!me) return <LoginRedirect />;
@@ -113,7 +127,7 @@ export function StockPage() {
 
   function distribution(item: InventoryItem) {
     const parts = (item.stocks ?? []).filter((s) => s.quantity !== 0);
-    if (parts.length === 0) return <span className="text-muted-foreground">—</span>;
+    if (parts.length === 0 && !item.inTransit) return <span className="text-muted-foreground">—</span>;
     return (
       <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
         {parts.map((s) => (
@@ -121,6 +135,7 @@ export function StockPage() {
             {s.warehouse.name} <span className="font-medium text-foreground tabular-nums">{fmtQty(s.quantity)}</span>
           </span>
         ))}
+        {!!item.inTransit && <span className="whitespace-nowrap">En camino <span className="font-medium text-foreground tabular-nums">{fmtQty(item.inTransit)}</span></span>}
       </span>
     );
   }
@@ -130,10 +145,11 @@ export function StockPage() {
       <RowActions
         actions={[
           { label: "Ver movimientos", icon: <Eye />, primary: true, permission: "warehouse.movements.view", href: `/almacen/movimientos?insumo=${item.id}${whFilter ? `&almacen=${whFilter}` : ""}` },
-          { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, permission: MOVEMENT_PERMISSIONS, onSelect: () => setMovementItem(item) },
+          { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, permission: MOVEMENT_PERMISSIONS, hidden: !!item.archivedAt, onSelect: () => setMovementItem(item) },
           ...(canTransfer && multi
             ? [{ label: "Transferir", icon: <ArrowLeftRight />, hidden: item.stock <= 0, onSelect: () => setTransfer({ from: whFilter, itemId: item.id }) }]
             : []),
+          ...itemActions(item),
         ]}
       />
     );
@@ -151,6 +167,8 @@ export function StockPage() {
           )}
           {canMe(me, "warehouse.stock.create") && <CreateItemDialog farmId={farmId} />}</>}
       />
+
+      <PendingOrders farmId={farmId} />
 
       <StockSectionTabs>
       {canSeeValue && valuation && (
@@ -180,9 +198,9 @@ export function StockPage() {
           <FilterSelect
             label="Stock"
             allLabel="Todos"
-            value={onlyAlerts ? "low" : ""}
-            onChange={(v) => setOnlyAlerts(v === "low")}
-            options={[{ value: "low", label: "Por reponer", count: alertCount }]}
+            value={stockView}
+            onChange={setStockView}
+            options={[{ value: "low", label: "Por reponer", count: alertCount }, { value: "archived", label: "Archivados" }]}
           />
         </FilterBar>
       </Toolbar>
@@ -253,6 +271,7 @@ export function StockPage() {
 
       </StockSectionTabs>
 
+      {itemDialogs}
       {movementItem && (
         <AddMovementDialog
           farmId={farmId}

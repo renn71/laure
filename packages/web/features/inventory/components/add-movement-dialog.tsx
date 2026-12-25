@@ -1,5 +1,6 @@
 "use client";
 
+import { kgPerUnit } from "@greeet/shared";
 import { fmtQty } from "@/lib/format";
 import { useAccess } from "@/features/access/hooks/use-access";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,16 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
   });
   const lots = allLots.filter((l) => l.itemId === item.id && l.quantity > 0 && (!l.warehouse || l.warehouse.id === warehouseId));
 
+  // Entrada de alimento con bolsas: la cantidad sale de ellas (en kg, o en bolsas si así se mide el insumo).
+  const foodEntry = item.category === "FOOD" && type === "ENTRY" && isOn("feedBags");
+  const perUnit = kgPerUnit(item.unit);
+  function setBags(count: string, weight: string) {
+    setBagCount(count); setWeightPerBag(weight);
+    const n = parseInt(count, 10), kg = parseFloat(weight);
+    if (n > 0 && kg > 0) setQuantity(String(perUnit ? Math.round((n * kg / perUnit) * 1000) / 1000 : n));
+  }
+  const bagsHalf = foodEntry && !bagCount !== !weightPerBag;
+
   const aliveAnimals = animals.filter((a) => a.status === "ALIVE");
 
   const availableTypes = isAdmin
@@ -105,8 +116,8 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
         ...(type === "ENTRY" && lotNumber.trim() && expires ? { lotNumber: lotNumber.trim(), expiresAt: `${expires}T12:00:00Z` } : {}),
         ...(diagnosis.trim() ? { diagnosis: diagnosis.trim() } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
-        ...(item.category === "FOOD" && type === "ENTRY" && bagCount ? { bagCount: parseInt(bagCount, 10) } : {}),
-        ...(item.category === "FOOD" && type === "ENTRY" && weightPerBag ? { weightPerBag: parseFloat(weightPerBag) } : {}),
+        ...(foodEntry && bagCount ? { bagCount: parseInt(bagCount, 10) } : {}),
+        ...(foodEntry && weightPerBag ? { weightPerBag: parseFloat(weightPerBag) } : {}),
         ...(type === "ENTRY" && unitCostBob ? { unitCostBob: parseFloat(unitCostBob) } : {}),
         ...(warehouseId ? { warehouseId } : {}),
       }),
@@ -116,6 +127,8 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
       await qc.invalidateQueries({ queryKey: ["inventory-lots", farmId] });
       await qc.invalidateQueries({ queryKey: ["farm-treatments", farmId] });
       await qc.invalidateQueries({ queryKey: ["kardex", farmId] });
+      await qc.invalidateQueries({ queryKey: ["food-bags", farmId] });
+      await qc.invalidateQueries({ queryKey: ["food-projection", farmId] });
       await qc.invalidateQueries({ queryKey: ["warehouses", farmId] });
       await qc.invalidateQueries({ queryKey: ["warehouse", farmId] });
       toast.success("Movimiento registrado");
@@ -160,25 +173,14 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
-            <Label>{type === "ADJUSTMENT" ? `Saldo real contado (${item.unit}) *` : `Cantidad (${item.unit}) *`}</Label>
-            <Input
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              placeholder="Ej. 5"
-            />
-          </div>
-          {item.category === "FOOD" && type === "ENTRY" && (
+          {foodEntry && (
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>N° de bolsas</Label>
                 <Input
                   type="number" min="1" step="1"
                   value={bagCount}
-                  onChange={(e) => setBagCount(e.target.value)}
+                  onChange={(e) => setBags(e.target.value, weightPerBag)}
                   placeholder="Ej. 10"
                 />
               </div>
@@ -187,12 +189,26 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
                 <Input
                   type="number" min="0.1" step="0.1"
                   value={weightPerBag}
-                  onChange={(e) => setWeightPerBag(e.target.value)}
+                  onChange={(e) => setBags(bagCount, e.target.value)}
                   placeholder="Ej. 40"
                 />
               </div>
+              <p className="col-span-2 text-xs text-muted-foreground">
+                {bagsHalf ? "Completa las bolsas y el peso de cada una." : !bagCount ? "Sin bolsas entra al stock, pero no se podrá registrar cuánto comió cada corral." : "La cantidad se calcula con las bolsas."}
+              </p>
             </div>
           )}
+          <div className="space-y-1.5">
+            <Label>{type === "ADJUSTMENT" ? `Saldo real contado (${item.unit}) *` : `Cantidad (${item.unit}) *`}</Label>
+            <Input
+              type="number"
+              min="0"
+              step="any"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              placeholder="Ej. 5"
+            />
+          </div>
           {type === "ENTRY" && (
             <div className="space-y-1.5">
               <Label>Costo unitario (Bs/{item.unit})</Label>
@@ -284,7 +300,7 @@ export function AddMovementDialog({ farmId, item, isAdmin, warehouseId: initialW
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
           <Button
             type="button"
-            disabled={!quantity || isNaN(parseFloat(quantity)) || (type === "BATCH_TREATMENT" && !batchId) || (type === "ENTRY" && !lotNumber.trim() !== !expires) || save.isPending}
+            disabled={!quantity || bagsHalf || isNaN(parseFloat(quantity)) || (type === "BATCH_TREATMENT" && !batchId) || (type === "ENTRY" && !lotNumber.trim() !== !expires) || save.isPending}
             onClick={() => save.mutate()}
           >
             Registrar

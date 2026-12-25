@@ -258,6 +258,12 @@ export const MODULES: ModuleDef[] = [
         "movements", "Movimientos",
         act("view", "Ver movimientos", "warehouse.view"),
         act("create", "Registrar entradas y ajustes", "warehouse.manage"),
+        act("delete", "Anular movimientos", "warehouse.manage"),
+      ),
+      view(
+        "orders", "Compras por recibir",
+        act("view", "Ver lo que falta llegar (sin precios)", "warehouse.view"),
+        act("edit", "Recibir lo que llegó", "warehouse.manage"),
       ),
       view(
         "transfers", "Transferencias",

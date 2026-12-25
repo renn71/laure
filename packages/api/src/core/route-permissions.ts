@@ -132,6 +132,9 @@ const RULES: Rule[] = [
   rule(["PATCH"], /^food\/bags\/[^/]+$/, ["warehouse.food.edit"]),
   rule(GET, /^warehouses\/valuation$/, ["warehouse.stock.costs"]),
   rule(GET, /^warehouses\/movements(\/export)?$/, ["warehouse.movements.view"]),
+  rule(["POST"], /^warehouses\/movements\/[^/]+\/void$/, ["warehouse.movements.delete"]),
+  rule(GET, /^warehouses\/orders$/, ["warehouse.orders.view"]),
+  rule(["POST"], /^warehouses\/orders\/[^/]+\/receive$/, ["warehouse.orders.edit"]),
   rule(GET, /^warehouses\/transfers$/, ["warehouse.transfers.view"]),
   rule(["POST"], /^warehouses\/transfers$/, ["warehouse.transfers.create"]),
   rule(["POST"], /^warehouses\/transfers\/[^/]+\/(receive|cancel)$/, ["warehouse.transfers.edit"]),
@@ -140,7 +143,7 @@ const RULES: Rule[] = [
   rule(["POST", "PATCH"], /^warehouses\/counts\//, ["warehouse.counts.edit"]),
   // Nombres de los almacenes: los usa todo lo que mueve stock.
   rule(GET, /^warehouses(\/context)?$/, [
-    "warehouse.stock.view", "warehouse.food.view", "warehouse.food.feed", "warehouse.movements.view", "warehouse.transfers.view", "warehouse.counts.view", "warehouse.places.view",
+    "warehouse.stock.view", "warehouse.food.view", "warehouse.food.feed", "warehouse.movements.view", "warehouse.transfers.view", "warehouse.counts.view", "warehouse.orders.view", "warehouse.places.view",
     "medicine.items.view", "medicine.treatments.view", "medicine.treatments.create", "medicine.calendar.view",
     "finance.purchases.view", "finance.purchases.create", "reports.mothers.view", "infrastructure.monitor.view",
   ]),

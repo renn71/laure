@@ -351,7 +351,7 @@ export async function getAnimalTreatments(farmId: string, animalId: string) {
   const animal = await prisma.animal.findFirst({ where: { id: animalId, farmId } });
   if (!animal) return null;
   return prisma.inventoryMovement.findMany({
-    where: { animalId, farmId },
+    where: { animalId, farmId, voidedAt: null },
     include: { item: { select: { id: true, name: true, unit: true, category: true } } },
     orderBy: { recordedAt: "desc" },
     take: 200,

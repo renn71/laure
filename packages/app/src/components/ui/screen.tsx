@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/common/components/icon';
 import { BottomTabInset, Fonts, MaxContentWidth, Type } from '@/common/constants/theme';
+import { useKeyboardOpen } from '@/common/hooks/use-keyboard-open';
 import { useLayout } from '@/common/hooks/use-layout';
 import { useTheme } from '@/common/hooks/use-theme';
 import { makeStyles } from '@/common/theme/make-styles';
@@ -41,6 +42,7 @@ export function Screen({
   maxWidth = MaxContentWidth,
   contentStyle,
   header,
+  footer,
   keyboard,
   topInset = true,
 }: {
@@ -54,6 +56,8 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
   /** Cabecera fija (no se desplaza). */
   header?: ReactNode;
+  /** Acción fija abajo, siempre a mano en listas largas. */
+  footer?: ReactNode;
   /** Evita que el teclado tape los campos (formularios). */
   keyboard?: boolean;
   topInset?: boolean;
@@ -62,7 +66,8 @@ export function Screen({
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { gutter } = useLayout();
-  const bottom = (tabs ? BottomTabInset : insets.bottom) + 20;
+  const typing = useKeyboardOpen();
+  const bottom = (tabs ? BottomTabInset : footer ? 0 : insets.bottom) + 20;
 
   const content = (
     <View style={[s.inner, { maxWidth, paddingHorizontal: gutter }, contentStyle]}>{children}</View>
@@ -85,15 +90,26 @@ export function Screen({
     <View style={{ flex: 1, paddingBottom: tabs ? 0 : insets.bottom }}>{content}</View>
   );
 
+  // Con el teclado abierto el lugar es para la lista.
+  const bar = footer && !typing ? (
+    <View style={{ backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 10, paddingBottom: insets.bottom + 10 }}>
+      <View style={[s.inner, { maxWidth, paddingHorizontal: gutter }]}>{footer}</View>
+    </View>
+  ) : null;
+
   return (
     <View style={[s.root, { paddingTop: topInset ? insets.top : 0 }]}>
       {header ? <View style={[s.inner, { maxWidth, paddingHorizontal: gutter }]}>{header}</View> : null}
       {keyboard ? (
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           {body}
+          {bar}
         </KeyboardAvoidingView>
       ) : (
-        body
+        <>
+          {body}
+          {bar}
+        </>
       )}
     </View>
   );

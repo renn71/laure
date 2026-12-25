@@ -1,6 +1,9 @@
 import { prisma, FoodBagStatus, AnimalType, MovementType } from "@greeet/database";
 import { applyStockDelta, getDefaultWarehouse, resolveWarehouse } from "../../warehouses/services/stock.service.js";
-import { consumeLots } from "../../inventory/services/lots.service.js";
+import { assertWarehouseAllowed } from "../../warehouses/services/access.service.js";
+import { bagStock, isWeightUnit } from "../../warehouses/lib/bags.js";
+import { remainingKgByBag } from "../../warehouses/services/bags.service.js";
+import { addPortions, consumeLots } from "../../inventory/services/lots.service.js";
 import { getInventorySettings } from "../../warehouses/services/settings.service.js";
 import { AppError } from "../../../core/errors.js";
 import { logActivity } from "../../../lib/activity-logger.js";
@@ -13,27 +16,26 @@ import type {
   listConsumptionsQuerySchema,
 } from "../schemas/food.schema.js";
 
-const WEIGHT_UNITS = /^(kg|kgs|kilo|kilos|kilogramo|kilogramos)$/i;
-
 /**
  * Con foodStockMode = DEDUCT_ON_CONSUMPTION el alimento también descuenta stock del insumo, en el almacén de la bolsa:
- * si el insumo se mide en kg, cada consumo resta sus kg; si se mide por bolsa/saco, se resta 1 cuando la bolsa se vacía.
+ * si el insumo se mide en peso (kg, qq…), cada consumo resta lo suyo; si se mide por bolsa/saco, se resta 1 cuando la bolsa se vacía.
  * Nunca bloquea la alimentación por falta de stock (permite negativo, que queda visible en el kardex).
  */
 async function deductFoodStock(
   farmId: string,
   bag: { id: string; itemId: string; warehouseId: string | null; bagNumber: number },
   userId: string | null,
-  event: { kind: "consumption"; quantityKg: number; recordedAt: Date } | { kind: "empty" },
+  /** `leftKg`: lo que quedaba al marcarla vacía a mano (sale del stock: ya no está). */
+  event: { kind: "consumption"; quantityKg: number; recordedAt: Date } | { kind: "empty"; leftKg: number },
 ) {
   const settings = await getInventorySettings(farmId);
   if (settings.foodStockMode !== "DEDUCT_ON_CONSUMPTION") return;
   const item = await prisma.inventoryItem.findUnique({ where: { id: bag.itemId }, select: { unit: true } });
   if (!item) return;
-  const byWeight = WEIGHT_UNITS.test(item.unit.trim());
+  const byWeight = isWeightUnit(item.unit);
   if (event.kind === "consumption" && !byWeight) return;
-  if (event.kind === "empty" && byWeight) return;
-  const quantity = event.kind === "consumption" ? event.quantityKg : 1;
+  const quantity = bagStock(item.unit, event.kind === "consumption" ? event.quantityKg : event.leftKg);
+  if (quantity <= 0) return;
 
   await prisma.$transaction(async (tx) => {
     const warehouseId = bag.warehouseId ?? (await getDefaultWarehouse(tx, farmId)).id;
@@ -57,7 +59,7 @@ async function deductFoodStock(
 }
 
 export async function listBags(farmId: string, query: z.infer<typeof listBagsQuerySchema>) {
-  const where: Record<string, unknown> = { farmId };
+  const where: Record<string, unknown> = { farmId, transferId: null };
   if (query.status) where.status = query.status;
   if (query.itemId) where.itemId = query.itemId;
   if (query.warehouseId) where.warehouseId = query.warehouseId;
@@ -77,13 +79,14 @@ export async function getBag(farmId: string, bagId: string) {
       consumptions: { orderBy: { recordedAt: "desc" }, take: 100 },
     },
   });
-  if (!bag) throw new AppError(404, "Bag not found");
+  if (!bag) throw new AppError(404, "Bolsa no encontrada", "BAG_NOT_FOUND");
   return bag;
 }
 
 export async function updateBag(farmId: string, bagId: string, data: z.infer<typeof updateBagSchema>, userId?: string) {
   const bag = await prisma.foodBag.findFirst({ where: { id: bagId, farmId } });
-  if (!bag) throw new AppError(404, "Bag not found");
+  if (!bag) throw new AppError(404, "Bolsa no encontrada", "BAG_NOT_FOUND");
+  if (bag.transferId) throw new AppError(409, "La bolsa está en camino: primero hay que recibir la transferencia", "BAG_IN_TRANSIT");
 
   const updateData: Record<string, unknown> = {};
   if (data.status) updateData.status = data.status;
@@ -91,47 +94,59 @@ export async function updateBag(farmId: string, bagId: string, data: z.infer<typ
   if (data.status === FoodBagStatus.OPEN && !bag.openedAt) updateData.openedAt = new Date();
   if (data.status === FoodBagStatus.EMPTY && !bag.emptyAt) updateData.emptyAt = new Date();
 
-  // Mover una bolsa sellada traslada también su unidad de stock entre almacenes.
+  // Mover una bolsa traslada también lo que representa en el stock: sus kg, o una unidad si el insumo se cuenta por bolsa.
   if (data.warehouseId && data.warehouseId !== bag.warehouseId) {
     const fromId = bag.warehouseId;
+    const settings = await getInventorySettings(farmId);
     return prisma.$transaction(async (tx) => {
       const target = await resolveWarehouse(tx, farmId, data.warehouseId);
-      if (bag.status === FoodBagStatus.SEALED && fromId) {
-        const outBalance = await applyStockDelta(tx, { farmId, warehouseId: fromId, itemId: bag.itemId, delta: -1, allowNegative: true });
-        const inBalance = await applyStockDelta(tx, { farmId, warehouseId: target.id, itemId: bag.itemId, delta: 1, allowNegative: true });
-        const common = { farmId, itemId: bag.itemId, userId: userId ?? null, quantity: 1, notes: `Bolsa #${bag.bagNumber} trasladada` };
-        await tx.inventoryMovement.create({
-          data: { ...common, type: MovementType.TRANSFER_OUT, warehouseId: fromId, targetWarehouseId: target.id, balanceAfter: outBalance },
-        });
-        await tx.inventoryMovement.create({
-          data: { ...common, type: MovementType.TRANSFER_IN, warehouseId: target.id, targetWarehouseId: fromId, balanceAfter: inBalance },
-        });
+      if (fromId && userId) await assertWarehouseAllowed(tx, farmId, userId, fromId, settings);
+      // Reservar la bolsa primero: dos personas no pueden moverla a la vez.
+      const claimed = await tx.foodBag.updateMany({
+        where: { id: bagId, warehouseId: fromId, transferId: null, status: bag.status },
+        data: { ...updateData, warehouseId: target.id },
+      });
+      if (claimed.count === 0) throw new AppError(409, "La bolsa cambió mientras la movías; revisa y vuelve a intentar", "BAG_CHANGED");
+      if (bag.status !== FoodBagStatus.EMPTY && fromId) {
+        const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: bag.itemId }, select: { unit: true } });
+        // Si el consumo no descuenta stock, la bolsa sigue valiendo su peso completo.
+        const leftKg = settings.foodStockMode === "BAGS_ONLY" ? bag.weightKg : ((await remainingKgByBag([bag], tx)).get(bag.id) ?? 0);
+        const quantity = bagStock(item.unit, leftKg);
+        if (quantity > 0) {
+          const { lotNumber, detail } = await consumeLots(tx, { itemId: bag.itemId, warehouseId: fromId, quantity, at: new Date(), treatment: false });
+          const outBalance = await applyStockDelta(tx, { farmId, warehouseId: fromId, itemId: bag.itemId, delta: -quantity, allowNegative: true });
+          const inBalance = await applyStockDelta(tx, { farmId, warehouseId: target.id, itemId: bag.itemId, delta: quantity, allowNegative: true });
+          await addPortions(tx, { farmId, itemId: bag.itemId, warehouseId: target.id }, detail);
+          const common = { farmId, itemId: bag.itemId, userId: userId ?? null, quantity, lotNumber, notes: `Bolsa #${bag.bagNumber} trasladada` };
+          await tx.inventoryMovement.create({
+            data: { ...common, type: MovementType.TRANSFER_OUT, warehouseId: fromId, targetWarehouseId: target.id, balanceAfter: outBalance },
+          });
+          await tx.inventoryMovement.create({
+            data: { ...common, type: MovementType.TRANSFER_IN, warehouseId: target.id, targetWarehouseId: fromId, balanceAfter: inBalance },
+          });
+        }
       }
-      return tx.foodBag.update({ where: { id: bagId }, data: { ...updateData, warehouseId: target.id } });
+      return tx.foodBag.findUniqueOrThrow({ where: { id: bagId } });
     });
   }
 
-  const updated = await prisma.foodBag.update({ where: { id: bagId }, data: updateData });
   if (data.status === FoodBagStatus.EMPTY && bag.status !== FoodBagStatus.EMPTY) {
-    await deductFoodStock(farmId, bag, userId ?? null, { kind: "empty" });
+    const leftKg = (await remainingKgByBag([bag])).get(bag.id) ?? 0;
+    const closed = await prisma.foodBag.updateMany({ where: { id: bagId, status: { not: FoodBagStatus.EMPTY } }, data: updateData });
+    // Con dos toques seguidos solo el primero descuenta.
+    if (closed.count > 0) await deductFoodStock(farmId, bag, userId ?? null, { kind: "empty", leftKg });
+    return prisma.foodBag.findUniqueOrThrow({ where: { id: bagId } });
   }
-  return updated;
-}
-
-/** Kg que quedan en cada bolsa (peso de la bolsa menos lo ya consumido). */
-async function remainingKgByBag(bags: { id: string; weightKg: number }[]): Promise<Map<string, number>> {
-  if (!bags.length) return new Map();
-  const used = await prisma.foodConsumption.groupBy({
-    by: ["bagId"],
-    where: { bagId: { in: bags.map((b) => b.id) } },
-    _sum: { quantityKg: true },
-  });
-  const usedMap = new Map(used.map((u) => [u.bagId, u._sum.quantityKg ?? 0]));
-  return new Map(bags.map((b) => [b.id, Math.max(0, Math.round((b.weightKg - (usedMap.get(b.id) ?? 0)) * 100) / 100)]));
+  return prisma.foodBag.update({ where: { id: bagId }, data: updateData });
 }
 
 /** Tolerancia de balanza al vaciar una bolsa (la última porción puede pesar algo más). */
 const BAG_TOLERANCE = 1.05;
+
+async function isWeightItem(itemId: string) {
+  const item = await prisma.inventoryItem.findUnique({ where: { id: itemId }, select: { unit: true } });
+  return !!item && isWeightUnit(item.unit);
+}
 
 export async function addConsumption(
   farmId: string,
@@ -142,6 +157,7 @@ export async function addConsumption(
   const bag = await prisma.foodBag.findFirst({ where: { id: bagId, farmId } });
   if (!bag) throw new AppError(404, "Bolsa no encontrada", "BAG_NOT_FOUND");
   if (bag.status === FoodBagStatus.EMPTY) throw new AppError(400, "La bolsa ya está vacía", "BAG_EMPTY");
+  if (bag.transferId) throw new AppError(409, "La bolsa está en camino: primero hay que recibir la transferencia", "BAG_IN_TRANSIT");
 
   if (data.penId) {
     const pen = await prisma.pen.findFirst({ where: { id: data.penId, farmId } });
@@ -181,8 +197,12 @@ export async function addConsumption(
     return row;
   });
 
-  await deductFoodStock(farmId, bag, userId, { kind: "consumption", quantityKg: data.quantityKg, recordedAt: consumption.recordedAt });
-  if (emptiesBag) await deductFoodStock(farmId, bag, userId, { kind: "empty" });
+  // La última porción descuenta justo lo que quedaba (aunque pese algo más o algo menos): así stock y bolsas terminan iguales.
+  if (await isWeightItem(bag.itemId)) {
+    await deductFoodStock(farmId, bag, userId, { kind: "consumption", quantityKg: emptiesBag ? remaining : data.quantityKg, recordedAt: consumption.recordedAt });
+  } else if (emptiesBag) {
+    await deductFoodStock(farmId, bag, userId, { kind: "empty", leftKg: remaining });
+  }
 
   if (data.penId) {
     const mothersInPen = await prisma.animal.findMany({
@@ -240,7 +260,7 @@ export async function listConsumptions(farmId: string, query: z.infer<typeof lis
 
 export async function getStockProjection(farmId: string) {
   const activeBags = await prisma.foodBag.findMany({
-    where: { farmId, status: { not: FoodBagStatus.EMPTY } },
+    where: { farmId, transferId: null, status: { not: FoodBagStatus.EMPTY } },
     include: { item: { select: { id: true, name: true, unit: true } }, warehouse: { select: { id: true, name: true } } },
   });
 

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { C, Fonts, Spacing } from '@/common/constants/theme';
-import { apiGet, apiPost, QueuedOfflineError } from '@/common/lib/api-client';
+import { apiGet } from '@/common/lib/api-client';
 import { useFarm } from '@/common/hooks/use-farm';
 import { ListItem, Section } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/chip';
@@ -11,20 +12,13 @@ import { TextField } from '@/components/ui/fields';
 import { Text } from '@/components/ui/text';
 import { Screen, ScreenHeader } from '@/components/ui/screen';
 import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/toast';
 import { canPerform, isFeatureOn, useActiveRole } from '@/features/auth';
-import { MovementSheet, type StockItem, type Warehouse } from '@/features/warehouse/movement-sheet';
+import { MovementSheet } from '@/features/warehouse/movement-sheet';
+import { ReceiveOrderSheet } from '@/features/warehouse/receive-order-sheet';
+import { ReceiveTransferSheet } from '@/features/warehouse/receive-transfer-sheet';
+import { CATEGORY_LABELS, type Lot, type PendingOrder, type StockItem, type Transfer, type Warehouse, type WarehouseContext } from '@/features/warehouse/types';
 import { SyncIndicator } from '@/features/offline/components/sync-indicator';
-
-type Item = StockItem;
-
-type Transfer = {
-  id: string;
-  number: number;
-  fromWarehouse: { name: string };
-  toWarehouse: { name: string };
-  lines: { quantity: number; item: { name: string; unit: string } }[];
-};
+import { getQueuedItems } from '@/features/offline/lib/outbox';
 
 type BagProjection = {
   bagId: string;
@@ -39,10 +33,10 @@ type BagProjection = {
 };
 
 type Tab = 'stock' | 'food';
-const CATEGORY_LABELS: Record<Item['category'], string> = { MEDICINE: 'Medicamento', TOOL: 'Herramienta', FOOD: 'Alimento', OTHER: 'Otro' };
-const fmt = (n: number) => n.toLocaleString('es-BO', { maximumFractionDigits: 2 });
+const fmt = (n: number) => n.toLocaleString('es-BO', { maximumFractionDigits: 3 });
+const EXPIRY_LEAD_MS = 30 * 24 * 60 * 60 * 1000;
+const expiryDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
-/** Almacén en el celular: existencias, movimientos, transferencias por recibir y bolsas de alimento. Sin señal muestra la última copia y encola lo registrado. */
 /** Cantidad a la derecha de la fila: el número manda, la unidad acompaña. */
 function Amount({ value, unit, note, low }: { value: string; unit: string; note?: string; low?: boolean }) {
   return (
@@ -55,10 +49,11 @@ function Amount({ value, unit, note, low }: { value: string; unit: string; note?
   );
 }
 
+/** Almacén en el celular: existencias, movimientos, lo que falta recibir, lotes por vencer y bolsas de alimento. Sin señal muestra la última copia y encola lo registrado. */
 export default function WarehouseScreen() {
   const { token, farmId } = useFarm();
   const [tab, setTab] = useState<Tab>('stock');
-  const [items, setItems] = useState<Item[] | null>(null);
+  const [items, setItems] = useState<StockItem[] | null>(null);
   const [bags, setBags] = useState<BagProjection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,54 +63,63 @@ export default function WarehouseScreen() {
   const seeTransfers = canPerform(role, 'view_transfers');
   const seeFood = canPerform(role, 'view_food') && isFeatureOn('feedBags');
   const canReceive = canPerform(role, 'receive_transfers');
-  const [picked, setPicked] = useState<Item | null>(null);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const canTransfer = canPerform(role, 'create_transfers') && isFeatureOn('multiWarehouse');
+  const seeCounts = canPerform(role, 'view_counts') && isFeatureOn('counts');
+  const seeOrders = canPerform(role, 'view_purchases');
+  const canReceiveOrders = canPerform(role, 'receive_purchases');
+  const seeLots = isFeatureOn('lots');
+  const [picked, setPicked] = useState<{ item: StockItem; lot?: Lot } | null>(null);
+  const [context, setContext] = useState<WarehouseContext | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const [receiving, setReceiving] = useState<string | null>(null);
+  const [orders, setOrders] = useState<PendingOrder[]>([]);
+  const [expiring, setExpiring] = useState<Lot[]>([]);
+  const [allLots, setAllLots] = useState(false);
+  /** Hay más de un almacén: tiene sentido transferir. */
+  const [many, setMany] = useState(false);
+  const [arriving, setArriving] = useState<{ transfer: Transfer } | { order: PendingOrder } | null>(null);
 
   const load = useCallback(async () => {
     if (!token || !farmId) return;
     setError(null);
     try {
       const [i, b] = await Promise.all([
-        apiGet<Item[]>(token, `/farms/${farmId}/inventory`),
+        apiGet<StockItem[]>(token, `/farms/${farmId}/inventory`),
         seeFood ? apiGet<BagProjection[]>(token, `/farms/${farmId}/food/projection`) : Promise.resolve([]),
       ]);
       setItems(i);
       setBags(b);
-      if (canOperate || seeTransfers) {
-        const [w, t] = await Promise.all([
-          apiGet<Warehouse[] | { warehouses: Warehouse[] }>(token, `/farms/${farmId}/warehouses`),
-          seeTransfers ? apiGet<Transfer[]>(token, `/farms/${farmId}/warehouses/transfers?status=IN_TRANSIT`) : [],
-        ]);
-        setWarehouses((Array.isArray(w) ? w : w.warehouses).filter((x) => x.isActive !== false));
-        setTransfers(t);
-      }
+      // Lo demás es un agregado: si falla, las existencias igual se ven.
+      const queued = (await getQueuedItems()).map((r) => r.path);
+      // Lo recibido sin señal sigue en la copia guardada: no se ofrece otra vez.
+      const missing = (r: { id: string }) => !queued.some((path) => path.endsWith(`/${r.id}/receive`));
+      const soon = new Date(Date.now() + EXPIRY_LEAD_MS).toISOString();
+      const extra = <T,>(on: boolean, path: string, set: (v: T) => void) =>
+        on ? apiGet<T>(token, `/farms/${farmId}/${path}`).then(set, () => {}) : Promise.resolve();
+      await Promise.all([
+        extra(true, 'warehouses/context', setContext),
+        extra(canTransfer, 'warehouses', (w: Warehouse[] | { warehouses: Warehouse[] }) =>
+          setMany((Array.isArray(w) ? w : w.warehouses).filter((x) => x.isActive !== false).length > 1),
+        ),
+        extra(seeTransfers, 'warehouses/transfers?status=IN_TRANSIT', (t: Transfer[]) => setTransfers(t.filter(missing))),
+        extra(seeOrders, 'warehouses/orders', (o: PendingOrder[]) => setOrders(o.filter(missing))),
+        extra(seeLots, 'inventory-lots', (l: Lot[]) => setExpiring(l.filter((x) => x.quantity > 0 && x.expiresAt <= soon))),
+      ]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar el almacén');
     } finally {
       setRefreshing(false);
     }
-  }, [token, farmId, canOperate, seeTransfers, seeFood]);
+  }, [token, farmId, seeTransfers, seeFood, seeOrders, seeLots, canTransfer]);
 
-  async function receive(id: string) {
-    if (!token || !farmId) return;
-    setReceiving(id);
-    try {
-      await apiPost(token, `/farms/${farmId}/warehouses/transfers/${id}/receive`, {});
-      toast.success('Transferencia recibida');
-    } catch (e) {
-      toast.fromError(e, 'No se pudo recibir');
-      if (!(e instanceof QueuedOfflineError)) return setReceiving(null);
-    }
-    setTransfers((list) => list.filter((t) => t.id !== id));
-    setReceiving(null);
-    void load();
-  }
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const warehouses = context?.warehouses ?? [];
+  const preferredId = context?.preferredWarehouseId ?? warehouses[0]?.id ?? '';
+  const now = new Date().toISOString();
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -150,37 +154,73 @@ export default function WarehouseScreen() {
           <LoadingState />
         ) : tab === 'stock' ? (
           <>
-            {transfers.length > 0 ? (
-              <Section title="Transferencias por recibir" list>
+            {(canTransfer && many) || seeCounts ? (
+              <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+                {canTransfer && many ? <Button style={{ flex: 1 }} variant="outline" icon="arrow-right-left" label="Transferir" onPress={() => router.push('/almacen/transferir')} /> : null}
+                {seeCounts ? <Button style={{ flex: 1 }} variant="outline" icon="clipboard-check" label="Contar" onPress={() => router.push('/almacen/conteo')} /> : null}
+              </View>
+            ) : null}
+            {transfers.length + orders.length > 0 ? (
+              <Section title="Por recibir" list>
+                {orders.map((o, idx) => (
+                  <ListItem
+                    key={o.id}
+                    first={idx === 0}
+                    title={o.supplier.name}
+                    subtitle={o.lines.map((l) => `${l.item?.name ?? l.description}: ${fmt(l.quantity)} ${l.item?.unit ?? l.unit}`).join(' · ')}
+                    right={canReceiveOrders ? <Button size="sm" variant="outline" label="Recibir" onPress={() => setArriving({ order: o })} /> : undefined}
+                  />
+                ))}
                 {transfers.map((t, idx) => (
                   <ListItem
                     key={t.id}
-                    first={idx === 0}
+                    first={orders.length + idx === 0}
                     title={`${t.fromWarehouse.name} → ${t.toWarehouse.name}`}
                     subtitle={t.lines.map((l) => `${l.item.name}: ${fmt(l.quantity)} ${l.item.unit}`).join(' · ')}
-                    right={canReceive ? <Button size="sm" variant="outline" label="Recibir" loading={receiving === t.id} onPress={() => void receive(t.id)} /> : undefined}
+                    right={canReceive ? <Button size="sm" variant="outline" label="Recibir" onPress={() => setArriving({ transfer: t })} /> : undefined}
                   />
                 ))}
+              </Section>
+            ) : null}
+            {expiring.length > 0 ? (
+              <Section title="Por vencer" list action={expiring.length > 3 ? (allLots ? 'Ver menos' : `Ver los ${expiring.length}`) : undefined} onAction={() => setAllLots(!allLots)}>
+                {(allLots ? expiring : expiring.slice(0, 3)).map((l, idx) => {
+                  const expired = l.expiresAt < now;
+                  const item = (items ?? []).find((i) => i.id === l.itemId);
+                  return (
+                    <ListItem
+                      key={l.id}
+                      first={idx === 0}
+                      title={l.item.name}
+                      subtitle={[`Lote ${l.lotNumber}`, l.warehouse?.name].filter(Boolean).join(' · ')}
+                      right={<Amount value={fmt(l.quantity)} unit={l.item.unit} note={`${expired ? 'venció' : 'vence'} ${expiryDate(l.expiresAt)}`} low={expired} />}
+                      onPress={canOperate && item ? () => setPicked({ item, lot: l }) : undefined}
+                      chevron={false}
+                    />
+                  );
+                })}
               </Section>
             ) : null}
             <TextField placeholder="Buscar insumo…" value={q} onChangeText={setQ} />
             {filtered.length === 0 ? (
               <EmptyState icon="package" title="Sin insumos" message={q ? 'No hay coincidencias.' : 'Aún no hay insumos registrados.'} />
             ) : (
-              <Section title={`${filtered.length} insumos`} list>
+              <Section title={`${filtered.length} ${filtered.length === 1 ? 'insumo' : 'insumos'}`} list>
                 {filtered.map((i, idx) => {
-                  const low = i.minStock != null && i.stock <= i.minStock;
+                  const coming = i.inTransit ?? 0;
+                  // Lo que viene en camino ya cuenta como repuesto.
+                  const low = i.minStock != null && i.stock + coming <= i.minStock;
                   const places = i.stocks.filter((s) => s.quantity !== 0);
                   const where = places.length === 1 ? places[0].warehouse.name : places.map((s) => `${s.warehouse.name} ${fmt(s.quantity)}`).join(' · ');
                   return (
                     <ListItem
                       key={i.id}
                       first={idx === 0}
-                      onPress={canOperate ? () => setPicked(i) : undefined}
+                      onPress={canOperate ? () => setPicked({ item: i }) : undefined}
                       chevron={false}
                       title={i.name}
                       subtitle={where || CATEGORY_LABELS[i.category]}
-                      right={<Amount value={fmt(i.stock)} unit={i.unit} note={low ? `mínimo ${fmt(i.minStock!)}` : undefined} low={low} />}
+                      right={<Amount value={fmt(i.stock)} unit={i.unit} note={low ? `mínimo ${fmt(i.minStock!)}` : coming > 0 ? `+${fmt(coming)} en camino` : undefined} low={low} />}
                     />
                   );
                 })}
@@ -214,11 +254,20 @@ export default function WarehouseScreen() {
         <MovementSheet
           token={token}
           farmId={farmId}
-          item={picked}
+          item={picked.item}
+          lot={picked.lot}
           warehouses={warehouses}
+          preferredId={preferredId}
           onClose={() => setPicked(null)}
           onSaved={() => void load()}
         />
+      ) : null}
+      {arriving && token && farmId ? (
+        'order' in arriving ? (
+          <ReceiveOrderSheet token={token} farmId={farmId} order={arriving.order} warehouses={warehouses} preferredId={preferredId} onClose={() => setArriving(null)} onSaved={() => void load()} />
+        ) : (
+          <ReceiveTransferSheet token={token} farmId={farmId} transfer={arriving.transfer} onClose={() => setArriving(null)} onSaved={() => void load()} />
+        )
       ) : null}
     </Screen>
   );

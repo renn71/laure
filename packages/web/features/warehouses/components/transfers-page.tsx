@@ -16,9 +16,10 @@ import { EmptyState } from "@/components/ui/data-table-helpers";
 import { cn } from "@/lib/utils";
 import { canMe } from "@/features/access/lib/can";
 import { fetchMe } from "@/features/auth/lib/fetch-me";
-import { cancelTransfer, listTransfers, receiveTransfer } from "../lib/api";
+import { cancelTransfer, listTransfers } from "../lib/api";
 import { useInventoryContext, useWarehouses } from "../hooks/use-warehouses";
 import { TRANSFER_STATUS_LABELS, type InventoryTransfer, type TransferStatus } from "../types";
+import { ReceiveTransferDialog } from "./receive-transfer-dialog";
 import { TransferDialog } from "./transfer-dialog";
 
 const STATUS_STYLE: Record<TransferStatus, string> = {
@@ -52,7 +53,8 @@ export function TransfersPage() {
   const [status, setStatus] = useState<TransferStatus | "">(DEFAULT_STATUS);
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
-  const [confirm, setConfirm] = useState<{ kind: "receive" | "cancel"; transfer: InventoryTransfer } | null>(null);
+  const [receiving, setReceiving] = useState<InventoryTransfer | null>(null);
+  const [cancelling, setCancelling] = useState<InventoryTransfer | null>(null);
 
   const { data: transfers = [], isLoading } = useQuery({
     enabled: !!farmId,
@@ -72,13 +74,12 @@ export function TransfersPage() {
   const hasFilters = !!search.trim() || status !== DEFAULT_STATUS;
   const clearAll = () => { setSearch(""); setStatus(DEFAULT_STATUS); };
 
-  const act = useMutation({
-    mutationFn: ({ kind, transfer }: { kind: "receive" | "cancel"; transfer: InventoryTransfer }) =>
-      kind === "receive" ? receiveTransfer(farmId!, transfer.id) : cancelTransfer(farmId!, transfer.id),
-    onSuccess: async (t, v) => {
-      await Promise.all(["transfers", "inventory", "warehouses", "warehouse", "kardex", "food-bags"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
-      toast.success(v.kind === "receive" ? `T-${t.number} recibida en ${t.toWarehouse.name}` : `T-${t.number} anulada; el stock volvió a ${t.fromWarehouse.name}`);
-      setConfirm(null);
+  const cancel = useMutation({
+    mutationFn: (t: InventoryTransfer) => cancelTransfer(farmId!, t.id),
+    onSuccess: async (t) => {
+      await Promise.all(["transfers", "inventory", "warehouses", "warehouse", "kardex", "food-bags", "inventory-lots"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      toast.success(`T-${t.number} anulada; el stock volvió a ${t.fromWarehouse.name}`);
+      setCancelling(null);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -147,12 +148,12 @@ export function TransfersPage() {
                 </div>
                 <div className="flex shrink-0 gap-1">
                   {canAct(t, "from") && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setConfirm({ kind: "cancel", transfer: t })}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setCancelling(t)}>
                       <X className="size-3.5" />Anular
                     </Button>
                   )}
                   {canAct(t, "to") && (
-                    <Button type="button" size="sm" onClick={() => setConfirm({ kind: "receive", transfer: t })}>
+                    <Button type="button" size="sm" onClick={() => setReceiving(t)}>
                       <Check className="size-3.5" />Recibir
                     </Button>
                   )}
@@ -163,7 +164,7 @@ export function TransfersPage() {
                 {t.lines.map((l) => (
                   <li key={l.id} className="flex justify-between gap-3">
                     <span className="truncate">{l.item.name}</span>
-                    <span className="shrink-0 tabular-nums">{fmtQty(l.quantity)} <span className="text-muted-foreground">{l.item.unit}</span></span>
+                    <span className="shrink-0 tabular-nums">{l.receivedQuantity != null && l.receivedQuantity < l.quantity && <span className="text-destructive">llegaron {fmtQty(l.receivedQuantity)} de </span>}{fmtQty(l.quantity)} <span className="text-muted-foreground">{l.item.unit}</span></span>
                   </li>
                 ))}
               </ul>
@@ -181,27 +182,18 @@ export function TransfersPage() {
 
       {newOpen && <TransferDialog farmId={farmId} open onOpenChange={setNewOpen} />}
 
-      {confirm && (
-        <Dialog open onOpenChange={(v) => { if (!v) setConfirm(null); }}>
+      {receiving && <ReceiveTransferDialog farmId={farmId} transfer={receiving} onClose={() => setReceiving(null)} />}
+
+      {cancelling && (
+        <Dialog open onOpenChange={(v) => { if (!v) setCancelling(null); }}>
           <DialogContent showCloseButton={false}>
             <DialogHeader>
-              <DialogTitle>{confirm.kind === "receive" ? `Recibir T-${confirm.transfer.number}` : `Anular T-${confirm.transfer.number}`}</DialogTitle>
-              <DialogDescription>
-                {confirm.kind === "receive"
-                  ? `Confirma que llegó todo a ${confirm.transfer.toWarehouse.name}. El stock se sumará a ese almacén.`
-                  : `El stock vuelve a ${confirm.transfer.fromWarehouse.name}. Esta acción no se puede deshacer.`}
-              </DialogDescription>
+              <DialogTitle>Anular T-{cancelling.number}</DialogTitle>
+              <DialogDescription>El stock vuelve a {cancelling.fromWarehouse.name}. Esta acción no se puede deshacer.</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setConfirm(null)}>Volver</Button>
-              <Button
-                type="button"
-                variant={confirm.kind === "cancel" ? "destructive" : "default"}
-                disabled={act.isLoading}
-                onClick={() => act.mutate(confirm)}
-              >
-                {confirm.kind === "receive" ? "Confirmar recepción" : "Anular transferencia"}
-              </Button>
+              <Button type="button" variant="outline" onClick={() => setCancelling(null)}>Volver</Button>
+              <Button type="button" variant="destructive" disabled={cancel.isPending} onClick={() => cancel.mutate(cancelling)}>Anular transferencia</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

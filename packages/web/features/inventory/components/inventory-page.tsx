@@ -3,21 +3,18 @@
 import { fmtQty } from "@/lib/format";
 import { StockSectionTabs } from "./stock-section-tabs";
 import { LoginRedirect } from "@/components/login-redirect";
-import { Callout, ClearFiltersButton, PageHeader, RowActions, SearchField, StatusBadge, type Tone, Toolbar, type ViewMode, ViewToggle } from "@/components/ds";
+import { Callout, ClearFiltersButton, PageHeader, type RowAction, RowActions, SearchField, StatusBadge, type Tone, Toolbar, type ViewMode, ViewToggle } from "@/components/ds";
 import { canMe } from "@/features/access/lib/can";
 import { Fragment, useMemo, useState } from "react";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel,
   flexRender, type SortingState, type PaginationState, type ColumnDef,
 } from "@tanstack/react-table";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Eye, Loader2, PackagePlus, Pencil, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { Archive, Eye, Loader2, PackagePlus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/data-table-helpers";
@@ -25,10 +22,10 @@ import { EmptyState, PaginationControls, TableSkeleton } from "@/components/ui/d
 import { fetchMe } from "@/features/auth/lib/fetch-me";
 import { INVENTORY_CATEGORIES, INVENTORY_CATEGORY_LABELS, MOVEMENT_PERMISSIONS, MOVEMENT_TYPE_LABELS, MOVEMENT_TYPE_STYLES } from "../types";
 import type { InventoryCategory, InventoryItem } from "../types";
-import { deleteInventoryItem, listInventory, listMovements } from "../lib/api";
+import { useItemActions } from "../hooks/use-item-actions";
+import { listInventory, listMovements } from "../lib/api";
 import { AddMovementDialog } from "./add-movement-dialog";
 import { CreateItemDialog } from "./create-item-dialog";
-import { EditItemDialog } from "./edit-item-dialog";
 
 //  Variants + helpers 
 
@@ -68,7 +65,7 @@ function MovementHistory({ farmId, item }: { farmId: string; item: InventoryItem
       {movements.map((m) => (
         <div key={m.id} className="flex items-center justify-between gap-4 px-3 py-1.5">
           <span className={`rounded border px-1.5 py-0.5 text-xs font-medium ${MOVEMENT_TYPE_STYLES[m.type]}`}>{MOVEMENT_TYPE_LABELS[m.type]}</span>
-          <span className="font-mono font-medium">{fmtQty(m.quantity)} {item.unit}</span>
+          <span className={`font-mono font-medium ${m.voidedAt ? "text-muted-foreground line-through" : ""}`}>{fmtQty(m.quantity)} {item.unit}</span>
           {m.warehouse && (
             <span className="text-xs text-muted-foreground">
               {m.type === "TRANSFER_IN" && m.targetWarehouse ? `${m.targetWarehouse.name} → ` : ""}{m.warehouse.name}{m.type === "TRANSFER_OUT" && m.targetWarehouse ? ` → ${m.targetWarehouse.name}` : ""}
@@ -78,36 +75,12 @@ function MovementHistory({ farmId, item }: { farmId: string; item: InventoryItem
           {m.batch && <span className="text-xs text-muted-foreground">Lote {m.batch.code}</span>}
           {m.lotNumber && <span className="text-xs text-muted-foreground">Envase {m.lotNumber}</span>}
           {m.diagnosis && <span className="text-xs text-muted-foreground">{m.diagnosis}</span>}
+          {m.voidedAt && <span className="text-xs font-medium text-destructive">Anulado</span>}
           {m.notes && <span className="text-xs text-muted-foreground">{m.notes}</span>}
           <span className="ml-auto text-xs text-muted-foreground">{new Date(m.recordedAt).toLocaleDateString("es-BO")}</span>
         </div>
       ))}
     </div>
-  );
-}
-
-function DeleteItemDialog({ item, farmId, onClose }: { item: InventoryItem; farmId: string; onClose: () => void }) {
-  const qc = useQueryClient();
-  const del = useMutation({
-    mutationFn: () => deleteInventoryItem(farmId, item.id),
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["inventory", farmId] }); toast.success("Ítem eliminado"); onClose(); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Eliminar {item.name}</DialogTitle>
-          <DialogDescription>Solo se puede eliminar un insumo sin movimientos registrados. Esta acción no se puede deshacer.</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button type="button" variant="destructive" disabled={del.isPending} onClick={() => del.mutate()}>
-            {del.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Eliminar"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -138,12 +111,11 @@ function GridSkeleton() {
 }
 
 function InventoryCard({
-  item, onMovement, onEdit, onDelete,
+  item, onMovement, actions,
 }: {
   item: InventoryItem;
   onMovement: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
+  actions: RowAction[];
 }) {
   const stockColor =
     item.minStock == null ? "" :
@@ -165,8 +137,7 @@ function InventoryCard({
             className="-mr-1.5 -mt-1.5"
             actions={[
               { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, permission: MOVEMENT_PERMISSIONS, onSelect: onMovement },
-              { label: "Editar", icon: <Pencil />, permission: "warehouse.stock.edit", onSelect: onEdit },
-              { label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "warehouse.stock.delete", onSelect: onDelete },
+              ...actions,
             ]}
           />
         </div>
@@ -202,8 +173,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<InventoryItem | null>(null);
-  const [editTarget, setEditTarget] = useState<InventoryItem | null>(null);
+  const { itemActions, itemDialogs } = useItemActions(farmId);
   const [movementTarget, setMovementTarget] = useState<InventoryItem | null>(null);
 
   const { data: items = [], isLoading } = useQuery({
@@ -212,7 +182,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
     queryFn: () => listInventory(farmId!, category),
   });
 
-  const lowStock = items.filter((i) => i.minStock != null && i.stock <= i.minStock);
+  const lowStock = items.filter((i) => i.minStock != null && i.stock + (i.inTransit ?? 0) <= i.minStock);
 
   const filtered = useMemo(() => {
     let rows = items;
@@ -257,14 +227,14 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
             actions={[
               { label: "Ver movimientos", icon: <Eye />, primary: true, onSelect: () => setExpandedId((p) => p === item.id ? null : item.id) },
               { label: "Registrar movimiento", icon: <PackagePlus />, primary: true, permission: MOVEMENT_PERMISSIONS, onSelect: () => setMovementTarget(item) },
-              { label: "Editar", icon: <Pencil />, permission: "warehouse.stock.edit", onSelect: () => setEditTarget(item) },
-              { label: "Eliminar", icon: <Trash2 />, destructive: true, permission: "warehouse.stock.delete", onSelect: () => setDeleteTarget(item) },
+              ...itemActions(item),
             ]}
           />
         );
       },
     },
-  ], []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [farmId]);
 
   const table = useReactTable({
     data: filtered, columns,
@@ -352,8 +322,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
               key={row.original.id}
               item={row.original}
               onMovement={() => setMovementTarget(row.original)}
-              onEdit={() => setEditTarget(row.original)}
-              onDelete={() => setDeleteTarget(row.original)}
+              actions={itemActions(row.original)}
             />
           ))}
         </div>
@@ -375,8 +344,7 @@ export function InventoryPage({ category }: { category?: InventoryCategory }) {
       {movementTarget && (
         <AddMovementDialog open onOpenChange={(v) => { if (!v) setMovementTarget(null); }} farmId={farmId} item={movementTarget} isAdmin={canMe(me, "warehouse.movements.create")} />
       )}
-      {editTarget && <EditItemDialog item={editTarget} farmId={farmId!} onClose={() => setEditTarget(null)} />}
-      {deleteTarget && <DeleteItemDialog item={deleteTarget} farmId={farmId!} onClose={() => setDeleteTarget(null)} />}
+      {itemDialogs}
     </div>
   );
 }

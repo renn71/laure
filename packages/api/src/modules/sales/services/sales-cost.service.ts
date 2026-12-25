@@ -53,7 +53,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 export async function avgUnitCostForItem(itemId: string, db: Db = prisma): Promise<number | null> {
   const entries = await db.inventoryMovement.findMany({
-    where: { itemId, type: MovementType.ENTRY, unitCostBob: { not: null } },
+    where: { itemId, type: MovementType.ENTRY, voidedAt: null, unitCostBob: { not: null } },
     select: { unitCostBob: true, quantity: true },
     orderBy: { recordedAt: "desc" },
     take: 20,
@@ -145,7 +145,7 @@ async function ownCosts(db: Db, farmId: string, batch: PoolBatch): Promise<{ par
   if (food.missing) missing = true;
 
   const medicineMovements = await db.inventoryMovement.findMany({
-    where: { farmId, batchId: batch.id, type: { in: [MovementType.ANIMAL_TREATMENT, MovementType.BATCH_TREATMENT] } },
+    where: { farmId, batchId: batch.id, voidedAt: null, type: { in: [MovementType.ANIMAL_TREATMENT, MovementType.BATCH_TREATMENT] } },
     select: { quantity: true, unitCostBob: true, itemId: true },
   });
   let medicineUnits = 0;

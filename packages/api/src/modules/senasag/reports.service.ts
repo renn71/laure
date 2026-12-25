@@ -103,7 +103,7 @@ export async function getHerdReport(farmId: string, month: string) {
 /** Libro sanitario: cada tratamiento o vacuna con su período de retiro. */
 export async function getSanitaryBook(farmId: string, from: Date, to: Date) {
   const rows = await prisma.inventoryMovement.findMany({
-    where: { farmId, type: { in: [MovementType.ANIMAL_TREATMENT, MovementType.BATCH_TREATMENT] }, recordedAt: { gte: from, lte: to } },
+    where: { farmId, voidedAt: null, type: { in: [MovementType.ANIMAL_TREATMENT, MovementType.BATCH_TREATMENT] }, recordedAt: { gte: from, lte: to } },
     include: {
       item: { select: { name: true, unit: true, withdrawalDays: true } },
       animal: { select: { earTag: true } },

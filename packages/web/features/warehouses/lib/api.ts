@@ -8,6 +8,7 @@ import type {
   InventorySettingsPayload,
   InventoryTransfer,
   KardexPage,
+  PendingOrder,
   TransferInput,
   TransferStatus,
   Valuation,
@@ -86,6 +87,10 @@ export async function listKardex(farmId: string, f: MovementFilters & { page?: n
   return json(await apiFetch(wh(farmId, `/movements${qs(f)}`)));
 }
 
+export async function voidMovement(farmId: string, id: string, reason?: string): Promise<{ ok: true; stockChanged: boolean }> {
+  return json(await apiFetch(wh(farmId, `/movements/${id}/void`), { method: "POST", json: { reason } }));
+}
+
 /** Descarga el kardex filtrado como CSV (el navegador guarda el archivo). */
 export async function downloadKardexCsv(farmId: string, f: MovementFilters = {}) {
   const res = await apiFetch(wh(farmId, `/movements/export${qs(f)}`), { headers: { Accept: "text/csv" } });
@@ -118,12 +123,26 @@ export async function createTransfer(farmId: string, body: TransferInput): Promi
   return json(await apiFetch(wh(farmId, "/transfers"), { method: "POST", json: body }));
 }
 
-export async function receiveTransfer(farmId: string, id: string): Promise<InventoryTransfer> {
-  return json(await apiFetch(wh(farmId, `/transfers/${id}/receive`), { method: "POST" }));
+export async function receiveTransfer(farmId: string, id: string, lines: { itemId: string; quantity: number }[] = []): Promise<InventoryTransfer> {
+  return json(await apiFetch(wh(farmId, `/transfers/${id}/receive`), { method: "POST", json: { lines } }));
 }
 
 export async function cancelTransfer(farmId: string, id: string): Promise<InventoryTransfer> {
   return json(await apiFetch(wh(farmId, `/transfers/${id}/cancel`), { method: "POST" }));
+}
+
+// ── Compras por recibir ───────────────────────────────────────────────────────
+
+export async function listPendingOrders(farmId: string): Promise<PendingOrder[]> {
+  return json(await apiFetch(wh(farmId, "/orders")));
+}
+
+export async function receiveOrder(
+  farmId: string,
+  id: string,
+  body: { warehouseId?: string; lines: { id: string; quantity: number; lotNumber?: string; expiresAt?: string }[] },
+): Promise<{ id: string; warehouse: { id: string; name: string } }> {
+  return json(await apiFetch(wh(farmId, `/orders/${id}/receive`), { method: "POST", json: body }));
 }
 
 // ── Conteos ───────────────────────────────────────────────────────────────────

@@ -658,6 +658,8 @@ model InventoryItem {
   minStock       Float?            @map("min_stock")
   notes          String?
   specs          Json?
+  /// Insumo que ya no se usa: no aparece en listas ni avisos. Vuelve solo si le entra stock.
+  archivedAt     DateTime?         @map("archived_at")
   createdAt      DateTime          @default(now()) @map("created_at")
   updatedAt      DateTime          @updatedAt @map("updated_at")
 
@@ -701,6 +703,10 @@ model InventoryMovement {
   lotDetail         Json?        @map("lot_detail")
   notes             String?
   diagnosis         String?
+  /// Anulado (también su contramovimiento): no cuenta en costos, consumos ni reportes.
+  voidedAt          DateTime?    @map("voided_at")
+  /// Lo que hace falta para anularlo: bolsas que creó o sacó y el retiro anterior (ver void.service).
+  undo              Json?
   recordedAt        DateTime     @default(now()) @map("recorded_at")
   createdAt         DateTime     @default(now()) @map("created_at")
 
@@ -835,6 +841,8 @@ model InventoryTransferLine {
   transferId String @map("transfer_id")
   itemId     String @map("item_id")
   quantity   Float
+  /// Lo que llegó; menor que `quantity` si faltó.
+  receivedQuantity Float? @map("received_quantity")
 
   transfer InventoryTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
   item     InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Restrict)
@@ -953,6 +961,8 @@ model FoodBag {
   openedAt    DateTime?     @map("opened_at")
   emptyAt     DateTime?     @map("empty_at")
   notes       String?
+  /// En camino dentro de esta transferencia: no se puede usar hasta que la reciban.
+  transferId  String?       @map("transfer_id")
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
 
